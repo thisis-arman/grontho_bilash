@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, BookOpen, FileQuestion, FileText, Lightbulb, ListChecks, PlusCircle } from "lucide-react";
-import { Course, useGetCurriculumQuery } from "../../redux/features/hub/hubApi";
+import { toast } from "sonner";
+import { ArrowLeft, BookOpen, Download, FileQuestion, FileText, Lightbulb, ListChecks, PlusCircle } from "lucide-react";
+import { Course, Curriculum, CurriculumYear, useGetCurriculumQuery } from "../../redux/features/hub/hubApi";
 import { bnNumber, programLabel, yearLabel } from "../../i18n/labels";
 import { SITE_URL, usePageMeta } from "../../utils/usePageMeta";
 
@@ -32,6 +34,7 @@ const CourseRow = ({ course, slug }: { course: Course; slug: string }) => {
         )}
         <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-stone-500">
           {course.code && <span className="font-mono">কোড {course.code}</span>}
+          {course.formerCode && <span className="font-mono">আগের কোড {course.formerCode}</span>}
           {course.credits != null && <span>{bnNumber(course.credits)} ক্রেডিট</span>}
           {course.marks != null && <span>{bnNumber(course.marks)} নম্বর</span>}
         </p>
@@ -48,6 +51,45 @@ const CourseRow = ({ course, slug }: { course: Course; slug: string }) => {
         </Link>
       </div>
     </li>
+  );
+};
+
+// Downloads this year's course list as an English PDF (built in the browser;
+// the PDF code loads only when asked for).
+const CourseListDownload = ({ dept, year }: { dept: Curriculum; year: CurriculumYear }) => {
+  const [busy, setBusy] = useState(false);
+  const name = dept.departmentBn || dept.department;
+  const download = async () => {
+    setBusy(true);
+    try {
+      const { downloadCourseListPdf } = await import("./courseListPdf");
+      await downloadCourseListPdf(dept, year);
+    } catch {
+      toast.error("PDF তৈরি করা যায়নি। আবার চেষ্টা করো।");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={download}
+      disabled={busy}
+      className="mt-8 flex w-full items-center gap-4 rounded-2xl border border-amber-400 bg-amber-50 p-4 text-left transition hover:bg-amber-100 disabled:opacity-60 sm:p-5"
+    >
+      <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-amber-500 text-stone-900">
+        <Download size={22} aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1 text-sm">
+        <b className="block text-base text-stone-900">এই বর্ষের কোর্স তালিকা ডাউনলোড করো (PDF)</b>
+        <span className="text-stone-600">
+          {name} {yearLabel(year.year)} · {bnNumber(year.courses.length)}টি কোর্স · কোড, ক্রেডিট, নম্বর · প্রিন্ট করে রাখো
+        </span>
+      </span>
+      <span className="hidden flex-shrink-0 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-stone-900 sm:block">
+        {busy ? "তৈরি হচ্ছে…" : "PDF নামাও"}
+      </span>
+    </button>
   );
 };
 
@@ -202,7 +244,9 @@ const DepartmentCourses = () => {
           </p>
         )}
 
-        <div className="mt-8 grid gap-3 sm:grid-cols-2">
+        {current && current.courses.length > 0 && <CourseListDownload dept={dept} year={current} />}
+
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <Link to="/booklists" className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-white p-4 transition hover:border-amber-400">
             <ListChecks size={20} className="text-amber-600" aria-hidden="true" />
             <span className="text-sm">

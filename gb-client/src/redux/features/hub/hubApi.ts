@@ -86,6 +86,7 @@ export interface SearchInsights {
 
 export interface Course {
   code?: string;
+  formerCode?: string;
   title: string;
   marks?: number | null;
   credits?: number | null;
@@ -203,7 +204,7 @@ export const hubApi = baseApi.injectEndpoints({
       query: (id) => ({ url: `/curriculum/${id}`, method: "DELETE" }),
       invalidatesTags: ["Curriculum"],
     }),
-    importNuHonours: builder.mutation<Envelope<{ departmentsAdded: number; yearsAdded: number; departmentsInDataset: number; source: string }>, void>({
+    importNuHonours: builder.mutation<Envelope<{ departmentsAdded: number; yearsAdded: number; departmentsInDataset: number; source: string; codeChange?: { departments: number; renumbered: number; notInList: string[]; skipped: string[] } }>, void>({
       query: () => ({ url: "/curriculum/admin/import-nu-honours", method: "POST" }),
       invalidatesTags: ["Curriculum"],
     }),

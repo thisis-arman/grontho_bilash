@@ -7,6 +7,7 @@ import { normalizeQuery } from "../../utils/searchText";
 import { CurriculumModel, TCurriculum, TCurriculumYear } from "./curriculum.model";
 import nuHonours2024 from "./data/nuHonours2024";
 import { NU_HONOURS_4TH_YEAR_2013 } from "./data/nuHonours4thYear2013";
+import { firstYearCredits, firstYearListCode, firstYearListFor, inFirstYearList, newFirstYearCode } from "./data/nuHonours1stYearCodes2025";
 
 type CurriculumInput = Partial<Omit<TCurriculum, "slug" | "isDeleted">>;
 
@@ -66,6 +67,7 @@ const searchCourses = async (raw: unknown, limit = 20) => {
     $or: [
       { "years.courses.title": { $regex: pattern, $options: "i" } },
       { "years.courses.code": { $regex: `^${pattern}` } },
+      { "years.courses.formerCode": { $regex: `^${pattern}` } },
       { department: { $regex: pattern, $options: "i" } },
       { departmentBn: { $regex: pattern, $options: "i" } },
     ],
@@ -80,7 +82,7 @@ const searchCourses = async (raw: unknown, limit = 20) => {
   for (const d of docs) {
     for (const y of d.years) {
       for (const c of y.courses) {
-        const hit = c.title.toLowerCase().includes(lower) || (c.code ?? "").startsWith(q);
+        const hit = c.title.toLowerCase().includes(lower) || (c.code ?? "").startsWith(q) || (c.formerCode ?? "").startsWith(q);
         const key = `${c.code ?? c.title}|${d.slug}`;
         if (!hit || seen.has(key)) continue;
         seen.add(key);
@@ -139,6 +141,49 @@ const remove = async (id: string) => {
 // session 2024-2025). Only adds what is missing: departments that do not
 // exist yet, and years a department does not have yet. Nothing the team has
 // edited is overwritten.
+// NU notice 6229 (30 Nov 2026): every Honours 1st year course code went from
+// six to seven digits. Renumbers the 1st year of each department in the list,
+// keeps the old code as formerCode, takes the list's credits, and fixes the
+// few rows where GB's data disagreed with the list. Safe to run again.
+const applyFirstYearCodeChange = async () => {
+  const report = { departments: 0, renumbered: 0, notInList: [] as string[], skipped: [] as string[] };
+  const docs = await CurriculumModel.find({ isDeleted: false, institution: "National University", level: "Honours" });
+  for (const doc of docs) {
+    const y1 = doc.years.find((y) => y.year === 1 && y.session === "2024-2025");
+    if (!y1) continue;
+    if (!firstYearListFor(doc.program, doc.department)) {
+      report.skipped.push(doc.department);
+      continue;
+    }
+    let changed = false;
+    const courses = [];
+    for (const c of y1.courses) {
+      const old = c.code ?? "";
+      // Physics listed a business course by mistake; NU's list has no such row.
+      if (doc.department === "Physics" && old === "212607") { changed = true; continue; }
+      if (/^\d{6}$/.test(old) && inFirstYearList(doc.program, doc.department, old)) {
+        courses.push({ ...c, formerCode: firstYearListCode(old), code: newFirstYearCode(old), credits: firstYearCredits(doc.program, doc.department, old) });
+        report.renumbered++;
+        changed = true;
+      } else {
+        if (/^\d{6}$/.test(old)) report.notInList.push(`${doc.department} ${old}`);
+        courses.push(c);
+      }
+    }
+    if (doc.department === "Chemistry" && !courses.some((c) => c.formerCode === "212810" || c.code === "8212860")) {
+      courses.push({ code: "8212860", formerCode: "212810", title: "Chemistry Practical-II: Inorganic Purification & Preparation of Salts, Elementary Crystal Chemistry", credits: 2, marks: null });
+      changed = true;
+    }
+    if (changed) {
+      y1.courses = courses as typeof y1.courses;
+      doc.markModified("years");
+      await doc.save();
+      report.departments++;
+    }
+  }
+  return report;
+};
+
 const importNuHonours = async () => {
   const seed = nuHonours2024;
   let departmentsAdded = 0;
@@ -175,8 +220,9 @@ const importNuHonours = async () => {
       yearsAdded += missing.length;
     }
   }
+  const codeChange = await applyFirstYearCodeChange();
   clearCache();
-  return { departmentsAdded, yearsAdded, departmentsInDataset: seed.departments.length, source: seed.source };
+  return { departmentsAdded, yearsAdded, departmentsInDataset: seed.departments.length, source: seed.source, codeChange };
 };
 
 // Official downloads that come with the dataset (sample questions,

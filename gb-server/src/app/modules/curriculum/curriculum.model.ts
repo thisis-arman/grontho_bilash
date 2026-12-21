@@ -8,6 +8,7 @@ import { TContentStatus } from "../blogs/blog.model";
 
 export interface TCourse {
   code?: string;
+  formerCode?: string; // the code before NU renumbered the course
   title: string;
   marks?: number | null;
   credits?: number | null;
@@ -58,6 +59,7 @@ export interface CurriculumSeed {
 const courseSchema = new Schema<TCourse>(
   {
     code: { type: String, trim: true, maxlength: 20 },
+    formerCode: { type: String, trim: true, maxlength: 20 },
     title: { type: String, required: true, trim: true, maxlength: 200 },
     marks: { type: Number, min: 0, max: 1000 },
     credits: { type: Number, min: 0, max: 30 },

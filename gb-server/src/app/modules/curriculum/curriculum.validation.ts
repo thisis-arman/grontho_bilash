@@ -4,6 +4,7 @@ const text = (max: number) => z.string().trim().max(max);
 
 const course = z.object({
   code: text(20).regex(/^[A-Za-z0-9-]*$/, "Course codes use letters, numbers and dashes").optional(),
+  formerCode: text(20).regex(/^[A-Za-z0-9-]*$/).optional(),
   title: text(200).min(2, "Every course needs a title"),
   marks: z.number().int().min(0).max(1000).nullable().optional(),
   credits: z.number().min(0).max(30).nullable().optional(),

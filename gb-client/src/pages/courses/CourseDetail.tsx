@@ -1,4 +1,4 @@
-import { Link, useParams } from "react-router-dom";
+import { Link, Navigate, useParams } from "react-router-dom";
 import { ArrowLeft, BookOpen, CalendarDays, FileQuestion, Lightbulb, MessageCircle } from "lucide-react";
 import { useGetCurriculumQuery } from "../../redux/features/hub/hubApi";
 import { bnNumber, programLabel, yearLabel } from "../../i18n/labels";
@@ -10,22 +10,22 @@ import { SITE_URL, usePageMeta } from "../../utils/usePageMeta";
 
 const WHATSAPP = "8801883350118";
 
-// The last Honours 4th year exam under the 2013-2014 curriculum (the 2024
-// exam, NU notice 5451 of 11 March 2026). Each department sat its papers in
-// code order, so the paper is identified by the last two digits of its code.
+// The coming Honours 4th year exam under the 2013-2014 curriculum (the 2025
+// exam, NU notice 5611 of 10 December 2026). Each department sits its papers
+// in code order, so the paper is identified by the last two digits of its code.
 const LAST_4TH_YEAR_EXAM = {
-  label: "২০২৪ সালের অনার্স ৪র্থ বর্ষ পরীক্ষা",
-  notice: "https://www.nu.ac.bd/uploads/notices/notice_5451_pub_date_11032026.pdf",
+  label: "২০২৫ সালের অনার্স ৪র্থ বর্ষ পরীক্ষা",
+  notice: "https://www.nu.ac.bd/uploads/notices/notice_5611_pub_date_11122026.PDF",
   dates: {
-    "01": "৩০ এপ্রিল ২০২৬",
-    "03": "৩ মে ২০২৬",
-    "05": "৬ মে ২০২৬",
-    "07": "১০ মে ২০২৬",
-    "09": "১৩ মে ২০২৬",
-    "11": "১৮ মে ২০২৬",
-    "13": "২১ মে ২০২৬",
-    "15": "৭ জুন ২০২৬",
-    "17": "১০ জুন ২০২৬",
+    "01": "১০ জানুয়ারি ২০২৭ (রবিবার)",
+    "03": "১৩ জানুয়ারি ২০২৭ (বুধবার)",
+    "05": "১৭ জানুয়ারি ২০২৭ (রবিবার)",
+    "07": "২০ জানুয়ারি ২০২৭ (বুধবার)",
+    "09": "২৫ জানুয়ারি ২০২৭ (সোমবার)",
+    "11": "২৮ জানুয়ারি ২০২৭ (বৃহস্পতিবার)",
+    "13": "১ ফেব্রুয়ারি ২০২৭ (সোমবার)",
+    "15": "৪ ফেব্রুয়ারি ২০২৭ (বৃহস্পতিবার)",
+    "17": "৭ ফেব্রুয়ারি ২০২৭ (রবিবার)",
   } as Record<string, string>,
 };
 
@@ -39,8 +39,8 @@ const CourseDetail = () => {
   const { slug = "", code = "" } = useParams();
   const { data, isLoading, isError } = useGetCurriculumQuery(slug);
   const dept = data?.data;
-  const year = dept?.years.find((y) => y.courses.some((c) => c.code === code));
-  const course = year?.courses.find((c) => c.code === code);
+  const year = dept?.years.find((y) => y.courses.some((c) => c.code === code || c.formerCode === code));
+  const course = year?.courses.find((c) => c.code === code) ?? year?.courses.find((c) => c.formerCode === code);
   const name = dept ? dept.departmentBn || dept.department : "";
   const lastExam =
     year?.year === 4 && year.session === "2013-2014" && course && !isViva(course.title)
@@ -80,6 +80,9 @@ const CourseDetail = () => {
     );
   }
 
+  // NU renumbered the course: send the old address to the new one.
+  if (dept && course?.code && course.code !== code) return <Navigate to={`/courses/${dept.slug}/${course.code}`} replace />;
+
   if (isError || !dept || !course || !year) {
     return (
       <div className="mx-auto max-w-xl px-4 py-24 text-center">
@@ -114,6 +117,7 @@ const CourseDetail = () => {
           <h1 className="mt-1 font-display text-3xl font-bold leading-tight text-stone-900 sm:text-4xl">{course.title}</h1>
           <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-stone-600">
             <span className="font-mono">কোর্স কোড {course.code}</span>
+            {course.formerCode && <span className="font-mono">আগের কোড {course.formerCode}</span>}
             {course.marks != null && <span>{bnNumber(course.marks)} নম্বর</span>}
             {course.credits != null && <span>{bnNumber(course.credits)} ক্রেডিট</span>}
             {year.session && <span>{bnNumber(year.session)} সেশনের সিলেবাস</span>}
@@ -126,14 +130,13 @@ const CourseDetail = () => {
               <CalendarDays size={18} className="text-amber-600" aria-hidden="true" /> পরীক্ষা কবে?
             </p>
             <p className="mt-1.5 text-sm leading-relaxed text-stone-700">
-              {LAST_4TH_YEAR_EXAM.label}য় এই কোর্সের পরীক্ষা হয়েছিল <b>{lastExam}</b>। নতুন পরীক্ষার রুটিন প্রকাশ হলে জাতীয়
-              বিশ্ববিদ্যালয়ের{" "}
+              {LAST_4TH_YEAR_EXAM.label}য় এই কোর্সের পরীক্ষা <b>{lastExam}</b>, দুপুর ১টায়। সূচি বদলাতে পারে, তাই{" "}
               <a href="https://www.nu.ac.bd/examination-notice.php" target="_blank" rel="noopener noreferrer" className="font-medium text-amber-800 underline">
-                পরীক্ষার নোটিশে
+                NU-এর পরীক্ষার নোটিশ
               </a>{" "}
-              পাবে। গত বছরের রুটিন:{" "}
+              চোখে রাখো। রুটিন:{" "}
               <a href={LAST_4TH_YEAR_EXAM.notice} target="_blank" rel="noopener noreferrer" className="font-medium text-amber-800 underline">
-                নোটিশ (PDF)
+                নোটিশ ৫৬১১ (PDF)
               </a>
               ।
             </p>

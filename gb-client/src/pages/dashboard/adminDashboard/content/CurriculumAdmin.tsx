@@ -20,10 +20,11 @@ const CurriculumAdmin = () => {
   const runImport = async () => {
     try {
       const res = await importNu().unwrap();
-      const { departmentsAdded, yearsAdded } = res.data;
+      const { departmentsAdded, yearsAdded, codeChange } = res.data;
+      const renumbered = codeChange?.renumbered ?? 0;
       toast.success(
-        departmentsAdded || yearsAdded
-          ? `Imported ${departmentsAdded} departments and ${yearsAdded} year syllabi.`
+        departmentsAdded || yearsAdded || renumbered
+          ? `Imported ${departmentsAdded} departments and ${yearsAdded} year syllabi. Updated ${renumbered} 1st year course codes in ${codeChange?.departments ?? 0} departments.`
           : "Everything from the NU dataset is already here. Nothing was changed."
       );
     } catch (error) {
@@ -53,7 +54,7 @@ const CurriculumAdmin = () => {
           <SearchInput value={search} onChange={setSearch} placeholder="Search program or department" />
           <p className="mt-2 text-xs text-stone-500">
             “Import” adds National University Honours departments (new curriculum, session 2024-25) that are not here yet, and any missing
-            years. It never changes what you have edited.
+            years. It also applies NU's new 7-digit 1st year course codes (notice 6229); the old code is kept so old links still work. Nothing else you have edited is changed.
           </p>
         </div>
         {isLoading ? (
