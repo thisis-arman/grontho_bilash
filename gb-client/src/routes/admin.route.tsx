@@ -10,7 +10,8 @@ import {
   ListChecks,
   SearchCheck,
   GraduationCap,
-  BellRing
+  BellRing,
+  School,
 } from "lucide-react";
 import { lazy } from "react";
 
@@ -25,6 +26,7 @@ const SuggestionAdmin = lazy(() => import("../pages/dashboard/adminDashboard/con
 const QuestionAdmin = lazy(() => import("../pages/dashboard/adminDashboard/content/QuestionAdmin"));
 const BookListAdmin = lazy(() => import("../pages/dashboard/adminDashboard/content/BookListAdmin"));
 const SearchInsights = lazy(() => import("../pages/dashboard/adminDashboard/SearchInsights"));
+const AdmissionAdmin = lazy(() => import("../pages/dashboard/adminDashboard/content/AdmissionAdmin"));
 const NoticeAdmin = lazy(() => import("../pages/dashboard/adminDashboard/content/NoticeAdmin"));
 const CurriculumAdmin = lazy(() => import("../pages/dashboard/adminDashboard/content/CurriculumAdmin"));
 
@@ -68,6 +70,12 @@ export const adminPaths: DashboardPath[] = [
     path: "notices",
     icon: <BellRing size={18} />,
     element: <NoticeAdmin />,
+  },
+  {
+    name: "Admission rules",
+    path: "admission",
+    icon: <School size={18} />,
+    element: <AdmissionAdmin />,
   },
   {
     name: "Suggestions",

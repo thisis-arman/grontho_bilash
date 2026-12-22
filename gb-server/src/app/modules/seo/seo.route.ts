@@ -24,6 +24,7 @@ const STATIC_PAGES: [string, string][] = [
   ["/courses", "0.8"],
   ["/blogs", "0.7"],
   ["/tools", "0.6"],
+  ["/tools/admission-eligibility", "0.8"],
   ["/tools/cgpa-calculator", "0.6"],
   ["/tools/target-cgpa", "0.5"],
   ["/tools/attendance", "0.5"],

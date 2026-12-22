@@ -49,6 +49,7 @@ const CourseCatalog = lazy(() => import("../pages/courses/CourseCatalog"));
 const DepartmentCourses = lazy(() => import("../pages/courses/DepartmentCourses"));
 const CourseDetail = lazy(() => import("../pages/courses/CourseDetail"));
 const CurriculumEditor = lazy(() => import("../pages/dashboard/adminDashboard/content/CurriculumEditor"));
+const AdmissionEligibility = lazy(() => import("../pages/tools/admission/AdmissionEligibility"));
 const GpaCalculator = lazy(() => import("../pages/tools/GpaCalculator"));
 const GradeConverter = lazy(() => import("../pages/tools/GradeConverter"));
 const AgeCalculator = lazy(() => import("../pages/tools/AgeCalculator"));
@@ -178,6 +179,7 @@ const router = createBrowserRouter([
                 element: <ToolsLayout />,
                 children: [
                     { index: true, element: <ToolsHub /> },
+                    { path: 'admission-eligibility', element: <AdmissionEligibility /> },
                     { path: 'cgpa-calculator', element: <CgpaCalculator /> },
                     { path: 'target-cgpa', element: <TargetCgpa /> },
                     { path: 'attendance', element: <AttendanceCalculator /> },

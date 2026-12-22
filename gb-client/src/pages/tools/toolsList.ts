@@ -1,4 +1,4 @@
-import { Calculator, CalendarCheck, CalendarClock, GraduationCap, Percent, Target, Timer, type LucideIcon } from "lucide-react";
+import { Calculator, School, CalendarCheck, CalendarClock, GraduationCap, Percent, Target, Timer, type LucideIcon } from "lucide-react";
 
 export interface ToolInfo {
   path: string;
@@ -11,6 +11,13 @@ export interface ToolInfo {
 // Single source for the tools hub, the tools sub-navigation and the navbar
 // dropdown. Add a tool here (and its route) and it shows up everywhere.
 export const TOOLS: ToolInfo[] = [
+  {
+    path: "/tools/admission-eligibility",
+    title: "কোথায় আবেদন করতে পারবে",
+    shortTitle: "ভর্তি যোগ্যতা",
+    desc: "SSC ও HSC-র GPA বসাও, কোন বিশ্ববিদ্যালয়ের কোন ইউনিটে আবেদন করতে পারবে দেখো।",
+    icon: School,
+  },
   {
     path: "/tools/cgpa-calculator",
     title: "CGPA ক্যালকুলেটর",
