@@ -3,7 +3,8 @@ import { TAdmissionUnit, TGpaRule, THscGroup, TSubjectNeed } from "./admission.m
 // Session 2026-27, read from the official circulars on 23 December 2026.
 // Dhaka: unit guidelines on admission.eis.du.ac.bd. Rajshahi: notice of
 // 12-11-2026. Jahangirnagar: circular, sections 1-6. Chittagong: prospectus,
-// section 2 and 3 of each unit.
+// section 2 and 3 of each unit. GST: joint prospectus, sections 1, 2 and 4, from
+// the copy on Netrokona University's site; Patuakhali's notice says the same.
 
 type Row = Omit<TAdmissionUnit, "order" | "session" | "checkedAt" | "status" | "notes" | "departments" | "applyEnd"> & {
   end: string;
@@ -234,7 +235,50 @@ const chittagong: Row[] = [
   },
 ];
 
-export const ADMISSION_2026: Omit<TAdmissionUnit, "status">[] = [...chittagong, ...dhaka, ...rajshahi, ...jahangirnagar].map(({ end, ...row }, order) => ({
+// ── GST cluster ──────────────────────────────────────────────────────────
+
+const gst = {
+  university: "GST গুচ্ছ (২৩টি বিশ্ববিদ্যালয়)",
+  sscYears: [2022, 2023, 2024],
+  hscYears: [2025, 2026],
+  end: "2027-01-15",
+  fee: 1600,
+  applyUrl: "https://gstadmission.ac.bd/",
+  circularUrl: "https://neu.ac.bd/wp-content/uploads/2026/12/GST_Admission_Prospectus_2026_27.pdf",
+};
+const gstNote = "এটা ভর্তি পরীক্ষায় বসার শর্ত। পাস করার পর প্রতিটি বিশ্ববিদ্যালয় ও বিষয়ের নিজস্ব শর্ত থাকে।";
+
+const gstCluster: Row[] = [
+  {
+    ...gst,
+    key: "gst-a-2026",
+    unit: "A ইউনিট (বিজ্ঞান)",
+    covers: "HSC-তে বিজ্ঞান শাখার শিক্ষার্থীদের জন্য",
+    exam: "২৭ মার্চ ২০২৭",
+    notes: [gstNote, "পদার্থবিজ্ঞান ও রসায়ন বাধ্যতামূলক, সঙ্গে গণিত বা জীববিজ্ঞানের অন্তত একটি।", "আর্কিটেকচারের ড্রয়িং পরীক্ষা দিলে আরও ৳৬০০ লাগবে।"],
+    rules: [rule(["science"], 3, 3, 6.5)],
+  },
+  {
+    ...gst,
+    key: "gst-b-2026",
+    unit: "B ইউনিট (মানবিক)",
+    covers: "HSC-তে মানবিক শাখার শিক্ষার্থীদের জন্য",
+    exam: "২০ মার্চ ২০২৭",
+    notes: [gstNote],
+    rules: [rule(["humanities"], 2.75, 2.75, 6)],
+  },
+  {
+    ...gst,
+    key: "gst-c-2026",
+    unit: "C ইউনিট (বাণিজ্য)",
+    covers: "HSC-তে ব্যবসায় শিক্ষা শাখার শিক্ষার্থীদের জন্য",
+    exam: "১৯ মার্চ ২০২৭",
+    notes: [gstNote],
+    rules: [rule(["business"], 2.75, 2.75, 6)],
+  },
+];
+
+export const ADMISSION_2026: Omit<TAdmissionUnit, "status">[] = [...chittagong, ...dhaka, ...rajshahi, ...jahangirnagar, ...gstCluster].map(({ end, ...row }, order) => ({
   ...row,
   order,
   session: "২০২৬-২০২৭",

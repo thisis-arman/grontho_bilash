@@ -318,14 +318,6 @@ const AdmissionEligibility = () => {
               )}
             </>
           )}
-          {!isLoading && !isError && (
-            <p className="text-sm text-stone-600">
-              GST গুচ্ছের শর্ত আমরা এখনো অফিসিয়াল সার্কুলার থেকে মিলিয়ে দেখতে পারিনি, তাই এখানে নেই। দেখো{" "}
-              <a href="https://gstadmission.ac.bd/" target="_blank" rel="noopener noreferrer" className="font-semibold text-stone-900 underline">
-                gstadmission.ac.bd
-              </a>
-            </p>
-          )}
         </div>
       </div>
     </>
