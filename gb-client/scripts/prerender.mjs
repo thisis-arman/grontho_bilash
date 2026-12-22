@@ -9,7 +9,7 @@
 //
 // Called by the prerender-home plugin in vite.config.ts once the SSR bundle
 // of src/prerender/entry.tsx has been built into dist-ssr.
-import { copyFile, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
 import Beasties from "beasties";
@@ -18,10 +18,36 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
 const ssrDir = path.join(root, "dist-ssr");
 
+const SITE_URL = "https://www.gronthobilash.com";
+const escapeAttr = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+// Puts one page's title, description and link preview into the shell. A
+// missing tag fails the build: a silent miss would share the wrong page.
+const withPageMeta = (html, route, page) => {
+  const set = (attr, key, value) => {
+    const tag = new RegExp(`<meta\\s+${attr}="${key}"[^>]*>`);
+    if (!tag.test(html)) throw new Error(`prerender: <meta ${attr}="${key}"> not found in index.html`);
+    html = html.replace(tag, () => `<meta ${attr}="${key}" content="${escapeAttr(value)}" />`);
+  };
+  const image = `${SITE_URL}/og/${page.image}.jpg`;
+  const title = route === "/" ? page.title : `${page.title} | Grontho Bilash`;
+  html = html.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escapeAttr(title)}</title>`);
+  set("name", "description", page.description);
+  set("property", "og:url", SITE_URL + route);
+  for (const [attr, prefix] of [["property", "og"], ["name", "twitter"]]) {
+    set(attr, `${prefix}:title`, page.title);
+    set(attr, `${prefix}:description`, page.description);
+    set(attr, `${prefix}:image`, image);
+    set(attr, `${prefix}:image:alt`, page.title);
+  }
+  return html;
+};
+
 export const prerender = async () => {
   const { render } = await import(pathToFileURL(path.join(ssrDir, "entry.js")).href);
 
-  const shell = await readFile(path.join(dist, "index.html"), "utf8");
+  const pages = JSON.parse(await readFile(path.join(root, "src/seo/pages.json"), "utf8"));
+  const shell = withPageMeta(await readFile(path.join(dist, "index.html"), "utf8"), "/", pages["/"]);
   const marker = '<div id="root"></div>';
   if (!shell.includes(marker)) {
     throw new Error(`prerender: ${marker} not found in dist/index.html`);
@@ -78,7 +104,17 @@ export const prerender = async () => {
   });
   const optimised = await beasties.process(page);
 
-  await writeFile(path.join(dist, "app.html"), withFonts(shell, [bodyFont]));
+  const app = withFonts(shell, [bodyFont]);
+  await writeFile(path.join(dist, "app.html"), app);
+
+  // Every fixed page gets its own copy of the shell, at /books/index.html and
+  // so on, which Vercel serves for /books before it looks at the rewrites.
+  for (const [route, page] of Object.entries(pages)) {
+    await access(path.join(dist, "og", `${page.image}.jpg`));
+    if (route === "/") continue;
+    await mkdir(path.join(dist, route), { recursive: true });
+    await writeFile(path.join(dist, route, "index.html"), withPageMeta(app, route, page));
+  }
   await writeFile(path.join(dist, "index.html"), optimised);
 
   // The shell the API uses for server-rendered pages (blog posts, see

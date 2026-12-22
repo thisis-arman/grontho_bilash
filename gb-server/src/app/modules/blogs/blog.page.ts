@@ -1,5 +1,6 @@
 import { Marked, type Tokens } from "marked";
 import { escapeHtml } from "../../utils/mailer";
+import { SITE_URL, shareImage, withMeta } from "../seo/seo.meta";
 
 // Server-rendered blog post pages.
 //
@@ -11,7 +12,6 @@ import { escapeHtml } from "../../utils/mailer";
 // data already in it. The app then starts on top and takes over the page
 // (gb-client/src/main.tsx swaps [data-prerendered] out once it is ready).
 
-const SITE_URL = "https://www.gronthobilash.com";
 // app-ssr.html points at fixed file names (/assets/app-entry.js|css) that
 // exist in every deployment, so a cached copy never goes stale after a deploy.
 const SHELL_URL = `${SITE_URL}/app-ssr.html`;
@@ -22,11 +22,17 @@ let shellCache: { html: string; at: number } | null = null;
 // The deployed app shell.
 export const getShell = async () => {
   if (shellCache && Date.now() - shellCache.at < SHELL_TTL_MS) return shellCache.html;
-  const res = await fetch(SHELL_URL, { headers: { "user-agent": "gronthobilash-ssr" } });
-  if (!res.ok) throw new Error(`shell ${res.status}`);
-  const html = await res.text();
-  shellCache = { html, at: Date.now() };
-  return html;
+  try {
+    const res = await fetch(SHELL_URL, { headers: { "user-agent": "gronthobilash-ssr" } });
+    if (!res.ok) throw new Error(`shell ${res.status}`);
+    const html = await res.text();
+    shellCache = { html, at: Date.now() };
+    return html;
+  } catch (error) {
+    // An older copy still works: its file names never change.
+    if (shellCache) return shellCache.html;
+    throw error;
+  }
 };
 
 // Same classes as gb-client/src/components/content/Markdown.tsx, so the
@@ -141,9 +147,8 @@ const jsonLd = (data: unknown) => JSON.stringify(data).replace(/</g, "\\u003c");
 
 export const blogPageHtml = (shell: string, post: PagePost) => {
   const url = `${SITE_URL}/blogs/${post.slug}`;
-  const title = `${post.title} | গ্রন্থবিলাস`;
   const description = (post.excerpt || post.title).slice(0, 300);
-  const image = post.coverImage || `${SITE_URL}/og-image.jpg`;
+  const image = post.coverImage || `${SITE_URL}/og/blogs.jpg`;
   const authorName = post.author?.name || "গ্রন্থবিলাস টিম";
   const faq = extractFaq(post.content);
 
@@ -181,7 +186,6 @@ export const blogPageHtml = (shell: string, post: PagePost) => {
   }
 
   const head = `
-  <link rel="canonical" href="${attr(url)}" />
   <meta property="article:published_time" content="${post.publishedAt ? new Date(post.publishedAt).toISOString() : ""}" />
   <meta property="article:modified_time" content="${new Date(post.updatedAt ?? post.publishedAt ?? Date.now()).toISOString()}" />
   <script type="application/ld+json">${jsonLd({ "@context": "https://schema.org", "@graph": graph })}</script>
@@ -200,17 +204,7 @@ export const blogPageHtml = (shell: string, post: PagePost) => {
   </article>
 </main>`;
 
-  return shell
-    .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(title)}</title>`)
-    .replace(/<meta\s+name="description"[\s\S]*?\/?>/, `<meta name="description" content="${attr(description)}" />`)
-    .replace(/<meta\s+property="og:type"[^>]*>/, `<meta property="og:type" content="article" />`)
-    .replace(/<meta\s+property="og:url"[^>]*>/, `<meta property="og:url" content="${attr(url)}" />`)
-    .replace(/<meta\s+property="og:title"[^>]*>/, `<meta property="og:title" content="${attr(post.title)}" />`)
-    .replace(/<meta\s+property="og:description"[\s\S]*?\/?>/, `<meta property="og:description" content="${attr(description)}" />`)
-    .replace(/<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/, `<meta property="og:image" content="${attr(image)}" />`)
-    .replace(/<meta\s+name="twitter:title"[^>]*>/, `<meta name="twitter:title" content="${attr(post.title)}" />`)
-    .replace(/<meta\s+name="twitter:description"[\s\S]*?\/?>/, `<meta name="twitter:description" content="${attr(description)}" />`)
-    .replace(/<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/, `<meta name="twitter:image" content="${attr(image)}" />`)
-    .replace("</head>", `${head}</head>`)
-    .replace('<div id="root"></div>', `<div id="root"><div data-prerendered data-wait-ready>${article}</div></div>`);
+  return withMeta(shell, { title: post.title, description, path: `/blogs/${post.slug}`, image: shareImage(post.coverImage, "blogs", "fill"), type: "article" }, "গ্রন্থবিলাস")
+    .replace("</head>", () => `${head}</head>`)
+    .replace('<div id="root"></div>', () => `<div id="root"><div data-prerendered data-wait-ready>${article}</div></div>`);
 };

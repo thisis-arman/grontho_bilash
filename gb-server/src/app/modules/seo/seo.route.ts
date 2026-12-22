@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Response, Router } from "express";
 import catchAsync from "../../utils/catchAsync";
 import { ProductModel } from "../book/product.model";
 import { BlogModel } from "../blogs/blog.model";
@@ -8,10 +8,9 @@ import { CurriculumModel } from "../curriculum/curriculum.model";
 import { blogService } from "../blogs/blog.service";
 import { blogPageHtml, getShell, renderMarkdown } from "../blogs/blog.page";
 import { escapeHtml } from "../../utils/mailer";
+import { bookListMeta, courseMeta, departmentMeta, PageMeta, productMeta, SITE_URL, suggestionMeta, withMeta } from "./seo.meta";
 
 const router = Router();
-
-const SITE_URL = "https://www.gronthobilash.com";
 
 // Pages that always exist, with how much weight they carry.
 const STATIC_PAGES: [string, string][] = [
@@ -90,6 +89,15 @@ router.get(
   })
 );
 
+// These responses are pages of the website, not API replies: drop the API's
+// strict security headers (the website sets none of these), or the page's own
+// scripts and Cloudinary images are blocked.
+const dropApiHeaders = (res: Response) => {
+  for (const header of ["Content-Security-Policy", "Cross-Origin-Embedder-Policy", "Cross-Origin-Resource-Policy", "Cross-Origin-Opener-Policy", "Origin-Agent-Cluster"]) {
+    res.removeHeader(header);
+  }
+};
+
 // Full HTML for /blogs/:slug (rewritten here by gb-client/vercel.json), so
 // crawlers that do not run JavaScript, AI assistants included, can read and
 // quote the article. See blogs/blog.page.ts.
@@ -100,12 +108,7 @@ router.get(
     const post = await blogService.getPublishedPage(slug);
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "public, max-age=0, s-maxage=120");
-    // This response is a page of the website, not an API reply: drop the
-    // API's strict security headers (the website sets none of these), or the
-    // page's own scripts and Cloudinary images are blocked.
-    for (const header of ["Content-Security-Policy", "Cross-Origin-Embedder-Policy", "Cross-Origin-Resource-Policy", "Cross-Origin-Opener-Policy", "Origin-Agent-Cluster"]) {
-      res.removeHeader(header);
-    }
+    dropApiHeaders(res);
 
     let shell: string | null = null;
     try {
@@ -127,6 +130,54 @@ router.get(
       return;
     }
     res.send(blogPageHtml(shell, post));
+  })
+);
+
+// The app's HTML with the right title, description and link preview for every
+// other page that comes from the database (rewritten here by vercel.json).
+const findMeta = async (section: string, slug: string, code: string, year: number): Promise<PageMeta | null> => {
+  const live = { slug, isDeleted: false, status: "published" };
+  if (section === "products") {
+    const product = await ProductModel.findOne({ slug, isDeleted: false, isPublished: true }).lean();
+    return product && productMeta(product as unknown as Parameters<typeof productMeta>[0]);
+  }
+  if (section === "suggestions" || section === "questions") {
+    // Records saved before `kind` existed are suggestions.
+    const item = await SuggestionModel.findOne({ ...live, kind: section === "questions" ? "question" : { $ne: "question" } }).lean();
+    return item && suggestionMeta(item);
+  }
+  if (section === "booklists") {
+    const list = await BookListModel.findOne(live).lean();
+    return list && bookListMeta(list);
+  }
+  const department = await CurriculumModel.findOne(live).lean();
+  if (!department) return null;
+  return code ? courseMeta(department, code) : departmentMeta(department, year);
+};
+
+router.get(
+  "/page/:section(products|suggestions|questions|booklists|courses)/:slug/:code?",
+  catchAsync(async (req, res) => {
+    const slug = String(req.params.slug).toLowerCase().slice(0, 200);
+    const shell = await getShell();
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    dropApiHeaders(res);
+    let meta: PageMeta | null;
+    try {
+      meta = await findMeta(req.params.section, slug, String(req.params.code ?? "").slice(0, 20), Number(req.query.year));
+    } catch {
+      // The page itself still has to open when the database does not answer.
+      res.setHeader("Cache-Control", "no-store");
+      res.send(shell);
+      return;
+    }
+    res.setHeader("Cache-Control", "public, max-age=0, s-maxage=300, stale-while-revalidate=86400");
+    if (!meta) {
+      // The app shows its own "not found" page.
+      res.status(404).send(shell.replace(/<meta\s+name="robots"[^>]*>/, '<meta name="robots" content="noindex, follow" />'));
+      return;
+    }
+    res.send(withMeta(shell, meta));
   })
 );
 

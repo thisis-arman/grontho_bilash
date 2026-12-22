@@ -8,7 +8,7 @@ import { adminPaths } from "./admin.route";
 import PrivateRoute from "../components/layouts/PrivateRoute";
 import NotFound from "../pages/404/NotFound";
 import RouteError from "../pages/404/RouteError";
-import { PageMeta } from "../utils/usePageMeta";
+import { PageMeta, staticMeta } from "../utils/usePageMeta";
 import Loader from "../components/ui/Loader";
 
 // Only the home page and the layout are in the first download; every other
@@ -58,6 +58,11 @@ const Reader = lazy(() => import("../pages/library/Reader"));
 
 const pageFallback = <Loader delay={250} />;
 const lazyPage = (page: JSX.Element) => <Suspense fallback={pageFallback}>{page}</Suspense>;
+
+const fixed = (path: Parameters<typeof staticMeta>[0]) => {
+    const [title, description] = staticMeta(path);
+    return { title, description };
+};
 
 const router = createBrowserRouter([
     {
@@ -119,19 +124,19 @@ const router = createBrowserRouter([
             },
             {
                 path: '/careers',
-                element: <><PageMeta title="ক্যারিয়ার" description="গ্রন্থবিলাসের সাথে কাজ করো, বাংলাদেশের শিক্ষার্থীদের কম খরচে দরকারি বই পেতে সাহায্য করো।" /><Careers /></>
+                element: <><PageMeta {...fixed("/careers")} /><Careers /></>
             },
             {
                 path: '/terms',
-                element: <><PageMeta title="ব্যবহারের শর্তাবলি" description="গ্রন্থবিলাসে বই কেনা, বিক্রি ও সাইট ব্যবহারের শর্তাবলি।" /><TermsOfUse /></>
+                element: <><PageMeta {...fixed("/terms")} /><TermsOfUse /></>
             },
             {
                 path: '/privacy',
-                element: <><PageMeta title="গোপনীয়তা নীতি" description="গ্রন্থবিলাস কীভাবে তোমার তথ্য সংগ্রহ, ব্যবহার ও সুরক্ষা করে।" /><PrivacyPolicy /></>
+                element: <><PageMeta {...fixed("/privacy")} /><PrivacyPolicy /></>
             },
             {
                 path: '/faq',
-                element: <><PageMeta title="সাধারণ জিজ্ঞাসা (FAQ)" description="পুরনো বই কেনা-বেচা, ডেলিভারি চার্জ, বিকাশ ও ক্যাশ অন ডেলিভারি পেমেন্ট আর অ্যাকাউন্ট নিয়ে সাধারণ প্রশ্নের উত্তর।" /><FAQ /></>
+                element: <><PageMeta {...fixed("/faq")} /><FAQ /></>
             },
             {
                 path: '/about',
@@ -172,7 +177,7 @@ const router = createBrowserRouter([
             },
             {
                 path: '/exam-suggestions',
-                element: <><PageMeta title="BBA ফাইনাল পরীক্ষার সাজেশন" description="অধ্যায়ভিত্তিক BBA ফাইনাল পরীক্ষার সাজেশন, গুরুত্বপূর্ণ প্রশ্ন চিহ্নিত করা।" /><ExamSuggestions /></>
+                element: <><PageMeta {...fixed("/exam-suggestions")} /><ExamSuggestions /></>
             },
             {
                 path: '/tools',

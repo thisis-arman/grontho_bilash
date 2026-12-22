@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
-import { usePageMeta } from "../../utils/usePageMeta";
+import { useLocation } from "react-router-dom";
+import { staticMeta, usePageMeta } from "../../utils/usePageMeta";
 
 const ToolHeader = ({
   icon: Icon,
@@ -10,7 +11,9 @@ const ToolHeader = ({
   title: string;
   desc: string;
 }) => {
-  usePageMeta(title, desc);
+  // Every tool has its search title in src/seo/pages.json, under its address.
+  const { pathname } = useLocation();
+  usePageMeta(...staticMeta(pathname.replace(/\/+$/, "") as Parameters<typeof staticMeta>[0]));
   return (
   <header className="mb-8">
     <span className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-amber-100 text-amber-600">

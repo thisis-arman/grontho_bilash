@@ -15,7 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import WhatsAppButton from "../../components/WhatsAppButton";
-import { SITE_URL, usePageMeta } from "../../utils/usePageMeta";
+import { SITE_URL, staticMeta, usePageMeta } from "../../utils/usePageMeta";
 
 const offerings: { icon: LucideIcon; title: string; desc: string; to: string }[] = [
   {
@@ -121,8 +121,7 @@ const sectionTitle = "font-display text-2xl font-bold text-stone-900 sm:text-3xl
 
 const AboutUs = () => {
   usePageMeta(
-    "আমাদের সম্পর্কে – পুরনো বই কেনাবেচার অনলাইন মার্কেটপ্লেস",
-    "গ্রন্থবিলাস বাংলাদেশের শিক্ষার্থীদের পুরনো বই কেনাবেচার অনলাইন প্ল্যাটফর্ম। কম দামে সেকেন্ড হ্যান্ড বই, ডিজিটাল নোট, ফ্রি পরীক্ষার সাজেশন ও CGPA ক্যালকুলেটর।",
+    ...staticMeta("/about"),
     undefined,
     {
       jsonLd: {

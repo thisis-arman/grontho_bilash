@@ -10,7 +10,7 @@ import {
   useGetNoticesQuery,
 } from "../../redux/features/notice/noticeApi";
 import { bnNumber } from "../../i18n/labels";
-import { usePageMeta } from "../../utils/usePageMeta";
+import { staticMeta, usePageMeta } from "../../utils/usePageMeta";
 
 // Official notices, newest first, grouped by day. The student picks what
 // they study once; it is remembered on this device.
@@ -79,10 +79,7 @@ const NoticeList = () => {
   const type = NOTICE_TYPES.find((t) => t.value === params.get("type"))?.value ?? "";
   const page = Math.max(1, Number(params.get("page")) || 1);
 
-  usePageMeta(
-    "শিক্ষা নোটিশ: রুটিন, ফলাফল, ফরম পূরণ ও ভর্তি",
-    "জাতীয় বিশ্ববিদ্যালয়, শিক্ষা বোর্ড, কারিগরি ও মাদ্রাসা বোর্ড এবং BPSC-র নতুন নোটিশ এক জায়গায়, তারিখ আর অফিসিয়াল লিংকসহ।"
-  );
+  usePageMeta(...staticMeta("/notices"));
 
   const { data, isLoading, isFetching, isError, refetch } = useGetNoticesQuery({ audience, type, page });
   const notices = data?.data.data ?? [];

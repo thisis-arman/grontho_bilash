@@ -2,7 +2,7 @@ import { useSearchParams, Link } from "react-router-dom";
 import { ArrowRight, BookOpen, ChevronRight, ListChecks, RotateCcw } from "lucide-react";
 import { useGetBookListFiltersQuery, useGetBookListsQuery } from "../../redux/features/hub/hubApi";
 import { bnNumber, examLevelLabel } from "../../i18n/labels";
-import { usePageMeta } from "../../utils/usePageMeta";
+import { staticMeta, usePageMeta } from "../../utils/usePageMeta";
 import WhatsAppButton from "../../components/WhatsAppButton";
 
 // "Which books do I need?" A step-by-step picker: level → department → year.
@@ -22,10 +22,7 @@ const BookListFinder = () => {
   const department = params.get("department") ?? "";
   const academicYear = params.get("academicYear") ?? "";
 
-  usePageMeta(
-    "কোন বই লাগবে? – ক্লাস ও বর্ষভিত্তিক বইয়ের তালিকা",
-    "এসএসসি, এইচএসসি, অনার্স ও ভর্তি পরীক্ষার জন্য কোন কোন বই লাগবে তার তালিকা। প্রতিটি বইয়ের পুরনো কপি কত দামে পাওয়া যাচ্ছে দেখো।"
-  );
+  usePageMeta(...staticMeta("/booklists"));
 
   const set = (key: (typeof STEPS)[number], value: string) => {
     const next = new URLSearchParams(params);

@@ -5,7 +5,7 @@ import ProductCard, { ProductCardSkeleton } from './ProductCard';
 import Pagination from '../../utils/Pagination';
 import { useGetProductsQuery, useGetShopFacetsQuery } from '../../redux/features/book/bookApi';
 import { IProduct } from '../../types/interface';
-import { usePageMeta } from '../../utils/usePageMeta';
+import { staticMeta, usePageMeta } from "../../utils/usePageMeta";
 import SearchBox from '../../components/search/SearchBox';
 import NotifyMe from '../../components/search/NotifyMe';
 import { useLogSearchMutation } from '../../redux/features/hub/hubApi';
@@ -71,10 +71,12 @@ const Shop = () => {
 
   usePageMeta(
     // "Academic Books" should not become "Academic Books books".
-    category ? `${categoryLabel(category)} বই কিনুন` : "পুরনো বই কিনুন অনলাইনে – কম দামে",
-    category
-      ? `কম দামে পুরনো ${categoryLabel(category)} বই কেনো, সারা বাংলাদেশের শিক্ষার্থী বিক্রেতাদের কাছ থেকে।`
-      : "সারা বাংলাদেশের শিক্ষার্থীদের কাছ থেকে কম দামে পুরনো পাঠ্যবই, উপন্যাস ও ডিজিটাল নোট কেনো। নাম, লেখক বা বিষয় দিয়ে খুঁজো, ক্যাটাগরি ও দাম দিয়ে বাছাই করো।"
+    ...(category
+      ? ([
+          `${categoryLabel(category)} বই কিনুন`,
+          `কম দামে পুরনো ${categoryLabel(category)} বই কেনো, সারা বাংলাদেশের শিক্ষার্থী বিক্রেতাদের কাছ থেকে।`,
+        ] as const)
+      : staticMeta("/books"))
   );
 
   const [searchInput, setSearchInput] = useState(search);

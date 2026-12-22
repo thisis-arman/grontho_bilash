@@ -1,10 +1,10 @@
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Lightbulb } from "lucide-react";
 import { TOOLS } from "./toolsList";
-import { usePageMeta } from "../../utils/usePageMeta";
+import { staticMeta, usePageMeta } from "../../utils/usePageMeta";
 
 const ToolsHub = () => {
-  usePageMeta("ফ্রি স্টুডেন্ট টুলস – CGPA, GPA ও বয়স ক্যালকুলেটর", "CGPA ক্যালকুলেটর, SSC/HSC GPA ক্যালকুলেটর, নম্বর থেকে গ্রেড, চাকরির বয়স হিসাব, অ্যাটেনডেন্স ও ফোকাস টাইমার। সম্পূর্ণ ফ্রি, অ্যাকাউন্ট লাগে না।");
+  usePageMeta(...staticMeta("/tools"));
   return (
   <>
     <header className="mb-10">

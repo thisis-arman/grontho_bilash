@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { BookOpen, ChevronRight, Download, ExternalLink, GraduationCap, Search, X } from "lucide-react";
 import { useGetCurriculaQuery, useGetOfficialLinksQuery, useSearchCoursesQuery } from "../../redux/features/hub/hubApi";
 import { bnNumber, programLabel, yearLabel } from "../../i18n/labels";
-import { usePageMeta } from "../../utils/usePageMeta";
+import { staticMeta, usePageMeta } from "../../utils/usePageMeta";
 
 // "সিলেবাস ও কোর্স": every department of the National University Honours
 // program, grouped by program, with a search that also finds single courses
@@ -31,10 +31,7 @@ const CourseCatalog = () => {
   const [query, setQuery] = useState("");
   const debounced = useDebounced(query.trim());
 
-  usePageMeta(
-    "সিলেবাস ও কোর্স – জাতীয় বিশ্ববিদ্যালয় অনার্স (নতুন কারিকুলাম ২০২৪-২৫)",
-    "জাতীয় বিশ্ববিদ্যালয়ের অনার্স (বিএ, বিএসএস, বিএসসি, বিবিএ) সব বিভাগের বর্ষভিত্তিক কোর্স, কোর্স কোড, ক্রেডিট ও অফিসিয়াল সিলেবাস PDF। ২০২৪-২৫ সেশনের নতুন কারিকুলাম।"
-  );
+  usePageMeta(...staticMeta("/courses"));
 
   const { data, isLoading, isError, refetch } = useGetCurriculaQuery();
   const { data: linksData } = useGetOfficialLinksQuery();

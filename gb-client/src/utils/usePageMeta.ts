@@ -1,13 +1,27 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
+import pages from "../seo/pages.json";
 
 // Per-page SEO for a single-page app: the server always sends the same
-// index.html, so each page sets its own title, description, canonical URL,
+// shell, so each page sets its own title, description, canonical URL,
 // share tags and structured data, and the defaults come back when it unmounts.
 
 export const SITE_URL = "https://www.gronthobilash.com";
 const SITE_NAME = "Grontho Bilash";
-const DEFAULT_IMAGE = `${SITE_URL}/og-image.jpg`;
+
+// Fixed pages keep their title, description and share picture in
+// src/seo/pages.json. The build writes the same values into each page's HTML
+// (scripts/prerender.mjs), because Facebook and WhatsApp do not run JavaScript.
+type FixedPage = { title: string; description: string; image: string };
+const PAGES = pages as Record<string, FixedPage>;
+export const staticMeta = (path: keyof typeof pages): [title: string, description: string] => [PAGES[path].title, PAGES[path].description];
+
+// The page's own share picture, or its section's: /courses/... uses /courses.
+const imageFor = (pathname: string) => {
+  const path = pathname.replace(/\/+$/, "") || "/";
+  const page = PAGES[path] ?? PAGES[`/${path.split("/")[1]}`] ?? PAGES["/"];
+  return `${SITE_URL}/og/${page.image}.jpg`;
+};
 
 // Query parameters that change what a page shows enough to deserve their own
 // URL in search results. Everything else (search terms, sort order, filters)
@@ -53,17 +67,13 @@ const setCanonical = (href: string) => {
   el.setAttribute("href", href);
 };
 
-// The values index.html starts with, captured once so they can be restored.
-// (No document while the home page is pre-rendered at build time.)
-const DEFAULTS = (() => {
-  if (typeof document === "undefined") return { title: "", description: "", robots: "index, follow" };
-  const read = (selector: string) => document.head.querySelector(selector)?.getAttribute("content") ?? "";
-  return {
-    title: document.title,
-    description: read('meta[name="description"]'),
-    robots: read('meta[name="robots"]') || "index, follow",
-  };
-})();
+// The home page's values, put back when a page unmounts. Not read from the
+// document: a visit can start on any page, with that page's own values in it.
+const DEFAULTS = {
+  title: PAGES["/"].title,
+  description: PAGES["/"].description,
+  robots: "index, follow, max-image-preview:large, max-snippet:-1",
+};
 
 const applyDefaults = (url: string) => {
   document.title = DEFAULTS.title;
@@ -72,11 +82,11 @@ const applyDefaults = (url: string) => {
   setMeta("og:type", "website", "property");
   setMeta("og:title", DEFAULTS.title, "property");
   setMeta("og:description", DEFAULTS.description, "property");
-  setMeta("og:image", DEFAULT_IMAGE, "property");
+  setMeta("og:image", imageFor("/"), "property");
   setMeta("og:url", url, "property");
   setMeta("twitter:title", DEFAULTS.title);
   setMeta("twitter:description", DEFAULTS.description);
-  setMeta("twitter:image", DEFAULT_IMAGE);
+  setMeta("twitter:image", imageFor("/"));
   setCanonical(url);
 };
 
@@ -104,7 +114,7 @@ export const usePageMeta = (
     const url = canonicalFor(pathname, search);
     const fullTitle = `${title} | ${SITE_NAME}`;
     const desc = (description || DEFAULTS.description).replace(/\s+/g, " ").trim().slice(0, 160);
-    const img = image || DEFAULT_IMAGE;
+    const img = image || imageFor(pathname);
 
     document.title = fullTitle;
     setMeta("description", desc);

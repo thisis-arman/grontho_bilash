@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Clock, Newspaper, Search } from "lucide-react";
 import { BlogPost, useGetBlogCategoriesQuery, useGetBlogPostsQuery } from "../../redux/features/content/contentApi";
 import Pagination from "../../utils/Pagination";
-import { usePageMeta } from "../../utils/usePageMeta";
+import { staticMeta, usePageMeta } from "../../utils/usePageMeta";
 import { bnNumber } from "../../i18n/labels";
 
 export const formatPostDate = (value?: string) =>
@@ -67,7 +67,7 @@ const BlogList = () => {
   const page = Math.max(1, Number(params.get("page")) || 1);
   const [searchInput, setSearchInput] = useState(search);
 
-  usePageMeta("ব্লগ", "বাংলাদেশের শিক্ষার্থীদের জন্য বই রিভিউ, পড়াশোনার টিপস আর পরীক্ষার গাইড।");
+  usePageMeta(...staticMeta("/blogs"));
 
   const { data, isLoading, isFetching, isError, refetch } = useGetBlogPostsQuery({ page, limit: 9, search, category });
   const { data: categoriesData } = useGetBlogCategoriesQuery();

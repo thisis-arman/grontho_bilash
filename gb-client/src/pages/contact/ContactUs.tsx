@@ -14,7 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import WhatsAppButton, { SUPPORT_PHONE_DISPLAY, SUPPORT_PHONE_TEL, whatsappLink } from "../../components/WhatsAppButton";
-import { SITE_URL, usePageMeta } from "../../utils/usePageMeta";
+import { SITE_URL, staticMeta, usePageMeta } from "../../utils/usePageMeta";
 
 const EMAIL = "gronthobilashbd@gmail.com";
 
@@ -78,8 +78,7 @@ const card = "rounded-2xl border border-stone-200 bg-white p-6";
 
 const ContactUs = () => {
   usePageMeta(
-    "যোগাযোগ – WhatsApp সাপোর্ট ও হেল্পলাইন",
-    `গ্রন্থবিলাস সাপোর্টে যোগাযোগ করো: WhatsApp ও ফোন ${SUPPORT_PHONE_DISPLAY}, ইমেইল ${EMAIL}। অর্ডার, ডেলিভারি, বিকাশ পেমেন্ট ও বই বিক্রি নিয়ে সাহায্য।`,
+    ...staticMeta("/contact"),
     undefined,
     {
       jsonLd: {

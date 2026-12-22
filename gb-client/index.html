@@ -34,11 +34,11 @@
     })();
   </script>
 
-  <!-- Defaults for the home page. Every other page replaces the title,
-       description, canonical URL and share tags for itself
-       (src/utils/usePageMeta.ts), so there is deliberately no fixed
-       canonical here: in a single-page app it would mark every URL as a
-       copy of the home page. -->
+  <!-- The build replaces the title, description and share tags below with
+       those of each page (src/seo/pages.json, scripts/prerender.mjs), and the
+       app updates them while browsing (src/utils/usePageMeta.ts). There is
+       deliberately no fixed canonical here: in a single-page app it would
+       mark every URL as a copy of the home page. -->
   <title>Grontho Bilash – Buy &amp; Sell Used Books in Bangladesh</title>
   <meta name="description"
     content="Buy used textbooks and books for less, sell the ones you have finished, and get free exam suggestions, notes and student tools. Delivery across Bangladesh." />

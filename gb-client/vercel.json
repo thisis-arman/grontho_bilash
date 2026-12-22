@@ -60,6 +60,14 @@
       "destination": "https://grontho-bilash-server.vercel.app/api/v1/seo/blog-page/:slug"
     },
     {
+      "source": "/:section(products|suggestions|questions|booklists|courses)/:slug",
+      "destination": "https://grontho-bilash-server.vercel.app/api/v1/seo/page/:section/:slug"
+    },
+    {
+      "source": "/courses/:slug/:code",
+      "destination": "https://grontho-bilash-server.vercel.app/api/v1/seo/page/courses/:slug/:code"
+    },
+    {
       "source": "/(.*)",
       "destination": "/app.html"
     }

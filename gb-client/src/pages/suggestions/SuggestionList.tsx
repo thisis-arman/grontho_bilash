@@ -8,7 +8,7 @@ import {
   useGetSuggestionsQuery,
 } from "../../redux/features/content/contentApi";
 import Pagination from "../../utils/Pagination";
-import { usePageMeta } from "../../utils/usePageMeta";
+import { staticMeta, usePageMeta } from "../../utils/usePageMeta";
 import { bnNumber, examLevelLabel } from "../../i18n/labels";
 import WhatsAppButton from "../../components/WhatsAppButton";
 import QuestionHub from "./QuestionHub";
@@ -31,8 +31,6 @@ export const KIND_TEXT: Record<
     eyebrow: string;
     title: string;
     intro: string;
-    metaTitle: string;
-    metaDesc: string;
     searchPlaceholder: string;
     noun: string;
     empty: string;
@@ -44,8 +42,6 @@ export const KIND_TEXT: Record<
     eyebrow: "সব শিক্ষার্থীর জন্য ফ্রি",
     title: "পরীক্ষার সাজেশন",
     intro: "অধ্যায়ভিত্তিক সাজেশন, নোট আর PDF। যেকোনোটা খুলে অনলাইনে পড়ো বা ডাউনলোড করো।",
-    metaTitle: "পরীক্ষার সাজেশন – এসএসসি, এইচএসসি, অনার্স ও চাকরির পরীক্ষা",
-    metaDesc: "এসএসসি, এইচএসসি, অনার্স, ভর্তি ও চাকরির পরীক্ষার ফ্রি সাজেশন, নোট ও PDF। অনলাইনে পড়ো বা ডাউনলোড করো।",
     searchPlaceholder: "বিষয়, কোর্স কোড, বিভাগ বা প্রতিষ্ঠানের নাম লেখো",
     noun: "সাজেশন",
     empty: "নতুন সাজেশন এখানে প্রকাশ করা হবে।",
@@ -56,8 +52,6 @@ export const KIND_TEXT: Record<
     eyebrow: "প্রশ্ন ব্যাংক · সম্পূর্ণ ফ্রি",
     title: "বিগত সালের প্রশ্ন",
     intro: "বোর্ড, বিশ্ববিদ্যালয়, ভর্তি ও চাকরির পরীক্ষার আগের বছরের প্রশ্ন। খুলে পড়ো বা PDF ডাউনলোড করো।",
-    metaTitle: "প্রশ্ন ব্যাংক – বিগত সালের বোর্ড, বিশ্ববিদ্যালয় ও চাকরির পরীক্ষার প্রশ্ন",
-    metaDesc: "এসএসসি, এইচএসসি, জাতীয় বিশ্ববিদ্যালয়, ভর্তি পরীক্ষা ও বিসিএসসহ চাকরির পরীক্ষার বিগত সালের প্রশ্ন ফ্রি ডাউনলোড।",
     searchPlaceholder: "বিষয়, বোর্ড, বিশ্ববিদ্যালয় বা সাল লেখো",
     noun: "প্রশ্ন",
     empty: "নতুন প্রশ্ন এখানে প্রকাশ করা হবে।",
@@ -119,7 +113,7 @@ const SuggestionList = ({ kind = "suggestion" }: { kind?: ContentKind }) => {
   const [searchInput, setSearchInput] = useState(search);
   useEffect(() => setSearchInput(search), [search]);
 
-  usePageMeta(text.metaTitle, text.metaDesc);
+  usePageMeta(...staticMeta(kind === "question" ? "/questions" : "/suggestions"));
 
   const { data: filtersData } = useGetSuggestionFiltersQuery(kind);
   const { data, isLoading, isFetching, isError, refetch } = useGetSuggestionsQuery({
