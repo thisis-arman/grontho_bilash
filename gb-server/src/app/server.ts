@@ -3,21 +3,24 @@ import config from "./config";
 import mongoose from "mongoose"; // Use import instead of require
 
 const port = config.port || 5000;
+const RETRY_MS = 2000;
 
-async function main() {
+// Mongoose reconnects by itself once connected, but not when the very first
+// attempt fails, so that one is retried here.
+const connect = async (): Promise<void> => {
   try {
-    // Connecting to MongoDB using Mongoose
-    await mongoose.connect(config.database_url as string,);
-
-    //console.log("Connected to MongoDB!");
-
-    // Start the Express app
-    app.listen(port, () => {
-      console.log(`Server is running on port ${port}`);
-    });
+    await mongoose.connect(config.database_url as string, { serverSelectionTimeoutMS: 8000 });
   } catch (error) {
-    console.error("Failed to connect to MongoDB", error);
+    console.error("Failed to connect to MongoDB, trying again", error);
+    setTimeout(connect, RETRY_MS);
   }
-}
+};
 
-main();
+// Listen before the database is ready. Vercel stops a function that has not
+// started listening in time, which turned a slow or refused connection into
+// an error on every page. Queries wait for the connection meanwhile.
+app.listen(port, () => {
+  console.log(`Server is running on port ${port}`);
+});
+
+connect();
