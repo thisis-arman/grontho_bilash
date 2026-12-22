@@ -18,6 +18,7 @@ const STATIC_PAGES: [string, string][] = [
   ["/notices", "0.8"],
   ["/books", "0.9"],
   ["/suggestions", "0.8"],
+  ["/chapters/hsc-ict", "0.8"],
   ["/questions", "0.8"],
   ["/booklists", "0.8"],
   ["/courses", "0.8"],
