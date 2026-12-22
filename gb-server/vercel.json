@@ -2,7 +2,7 @@
   "version": 2,
   "builds": [
     {
-      "src": "src/app/server.ts", 
+      "src": "src/app/server.ts",
       "use": "@vercel/node"
     }
   ],
@@ -10,6 +10,20 @@
     {
       "src": "/(.*)",
       "dest": "src/app/server.ts"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/v1/notices/cron?slot=1",
+      "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/v1/notices/cron?slot=2",
+      "schedule": "0 8 * * *"
+    },
+    {
+      "path": "/api/v1/notices/cron?slot=3",
+      "schedule": "0 14 * * *"
     }
   ]
 }

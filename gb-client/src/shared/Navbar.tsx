@@ -17,6 +17,7 @@ import {
   FileQuestion,
   GraduationCap,
   Languages,
+  BellRing,
 } from "lucide-react";
 
 import {
@@ -47,6 +48,7 @@ const publicNav = [
     link: "/booklists",
     icon: <Lightbulb size={18} />,
     children: [
+      { name: "নোটিশ", link: "/notices", icon: <BellRing size={16} /> },
       { name: "সিলেবাস ও কোর্স", link: "/courses", icon: <GraduationCap size={16} /> },
       { name: "কোন বই লাগবে?", link: "/booklists", icon: <ListChecks size={16} /> },
       { name: "প্রশ্ন ব্যাংক", link: "/questions", icon: <FileQuestion size={16} /> },

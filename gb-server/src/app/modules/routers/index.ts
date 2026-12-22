@@ -15,6 +15,7 @@ import { alertRoutes } from "../alerts/alert.route";
 import { bookListRoutes } from "../booklist/booklist.route";
 import { curriculumRoutes } from "../curriculum/curriculum.route";
 import { libraryRoutes } from "../library/library.route";
+import { noticeRoutes } from "../notice/notice.route";
 
 const router = Router();
 
@@ -82,6 +83,10 @@ const moduleRouter = [
   {
     path: "/library",
     route: libraryRoutes,
+  },
+  {
+    path: "/notices",
+    route: noticeRoutes,
   },
 
 ];

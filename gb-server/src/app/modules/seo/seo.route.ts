@@ -16,6 +16,7 @@ const SITE_URL = "https://www.gronthobilash.com";
 // Pages that always exist, with how much weight they carry.
 const STATIC_PAGES: [string, string][] = [
   ["/", "1.0"],
+  ["/notices", "0.8"],
   ["/books", "0.9"],
   ["/suggestions", "0.8"],
   ["/questions", "0.8"],
