@@ -1,3 +1,4 @@
+import { IArea } from "../../utils/area";
 
 // ─────────────────────────────────────────────────────────────
 // Types
@@ -97,6 +98,7 @@ export interface IProduct  {
   isContactHidden: boolean;
   viewCount: number;
   location: string;
+  area?: IArea | null;
 
   isDeleted: boolean;
 

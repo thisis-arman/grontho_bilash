@@ -43,6 +43,19 @@ const AUDIENCES: [TNoticeAudience, RegExp][] = [
   ["job", rx("বিসিএস|বি\\.সি\\.এস|নিয়োগ পরীক্ষা|নিয়োগ বিজ্ঞপ্তি")],
 ];
 
+// Recruitment notices worth a job seeker's time. Appointment letters, waiting
+// lists and postings name people who already have the job.
+const CIRCULAR = rx("নিয়োগ ?(সংক্রান্ত )?(পুনঃ ?|সংশোধিত )?(বিজ্ঞপ্তি|সার্কুলার)|বিজ্ঞপ্তি.*(পদে|কর্মী) নিয়োগ|(দক্ষ )?কর্মী নিয়োগ|জনবল নিয়োগ|পদে নিয়োগের (জন্য|নিমিত্ত) (দরখাস্ত|আবেদন)|(recruitment|job|vacancy) (notice|circular|announcement)");
+const RECRUITMENT_EXAM = rx("নিয়োগ.*(পরীক্ষা|ফলাফল|প্রবেশপত্র|সময়সূচ)|(পরীক্ষা|ফলাফল|প্রবেশপত্র|সময়সূচ).*নিয়োগ");
+const NOT_FOR_APPLICANTS = rx("নিয়োগ ?পত্র|নিয়োগ আদেশ|পদায়ন|প্রজ্ঞাপন|বিধিমালা|অপেক্ষমা[ণন]|বিভাজন|পদোন্নতি|সভা|আইনজীবী|পরামর্শক|consultant|ঠিকাদার|স্বাস্থ্য পরীক্ষা|মেডিকেল বোর্ড|বাতিল|প্রশিক্ষণ|পরিদর্শক দল|পরিচালনা পর্ষদ");
+
+export const sortJobNotice = (rawTitle: string): "job" | "result" | "exam" | null => {
+  const title = norm(rawTitle);
+  if (NOT_FOR_APPLICANTS.test(title)) return null;
+  if (RECRUITMENT_EXAM.test(title)) return rx("ফলাফল").test(title) ? "result" : "exam";
+  return CIRCULAR.test(title) ? "job" : null;
+};
+
 export const isPrivate = (title: string) => PRIVATE.test(norm(title));
 
 export const sortNotice = (rawTitle: string, sourceAudience?: TNoticeAudience) => {

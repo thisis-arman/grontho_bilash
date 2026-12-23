@@ -16,6 +16,7 @@ const router = Router();
 const STATIC_PAGES: [string, string][] = [
   ["/", "1.0"],
   ["/notices", "0.8"],
+  ["/jobs", "0.8"],
   ["/books", "0.9"],
   ["/suggestions", "0.8"],
   ["/chapters/hsc-ict", "0.8"],

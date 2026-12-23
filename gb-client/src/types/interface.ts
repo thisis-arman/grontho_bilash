@@ -71,6 +71,7 @@ export interface IProduct {
     isContactHidden: boolean;
     viewCount: number;
     location: string;
+    area?: { division?: string; district: string; upazila?: string } | null;
 
     isDeleted: boolean;
 

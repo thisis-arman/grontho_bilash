@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Types } from "mongoose";
+import { cleanArea } from "../../utils/area";
 
 const ObjectIdSchema = z.string().refine((val) => Types.ObjectId.isValid(val), {
   message: "আইডিটি সঠিক নয়",
@@ -49,6 +50,18 @@ const bkashTrxId = z
   .toUpperCase()
   .regex(/^[A-Z0-9]{8,12}$/, "কনফার্মেশন SMS-এ যেভাবে আছে, ঠিক সেভাবে bKash ট্রানজ্যাকশন আইডি লেখো");
 
+// The district the parcel goes to, as named in utils/areaData.ts.
+const deliveryDistrict = z
+  .string()
+  .max(40)
+  .transform((value, ctx) => {
+    const area = cleanArea({ district: value });
+    if (area) return area.district;
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "তালিকা থেকে জেলা বেছে নাও" });
+    return z.NEVER;
+  })
+  .optional();
+
 const createOrderSchema = z.object({
   books: z.array(checkoutItemSchema).min(1, "ব্যাগে অন্তত একটি বই থাকতে হবে").max(50, "একবারে সর্বোচ্চ ৫০টি আইটেম অর্ডার করা যাবে"),
   recipientName: z.string({ required_error: "প্রাপকের নাম লেখো" }).trim().min(2, "প্রাপকের নাম লেখো").max(80, "নাম সর্বোচ্চ ৮০ অক্ষরের হতে পারে"),
@@ -57,9 +70,9 @@ const createOrderSchema = z.object({
   // Optional here because digital-only orders ship nothing; the service
   // requires a full address whenever a printed book is in the cart.
   deliveryAddress: z.string().trim().max(300, "ঠিকানা সর্বোচ্চ ৩০০ অক্ষরের হতে পারে").optional(),
-  shippingArea: z.enum(["inside", "outside"], {
-    errorMap: () => ({ message: "চট্টগ্রামের ভেতরে অথবা বাইরে, যেকোনো একটি বেছে নাও" }),
-  }),
+  deliveryDistrict,
+  // Sent only by copies of the site from before districts.
+  shippingArea: z.enum(["inside", "outside"]).optional(),
   paymentMethod: z.enum(["cod", "bkash"], {
     errorMap: () => ({ message: "একটি সঠিক পেমেন্ট পদ্ধতি বেছে নাও" }),
   }),
@@ -97,6 +110,7 @@ const internalOrderDocumentSchema = z.object({
   phoneNumber: z.string().min(11),
   email: z.string().email(),
   deliveryAddress: z.string().min(5),
+  deliveryDistrict: z.string().optional(),
   shippingArea: z.enum(["inside", "outside"]),
   shippingCost: z.number().nonnegative(),
   totalAmount: z.number().nonnegative(),
@@ -124,7 +138,8 @@ const quoteSchema = z.object({
   books: z
     .array(z.object({ book: z.string().max(40), quantity: z.number().int().min(1).max(100) }))
     .max(50),
-  shippingArea: z.enum(["inside", "outside"]).default("inside"),
+  deliveryDistrict,
+  shippingArea: z.enum(["inside", "outside"]).optional(),
 });
 
 export const orderValidations = {

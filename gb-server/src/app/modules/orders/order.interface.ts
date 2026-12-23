@@ -26,6 +26,7 @@ export interface TOrder {
   shippingCost: number;
   shippingArea: ShippingArea;
   deliveryAddress: string;
+  deliveryDistrict?: string;
   paymentMethod: PaymentMethod;
   transactionId: string;
   paymentStatus: PaymentStatus;

@@ -28,6 +28,26 @@ export const NOTICE_AUDIENCES: { value: NoticeAudience; bn: string; en: string }
   { value: "job", bn: "চাকরি", en: "Jobs" },
 ];
 
+export type JobSector = "govt" | "bank" | "ngo" | "private" | "abroad";
+export type JobEducation = "below-ssc" | "ssc" | "hsc" | "diploma" | "degree" | "masters";
+
+export const JOB_SECTORS: { value: JobSector; bn: string; en: string }[] = [
+  { value: "govt", bn: "সরকারি", en: "Government" },
+  { value: "bank", bn: "ব্যাংক ও বীমা", en: "Bank & insurance" },
+  { value: "ngo", bn: "এনজিও", en: "NGO" },
+  { value: "private", bn: "বেসরকারি", en: "Private" },
+  { value: "abroad", bn: "বিদেশে চাকরি", en: "Overseas" },
+];
+
+export const JOB_EDUCATION: { value: JobEducation; bn: string; en: string }[] = [
+  { value: "below-ssc", bn: "SSC-র নিচে", en: "Below SSC" },
+  { value: "ssc", bn: "SSC", en: "SSC" },
+  { value: "hsc", bn: "HSC", en: "HSC" },
+  { value: "diploma", bn: "ডিপ্লোমা", en: "Diploma" },
+  { value: "degree", bn: "অনার্স বা ডিগ্রি", en: "Honours / degree" },
+  { value: "masters", bn: "মাস্টার্স", en: "Masters" },
+];
+
 export const noticeTypeLabel = (type: NoticeType, lang: "bn" | "en" = "bn") => NOTICE_TYPES.find((t) => t.value === type)?.[lang] ?? type;
 
 export interface Notice {
@@ -40,6 +60,9 @@ export interface Notice {
   type: NoticeType;
   audiences: NoticeAudience[];
   deadline?: string | null;
+  sector?: JobSector | null;
+  education?: JobEducation[];
+  posts?: number | null;
   status: NoticeStatus;
   autoHidden: boolean;
 }
@@ -59,6 +82,17 @@ export interface NoticeInput {
   type: NoticeType;
   audiences: NoticeAudience[];
   deadline: string | null; // yyyy-mm-dd
+  sector?: JobSector | null;
+  education?: JobEducation[];
+  posts?: number | null;
+}
+
+export interface JobList {
+  data: Notice[];
+  counts: Record<JobSector, number>;
+  all: number;
+  education: JobEducation[];
+  meta: PageMeta;
 }
 
 export type ManualNoticeInput = NoticeInput & { url: string; sourceName: string; noticeDate: string };
@@ -73,12 +107,16 @@ export const noticeApi = baseApi.injectEndpoints({
       query: (params) => ({ url: "/notices", params: clean(params) }),
       providesTags: ["Notices"],
     }),
+    getJobs: builder.query<Envelope<JobList>, Params>({
+      query: (params) => ({ url: "/notices/jobs", params: clean(params) }),
+      providesTags: ["Notices"],
+    }),
     getAdminNotices: builder.query<Envelope<{ data: Notice[]; counts: Record<NoticeStatus, number>; meta: PageMeta }>, Params>({
       query: (params) => ({ url: "/notices/admin/all", params: clean(params) }),
       providesTags: ["Notices"],
     }),
     getNoticeSources: builder.query<
-      Envelope<{ lastRunAt: string | null; sources: NoticeSourceState[]; manual: { name: string; page: string }[] }>,
+      Envelope<{ lastRunAt: string | null; sources: NoticeSourceState[]; manual: { name: string; page: string; sector?: JobSector }[] }>,
       void
     >({
       query: () => "/notices/admin/sources",
@@ -105,6 +143,7 @@ export const noticeApi = baseApi.injectEndpoints({
 
 export const {
   useGetNoticesQuery,
+  useGetJobsQuery,
   useGetAdminNoticesQuery,
   useGetNoticeSourcesQuery,
   useCollectNoticesMutation,

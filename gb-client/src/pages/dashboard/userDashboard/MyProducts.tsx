@@ -33,6 +33,8 @@ import {
     usePaged,
 } from "../../../components/dashboard/ui";
 import { bnNumber, conditionLabel, taka } from "../../../i18n/labels";
+import AreaSelects from "../../../components/AreaSelects";
+import { Area } from "../../../utils/area";
 
 const FILTER_OPTIONS = [
     { value: "all", label: "সব লিস্টিং" },
@@ -85,6 +87,7 @@ const MyProducts = () => {
     const [search, setSearch] = useState("");
     const [filter, setFilter] = useState("all");
     const [editing, setEditing] = useState<IProduct | null>(null);
+    const [area, setArea] = useState<Area | null>(null);
     const [deleting, setDeleting] = useState<IProduct | null>(null);
 
     const products: IProduct[] = useMemo(() => data?.data ?? [], [data]);
@@ -114,13 +117,17 @@ const MyProducts = () => {
         const form = new FormData(event.currentTarget);
         const text = (name: string) => String(form.get(name) ?? "").trim();
         const year = text("publicationYear");
+        if (editing.productType === "Physical" && !area) {
+            toast.error("বইটা কোন জেলায় আছে, বেছে নাও");
+            return;
+        }
 
         try {
             await updateBook({
                 id: editing._id,
                 data: {
                     title: text("title"),
-                    location: text("location"),
+                    ...(area ? { area } : {}),
                     isPublished: form.get("isPublished") === "on",
                     price: {
                         basePrice: Number(text("basePrice")),
@@ -165,7 +172,7 @@ const MyProducts = () => {
                     <ExternalLink size={16} aria-hidden="true" />
                 </Link>
             )}
-            <button type="button" onClick={() => setEditing(product)} aria-label={`${product.title} এডিট করো`} className={btn.icon}>
+            <button type="button" onClick={() => { setEditing(product); setArea(product.area ?? null); }} aria-label={`${product.title} এডিট করো`} className={btn.icon}>
                 <Pencil size={16} aria-hidden="true" />
             </button>
             <button
@@ -292,10 +299,10 @@ const MyProducts = () => {
                             <Field label="প্রকাশের সাল">
                                 <input name="publicationYear" type="number" min={1800} max={2100} defaultValue={editing.bookMetadata?.publicationYear ?? ""} className={inputClass} />
                             </Field>
-                            <Field label="এলাকা">
-                                <input name="location" required defaultValue={editing.location} className={inputClass} />
-                            </Field>
                         </div>
+                        {editing.productType === "Physical" && (
+                            <AreaSelects id="edit-area" value={area} onChange={setArea} />
+                        )}
 
                         <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-stone-200 p-3.5">
                             <input

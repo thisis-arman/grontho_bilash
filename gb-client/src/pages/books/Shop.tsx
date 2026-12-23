@@ -10,6 +10,8 @@ import SearchBox from '../../components/search/SearchBox';
 import NotifyMe from '../../components/search/NotifyMe';
 import { useLogSearchMutation } from '../../redux/features/hub/hubApi';
 import { bnNumber, categoryLabel, conditionLabel } from '../../i18n/labels';
+import MyAreaBar from './MyAreaBar';
+import { districtBn, divisionBn, upazilaBn, useMyArea } from '../../utils/area';
 
 const PAGE_SIZE = 12;
 
@@ -20,6 +22,9 @@ const SORT_OPTIONS = [
   { value: 'popular', label: 'সবচেয়ে বেশি দেখা', sortBy: 'viewCount', sortOrder: 'desc' },
   { value: 'title', label: 'নাম অনুযায়ী (A-Z)', sortBy: 'title', sortOrder: 'asc' },
 ] as const;
+
+// Offered once the shopper has said where they live, and then the default.
+const NEAR_SORT = { value: 'near', label: 'কাছের বই আগে', sortBy: 'near', sortOrder: 'desc' } as const;
 
 const TYPES = [
   { value: '', label: 'সব' },
@@ -33,7 +38,7 @@ const CONDITIONS = ['New', 'Like New', 'Used'];
 // Shown when the live category counts have not loaded yet.
 const FALLBACK_CATEGORIES = ['Academic', 'Fiction', 'Non-Fiction', 'Science', 'Technology', 'Religion', 'Children', 'Self-Help', 'Business', 'Other'];
 
-const FILTER_KEYS = ['type', 'category', 'condition', 'min', 'max'] as const;
+const FILTER_KEYS = ['within', 'type', 'category', 'condition', 'min', 'max'] as const;
 
 const chip = (active: boolean) =>
   `rounded-full border px-3.5 py-1.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
@@ -65,9 +70,18 @@ const Shop = () => {
   const condition = params.get('condition') ?? '';
   const min = params.get('min') ?? '';
   const max = params.get('max') ?? '';
-  const sort = params.get('sort') ?? 'newest';
+  const home = useMyArea();
+  const withinParam = params.get('within') ?? '';
+  // How far out to look. Means nothing until we know where the shopper is.
+  const within =
+    home && ['upazila', 'district', 'division'].includes(withinParam) && (withinParam !== 'upazila' || home.upazila)
+      ? withinParam
+      : '';
+  const sortOptions = home ? [NEAR_SORT, ...SORT_OPTIONS] : SORT_OPTIONS;
+  const defaultSort = home ? 'near' : 'newest';
+  const sort = params.get('sort') ?? defaultSort;
   const page = Math.max(1, Number(params.get('page')) || 1);
-  const activeSort = SORT_OPTIONS.find((o) => o.value === sort) ?? SORT_OPTIONS[0];
+  const activeSort = sortOptions.find((o) => o.value === sort) ?? sortOptions[0];
 
   usePageMeta(
     // "Academic Books" should not become "Academic Books books".
@@ -115,8 +129,11 @@ const Shop = () => {
       ...(condition && { condition }),
       ...(min && { minPrice: min }),
       ...(max && { maxPrice: max }),
+      ...(home && { district: home.district }),
+      ...(home?.upazila && { upazila: home.upazila }),
+      ...(within && { within }),
     }),
-    [page, activeSort, search, type, category, condition, min, max]
+    [page, activeSort, search, type, category, condition, min, max, home, within]
   );
 
   const { data, isLoading, isFetching, isError, refetch } = useGetProductsQuery(queryArgs);
@@ -142,12 +159,12 @@ const Shop = () => {
   const categories: { name: string; count?: number }[] =
     facets?.categories?.length ? facets.categories : FALLBACK_CATEGORIES.map((name) => ({ name }));
 
-  const activeFilters = FILTER_KEYS.filter((key) => params.get(key));
+  const activeFilters = FILTER_KEYS.filter((key) => (key === 'within' ? within : params.get(key)));
   const hasAnyFilter = activeFilters.length > 0 || !!search;
 
   const clearAll = () => {
     setSearchInput('');
-    update({ search: null, type: null, category: null, condition: null, min: null, max: null });
+    update({ search: null, within: null, type: null, category: null, condition: null, min: null, max: null });
   };
 
   const goToPage = (next: number) => {
@@ -178,7 +195,20 @@ const Shop = () => {
     };
   }, [filtersOpen]);
 
+  // The places a shopper can narrow to, nearest first, with live counts.
+  const scopes = home
+    ? [
+        ...(home.upazila ? [{ value: 'upazila', name: upazilaBn(home), label: `${upazilaBn(home)}`, count: meta?.scopes?.upazila }] : []),
+        { value: 'district', name: districtBn(home.district), label: `${districtBn(home.district)} জেলা`, count: meta?.scopes?.district },
+        { value: 'division', name: `${divisionBn(home.division)} বিভাগ`, label: `${divisionBn(home.division)} বিভাগ`, count: meta?.scopes?.division },
+        { value: '', name: 'সারা বাংলাদেশ', label: 'সারা বাংলাদেশ', count: meta?.scopes?.all },
+      ]
+    : [];
+  const activeScope = scopes.find((scope) => scope.value === within);
+  const elsewhere = within ? (meta?.scopes?.all ?? 0) : 0;
+
   const chipLabel: Record<string, string> = {
+    within: activeScope?.label ?? '',
     type: type === 'Digital' ? 'ডিজিটাল' : 'ছাপা বই',
     category: categoryLabel(category),
     condition: conditionLabel(condition),
@@ -188,6 +218,26 @@ const Shop = () => {
 
   const filters = (
     <div>
+      {home && (
+        <FilterGroup title="কোথাকার বই">
+          <div className="flex flex-wrap gap-2">
+            {scopes.map((scope) => (
+              <button
+                key={scope.value || 'all'}
+                type="button"
+                aria-pressed={within === scope.value}
+                onClick={() => update({ within: scope.value || null })}
+                className={chip(within === scope.value)}
+              >
+                {scope.label}
+                {scope.count !== undefined && scope.count !== null && ` (${bnNumber(scope.count)})`}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-stone-500">ডিজিটাল বই সব জায়গা থেকেই পাওয়া যায়।</p>
+        </FilterGroup>
+      )}
+
       <FilterGroup title="ধরন">
         <div className="flex flex-wrap gap-2">
           {TYPES.map((option) => (
@@ -302,6 +352,8 @@ const Shop = () => {
           </p>
         </header>
 
+        <MyAreaBar />
+
         {/* Search + sort */}
         <div className="mb-6 flex flex-col gap-3 sm:flex-row">
           <div className="relative flex-1">
@@ -331,10 +383,10 @@ const Shop = () => {
               <span className="sr-only">সাজাও</span>
               <select
                 value={activeSort.value}
-                onChange={(e) => update({ sort: e.target.value === 'newest' ? null : e.target.value })}
+                onChange={(e) => update({ sort: e.target.value === defaultSort ? null : e.target.value })}
                 className={`${fieldClass} h-12 cursor-pointer`}
               >
-                {SORT_OPTIONS.map((option) => (
+                {sortOptions.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
@@ -407,15 +459,27 @@ const Shop = () => {
                   <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-stone-100 text-stone-400">
                     <PackageSearch size={26} aria-hidden="true" />
                   </span>
-                  <p className="font-display text-lg font-bold text-stone-900">কোনো বই মেলেনি</p>
+                  <p className="font-display text-lg font-bold text-stone-900">
+                    {elsewhere > 0 ? `${activeScope?.name}: এখানে এখন নেই` : 'কোনো বই মেলেনি'}
+                  </p>
                   <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-stone-500">
-                    {search
+                    {elsewhere > 0
+                      ? `অন্য জায়গায় ${bnNumber(elsewhere)}টি আছে। ডেলিভারি খরচ আর সময় একটু বেশি লাগবে।`
+                      : search
                       ? activeFilters.length
                         ? `“${search}” এই ফিল্টারে পাওয়া যায়নি। ফিল্টার কমিয়ে দেখো।`
                         : `“${search}” এখন কারও কাছে নেই। বানানটা একবার দেখে নাও, বা ছোট করে লেখো (যেমন শুধু বিষয়ের নাম)।`
                       : 'একটা-দুটো ফিল্টার সরিয়ে দেখো।'}
                   </p>
-                  {hasAnyFilter && (
+                  {elsewhere > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => update({ within: null })}
+                      className="mt-5 rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-bold text-stone-950 hover:bg-amber-300"
+                    >
+                      সারা বাংলাদেশে দেখো
+                    </button>
+                  ) : hasAnyFilter && (
                     <button
                       type="button"
                       onClick={clearAll}

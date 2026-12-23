@@ -8,6 +8,13 @@ export const NOTICE_TYPES = ["result", "routine", "form", "admission", "scholars
 export const NOTICE_AUDIENCES = ["ssc", "hsc", "university", "madrasa", "technical", "job"] as const;
 export const NOTICE_STATUSES = ["pending", "published", "hidden"] as const;
 
+// Kinds of employer, for the job page's filter.
+export const JOB_SECTORS = ["govt", "bank", "ngo", "private", "abroad"] as const;
+// The lowest education a job circular accepts.
+export const JOB_EDUCATION = ["below-ssc", "ssc", "hsc", "diploma", "degree", "masters"] as const;
+
+export type TJobSector = (typeof JOB_SECTORS)[number];
+export type TJobEducation = (typeof JOB_EDUCATION)[number];
 export type TNoticeType = (typeof NOTICE_TYPES)[number];
 export type TNoticeAudience = (typeof NOTICE_AUDIENCES)[number];
 export type TNoticeStatus = (typeof NOTICE_STATUSES)[number];
@@ -22,6 +29,10 @@ export interface TNotice {
   type: TNoticeType;
   audiences: TNoticeAudience[]; // empty: for everyone
   deadline?: Date | null; // entered by an admin after reading the notice
+  // Job circulars only. An admin fills in what the circular says.
+  sector?: TJobSector | null;
+  education?: TJobEducation[];
+  posts?: number | null; // how many people will be hired
   status: TNoticeStatus;
   autoHidden: boolean; // hidden by the sorter (office notices), not by a person
   publishedAt?: Date;
@@ -38,6 +49,9 @@ const noticeSchema = new Schema<TNotice>(
     type: { type: String, enum: NOTICE_TYPES, default: "other" },
     audiences: { type: [{ type: String, enum: NOTICE_AUDIENCES }], default: [] },
     deadline: { type: Date, default: null },
+    sector: { type: String, enum: [...JOB_SECTORS, null], default: null },
+    education: { type: [{ type: String, enum: JOB_EDUCATION }], default: [] },
+    posts: { type: Number, min: 1, max: 1_000_000, default: null },
     status: { type: String, enum: NOTICE_STATUSES, default: "pending" },
     autoHidden: { type: Boolean, default: false },
     publishedAt: Date,

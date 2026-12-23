@@ -14,16 +14,15 @@ import {
 } from "../../redux/features/cart/cartSlice";
 import { useCreateOrderMutation, useGetCartQuoteQuery } from "../../redux/features/order/orderApi";
 import { usePageMeta } from "../../utils/usePageMeta";
+import { DISTRICT_OPTIONS, districtBn, setMyArea, SHIPPING_RATES, useMyArea } from "../../utils/area";
 
 // Keep in sync with gb-server/src/app/modules/orders/order.quote.ts.
-const SHIPPING_RATES = { inside: 70, outside: 130 } as const;
 const REQUIRE_ADVANCE_DELIVERY_CHARGE = true;
 const BKASH_NUMBER = "01883-350118";
 
 // Delivery details are remembered on this device for next time.
 const DETAILS_KEY = "gb-checkout-details";
 
-type Area = "inside" | "outside";
 type Method = "cod" | "bkash";
 
 interface QuoteLine {
@@ -41,7 +40,7 @@ interface QuoteLine {
 
 interface Quote {
   lines: QuoteLine[];
-  parcels: { seller: string; sellerName?: string; itemsTotal: number; shipping: number }[];
+  parcels: { seller: string; sellerName?: string; itemsTotal: number; shipping: number; from?: string }[];
   subtotal: number;
   shipping: number;
   total: number;
@@ -75,7 +74,7 @@ const loadDetails = () => {
       recipientName: string;
       phone: string;
       address: string;
-      area: Area;
+      district: string;
     }>;
   } catch {
     return {};
@@ -102,7 +101,8 @@ const Cart = () => {
   const [createOrder, { isLoading: isPlacing }] = useCreateOrderMutation();
 
   const saved = useMemo(loadDetails, []);
-  const [area, setArea] = useState<Area>(saved.area ?? "inside");
+  const home = useMyArea();
+  const [district, setDistrict] = useState<string>(saved.district || home?.district || "");
   const [method, setMethod] = useState<Method>("cod");
   const [form, setForm] = useState({
     recipientName: saved.recipientName ?? user?.name ?? "",
@@ -116,13 +116,13 @@ const Cart = () => {
   const [serverError, setServerError] = useState("");
 
   const liveArgs = useMemo(
-    () => ({ books: items.map(({ book, quantity }) => ({ book, quantity })), shippingArea: area }),
-    [items, area]
+    () => ({ books: items.map(({ book, quantity }) => ({ book, quantity })), ...(district ? { deliveryDistrict: district } : {}) }),
+    [items, district]
   );
   const quoteArgs = useDebounced(liveArgs);
   const { data, isFetching, isError, refetch } = useGetCartQuoteQuery(quoteArgs, { skip: items.length === 0 });
   const quote: Quote | undefined = data?.data;
-  // True from the moment the bag or area changes until the new totals
+  // True from the moment the bag or district changes until the new totals
   // arrive, so an order can never be placed against an out-of-date total.
   const totalsPending = isFetching || JSON.stringify(liveArgs) !== JSON.stringify(quoteArgs);
   const lineFor = (book: string) => quote?.lines.find((l) => l.book === book);
@@ -165,6 +165,8 @@ const Cart = () => {
   const digitalOnly = quote ? !quote.hasPhysical : items.every((i) => i.productType === "Digital");
   const effectiveMethod: Method = digitalOnly ? "bkash" : method;
   const needsTrx = effectiveMethod === "bkash" || (REQUIRE_ADVANCE_DELIVERY_CHARGE && !digitalOnly);
+  // Without a district there is no delivery charge to show yet.
+  const needsDistrict = !digitalOnly && !district;
   const payNow = quote ? (effectiveMethod === "bkash" ? quote.total : REQUIRE_ADVANCE_DELIVERY_CHARGE ? quote.shipping : 0) : 0;
   const payLater = quote ? quote.total - payNow : 0;
   const parcels = quote?.parcels.length ?? 0;
@@ -180,7 +182,8 @@ const Cart = () => {
     if (!PHONE_RE.test(normalisePhone(form.phone))) next.phone = "সঠিক মোবাইল নম্বর দাও, যেমন 01712345678।";
     if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) next.email = "সঠিক ইমেইল দাও।";
     // Digital books are read online, so there is nothing to deliver.
-    if (!digitalOnly && form.address.trim().length < 10) next.address = "পুরো ঠিকানা লেখো: বাসা, রোড, এলাকা, জেলা।";
+    if (needsDistrict) next.district = "কোন জেলায় বই যাবে, বেছে নাও।";
+    if (!digitalOnly && form.address.trim().length < 10) next.address = "পুরো ঠিকানা লেখো: বাসা, রোড, এলাকা, থানা।";
     if (needsTrx && !TRX_RE.test(form.trxId.trim().toUpperCase())) {
       next.trxId = "বিকাশের কনফার্মেশন SMS থেকে ট্রানজেকশন আইডি দাও।";
     }
@@ -204,7 +207,7 @@ const Cart = () => {
         phoneNumber: normalisePhone(form.phone),
         email: form.email.trim(),
         ...(digitalOnly ? {} : { deliveryAddress: form.address.trim() }),
-        shippingArea: area,
+        ...(district ? { deliveryDistrict: district } : {}),
         paymentMethod: effectiveMethod,
         ...(needsTrx ? { transactionId: form.trxId.trim().toUpperCase() } : {}),
         ...(form.note.trim() ? { comment: form.note.trim() } : {}),
@@ -213,8 +216,9 @@ const Cart = () => {
       try {
         localStorage.setItem(
           DETAILS_KEY,
-          JSON.stringify({ recipientName: form.recipientName.trim(), phone: form.phone, address: form.address.trim(), area })
+          JSON.stringify({ recipientName: form.recipientName.trim(), phone: form.phone, address: form.address.trim(), district })
         );
+        if (!home && district) setMyArea({ district });
       } catch {
         // Not remembering details is fine.
       }
@@ -258,20 +262,35 @@ const Cart = () => {
             ডেলিভারি
             {parcels > 1 && <span className="block text-xs text-stone-500">{parcels} জন বিক্রেতা আলাদা করে পাঠাবে</span>}
           </dt>
-          <dd className="font-semibold text-stone-900">{quote ? (quote.shipping ? taka(quote.shipping) : "ফ্রি") : "…"}</dd>
+          <dd className="font-semibold text-stone-900">
+            {needsDistrict ? "জেলা বেছে নাও" : quote ? (quote.shipping ? taka(quote.shipping) : "ফ্রি") : "…"}
+          </dd>
         </div>
+        {!needsDistrict && quote && quote.parcels.some((p) => p.shipping > 0) && (
+          <div>
+            <dt className="sr-only">পার্সেল</dt>
+            <dd className="space-y-0.5 text-xs text-stone-500">
+              {quote.parcels.filter((p) => p.shipping > 0).map((p) => (
+                <span key={p.seller} className="flex justify-between gap-3">
+                  <span>{p.from ? `${districtBn(p.from)} থেকে ${districtBn(district)}` : `${p.sellerName ?? "বিক্রেতা"} পাঠাবে`}</span>
+                  <span>{taka(p.shipping)}</span>
+                </span>
+              ))}
+            </dd>
+          </div>
+        )}
         <div className="flex justify-between border-t border-stone-200 pt-3 text-base">
           <dt className="font-bold text-stone-900">মোট</dt>
           <dd
             className={`font-display text-2xl font-bold text-stone-900 transition-opacity ${totalsPending ? "opacity-40" : ""}`}
             aria-live="polite"
           >
-            {quote ? taka(quote.total) : "…"}
+            {quote ? taka(needsDistrict ? quote.subtotal : quote.total) : "…"}
           </dd>
         </div>
       </dl>
 
-      {user && quote && (
+      {user && quote && !needsDistrict && (
         <dl className="space-y-1.5 rounded-xl bg-stone-50 p-3 text-sm">
           <div className="flex justify-between">
             <dt className="text-stone-600">এখন বিকাশে দাও</dt>
@@ -300,7 +319,7 @@ const Cart = () => {
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-3.5 text-sm font-bold text-stone-950 transition hover:bg-amber-300 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50"
         >
           <Lock size={16} aria-hidden="true" />
-          {isPlacing ? "অর্ডার হচ্ছে…" : totalsPending || !quote ? "হিসাব আপডেট হচ্ছে…" : `অর্ডার করো · ${taka(quote.total)}`}
+          {isPlacing ? "অর্ডার হচ্ছে…" : totalsPending || !quote ? "হিসাব আপডেট হচ্ছে…" : needsDistrict ? "আগে জেলা বেছে নাও" : `অর্ডার করো · ${taka(quote.total)}`}
         </button>
       ) : (
         <Link
@@ -441,32 +460,28 @@ const Cart = () => {
                   )}
 
                   {!digitalOnly && (
-                    <fieldset className="mb-5">
-                      <legend className={labelClass}>ডেলিভারি এলাকা</legend>
-                      <div className="grid grid-cols-2 gap-3">
-                        {(["inside", "outside"] as const).map((value) => (
-                          <label
-                            key={value}
-                            className={`flex cursor-pointer flex-col rounded-xl border p-3.5 transition ${
-                              area === value ? "border-amber-400 bg-amber-50 ring-1 ring-amber-400" : "border-stone-200 hover:border-stone-300"
-                            }`}
-                          >
-                            <input
-                              type="radio"
-                              name="area"
-                              value={value}
-                              checked={area === value}
-                              onChange={() => setArea(value)}
-                              className="sr-only"
-                            />
-                            <span className="text-sm font-semibold text-stone-900">
-                              {value === "inside" ? "চট্টগ্রামের ভেতরে" : "চট্টগ্রামের বাইরে"}
-                            </span>
-                            <span className="text-xs text-stone-500">প্রতি বিক্রেতা {taka(SHIPPING_RATES[value])}</span>
-                          </label>
+                    <div className="mb-5">
+                      <label htmlFor="district" className={labelClass}>কোন জেলায় বই যাবে</label>
+                      <select
+                        id="district"
+                        value={district}
+                        onChange={(e) => {
+                          setDistrict(e.target.value);
+                          if (errors.district) setErrors((prev) => ({ ...prev, district: "" }));
+                        }}
+                        aria-invalid={!!errors.district}
+                        className={`${field} cursor-pointer ${errors.district ? "border-red-400" : ""}`}
+                      >
+                        <option value="">জেলা বেছে নাও</option>
+                        {DISTRICT_OPTIONS.map((d) => (
+                          <option key={d.name} value={d.name}>{d.bn}</option>
                         ))}
-                      </div>
-                    </fieldset>
+                      </select>
+                      {errors.district && <p className="mt-1 text-xs text-red-600">{errors.district}</p>}
+                      <p className="mt-1.5 text-xs text-stone-500">
+                        বিক্রেতা একই জেলার হলে {taka(SHIPPING_RATES.inside)}, অন্য জেলার হলে {taka(SHIPPING_RATES.outside)}। প্রতি বিক্রেতার পার্সেল আলাদা।
+                      </p>
+                    </div>
                   )}
 
                   <div className="grid gap-4 sm:grid-cols-2">

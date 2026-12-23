@@ -29,7 +29,7 @@ export const orderApi = baseApi.injectEndpoints({
     // Server-priced bag: current prices, stock problems, delivery per
     // parcel. A POST because the bag is sent in the body.
     getCartQuote: builder.query({
-      query: (body: { books: { book: string; quantity: number }[]; shippingArea: "inside" | "outside" }) => ({
+      query: (body: { books: { book: string; quantity: number }[]; deliveryDistrict?: string }) => ({
         url: "/orders/quote",
         method: "POST",
         body,

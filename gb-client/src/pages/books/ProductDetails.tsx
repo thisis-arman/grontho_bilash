@@ -11,6 +11,7 @@ import { usePageMeta } from '../../utils/usePageMeta';
 import { productJsonLd } from '../../utils/structuredData';
 import Loader from "../../components/ui/Loader";
 import { bnNumber, conditionLabel, productTypeLabel } from '../../i18n/labels';
+import { districtBn, shippingBetween, SHIPPING_RATES, useMyArea } from '../../utils/area';
 
 
 import {
@@ -167,6 +168,7 @@ const ProductDetails = () => {
   const { add } = useAddToCart();
   const navigate = useNavigate();
   const user = useAppSelector(selectCurrentUser);
+  const home = useMyArea();
 
   const product = response?.data;
   // A digital book the user already bought opens in the reader instead.
@@ -285,7 +287,9 @@ const ProductDetails = () => {
                   )}
                   {!isDigital && (
                     <span className="text-sm text-emerald-600 font-medium">
-                      + প্ল্যাটফর্ম শিপিং
+                      {home
+                        ? `+ ${districtBn(home.district)} জেলায় ডেলিভারি ৳${bnNumber(shippingBetween(product?.area, home))}`
+                        : `+ ডেলিভারি একই জেলায় ৳${bnNumber(SHIPPING_RATES.inside)}, অন্য জেলায় ৳${bnNumber(SHIPPING_RATES.outside)}`}
                     </span>
                   )}
                 </div>

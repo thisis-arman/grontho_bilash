@@ -1,0 +1,78 @@
+import { useState } from "react";
+import { MapPin } from "lucide-react";
+import AreaSelects from "../../components/AreaSelects";
+import { Area, districtBn, setMyArea, upazilaBn, useMyArea } from "../../utils/area";
+
+// Asks once where the shopper lives, so the closest books come first.
+const MyAreaBar = () => {
+  const home = useMyArea();
+  const [draft, setDraft] = useState<Area | null>(null);
+  const [open, setOpen] = useState(false);
+
+  if (home && !open) {
+    return (
+      <p className="mb-5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-stone-600">
+        <MapPin size={16} aria-hidden="true" className="text-amber-500" />
+        <span>
+          তোমার এলাকা: <strong className="font-semibold text-stone-900">{[upazilaBn(home), districtBn(home.district)].filter(Boolean).join(", ")}</strong>
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            setDraft(home);
+            setOpen(true);
+          }}
+          className="rounded px-1 font-semibold text-amber-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        >
+          বদলাও
+        </button>
+      </p>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!draft) return;
+        setMyArea(draft);
+        setOpen(false);
+      }}
+      className="mb-6 rounded-2xl border border-stone-200 bg-white p-5"
+      aria-labelledby="my-area-title"
+    >
+      <h2 id="my-area-title" className="font-display text-lg font-bold text-stone-900">তুমি কোথায় থাকো?</h2>
+      <p className="mb-4 mt-0.5 text-sm text-stone-600">কাছের বই আগে দেখাব। কাছের বইয়ে ডেলিভারি খরচ কম।</p>
+      <AreaSelects id="my-area" value={draft} onChange={setDraft} />
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button
+          type="submit"
+          disabled={!draft}
+          className="h-11 rounded-xl bg-amber-400 px-5 text-sm font-bold text-stone-950 transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 disabled:opacity-50"
+        >
+          কাছের বই দেখাও
+        </button>
+        {open && (
+          <>
+            <button type="button" onClick={() => setOpen(false)} className="h-11 rounded-xl border border-stone-200 px-4 text-sm font-semibold text-stone-700">
+              থাক
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMyArea(null);
+                setDraft(null);
+                setOpen(false);
+              }}
+              className="h-11 rounded-xl px-3 text-sm font-semibold text-stone-600 hover:text-stone-900"
+            >
+              এলাকা মুছে ফেলো
+            </button>
+          </>
+        )}
+      </div>
+    </form>
+  );
+};
+
+export default MyAreaBar;

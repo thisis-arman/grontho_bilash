@@ -1,3 +1,6 @@
+import https from "https";
+import tls from "tls";
+import { SECTIGO_DV_R36 } from "./notice.ca";
 import { NoticeSource } from "./notice.sources";
 
 // Reads the public notice list of one official site: titles, dates and links.
@@ -8,10 +11,12 @@ export interface CollectedNotice {
   title: string;
   date: Date;
   url: string;
+  deadline?: Date | null; // when the site itself gives one
 }
 
 const HEADERS = { "user-agent": "NoticeReader/1.0" };
-const TIMEOUT_MS = 25_000;
+const TIMEOUT_MS = 20_000;
+const agent = new https.Agent({ ca: [...tls.rootCertificates, SECTIGO_DV_R36], keepAlive: false });
 const MAX_PER_SOURCE = 40;
 const MAX_BYTES = 6_000_000;
 
@@ -42,29 +47,49 @@ const link = (href: string | undefined, base: string) => {
 
 // Reads the page, stopping early once `enough` says so (NU's list is ~19 MB,
 // newest first, and only the top is needed).
-const readPage = async (url: string, enough?: (html: string) => boolean) => {
-  const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) });
-  if (/challenge/i.test(new URL(res.url).pathname)) throw new Error("The site asked for a bot check");
-  if (!res.ok || !res.body) throw new Error(`The site answered ${res.status}`);
-  const decoder = new TextDecoder();
-  const reader = res.body.getReader();
-  let html = "";
-  let bytes = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    bytes += value.length;
-    html += decoder.decode(value, { stream: true });
-    if (bytes > MAX_BYTES || enough?.(html)) {
-      await reader.cancel();
-      break;
-    }
-  }
-  return html;
-};
+const readPage = (url: string, enough?: (html: string) => boolean, redirects = 0): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const target = new URL(url);
+    if (target.protocol !== "https:") return reject(new Error("The site has no secure address"));
+    if (/challenge/i.test(target.pathname)) return reject(new Error("The site asked for a bot check"));
+    const req = https.get(target, { agent, headers: HEADERS }, (res) => {
+      const status = res.statusCode ?? 0;
+      if (status >= 300 && status < 400 && res.headers.location && redirects < 4) {
+        res.resume();
+        clearTimeout(timer);
+        return resolve(readPage(new URL(res.headers.location, target).href, enough, redirects + 1));
+      }
+      if (status !== 200) {
+        res.resume();
+        clearTimeout(timer);
+        return reject(new Error(`The site answered ${status}`));
+      }
+      const decoder = new TextDecoder();
+      let html = "";
+      let bytes = 0;
+      const finish = () => {
+        clearTimeout(timer);
+        resolve(html);
+      };
+      res.on("data", (chunk: Buffer) => {
+        bytes += chunk.length;
+        html += decoder.decode(chunk, { stream: true });
+        if (bytes > MAX_BYTES || enough?.(html)) {
+          finish();
+          res.destroy();
+        }
+      });
+      res.on("end", finish);
+      res.on("error", reject);
+    });
+    const timer = setTimeout(() => req.destroy(new Error("The site did not answer in time")), TIMEOUT_MS);
+    req.on("error", (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+  });
 
-const readPortal = async (source: NoticeSource): Promise<CollectedNotice[]> => {
-  const html = await readPage(source.page);
+const portalRows = (html: string, source: NoticeSource): CollectedNotice[] => {
   const out: CollectedNotice[] = [];
   for (const [row] of html.matchAll(/<tr[\s\S]*?<\/tr>/gi)) {
     const cells = [...row.matchAll(/<td[\s\S]*?<\/td>/gi)].map(([c]) => text(c));
@@ -73,9 +98,23 @@ const readPortal = async (source: NoticeSource): Promise<CollectedNotice[]> => {
     const date = d && makeDate(d[3], d[1], d[2]);
     if (!title || !date) continue;
     const hrefs = [...row.matchAll(/href=["']([^"']+)["']/gi)].map((m) => m[1]);
-    out.push({ title, date, url: link(hrefs.find((h) => /notices\/|\.pdf|objectstorage/i.test(h)), source.page) });
+    out.push({ title, date, url: link(hrefs.find((h) => /(notices|news)\/|\.pdf|objectstorage/i.test(h)), source.page) });
   }
   return out;
+};
+
+// Employers' circulars can sit a page or two down, or under "news". The first
+// check of a site looks further back than the later ones.
+const readPortal = async (source: NoticeSource, first: boolean) => {
+  const out = portalRows(await readPage(source.page), source);
+  if (!source.jobsOnly || !out.length) return out;
+  for (let page = 2; page <= (first ? 5 : 2); page++) {
+    const rows = portalRows(await readPage(`${source.page}?page=${page}`), source);
+    if (!rows.length) break;
+    out.push(...rows);
+  }
+  const news = await readPage(source.page.replace("/pages/notices", "/pages/news")).catch(() => "");
+  return [...out, ...portalRows(news, source)];
 };
 
 const readNu = async (source: NoticeSource): Promise<CollectedNotice[]> => {
@@ -94,8 +133,26 @@ const readNu = async (source: NoticeSource): Promise<CollectedNotice[]> => {
   return out;
 };
 
-export const readSource = async (source: NoticeSource) => {
-  const rows = await (source.reader === "nu" ? readNu(source) : readPortal(source));
+// BRAC's public job list, the one its own careers page shows.
+const readBrac = async (source: NoticeSource): Promise<CollectedNotice[]> => {
+  const list = JSON.parse(await readPage("https://er-api.brac.net/api/v1/job/public/job-posts/?&offset=0&limit=50")) as {
+    results?: { job_title?: string; slug?: string; published_date?: string; application_deadline?: string; is_external_job?: boolean }[];
+  };
+  const day = (value?: string) => {
+    const m = value?.match(/^(\d{4})-(\d\d)-(\d\d)/);
+    return m ? makeDate(m[1], m[2], m[3]) : null;
+  };
+  return (list.results ?? []).flatMap((job) => {
+    const date = day(job.published_date);
+    if (!job.job_title || !job.slug || !date || job.is_external_job === false) return [];
+    return [{ title: text(job.job_title), date, url: link(`/jobs/${encodeURIComponent(job.slug)}?bulk=false`, source.page), deadline: day(job.application_deadline) }];
+  });
+};
+
+const READERS = { portal: readPortal, nu: readNu, brac: readBrac };
+
+export const readSource = async (source: NoticeSource, first: boolean) => {
+  const rows = await READERS[source.reader](source, first);
   if (!rows.length) throw new Error("No notices found. The site's design may have changed.");
   return rows;
 };

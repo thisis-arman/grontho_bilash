@@ -28,6 +28,7 @@ const CREATABLE_PRODUCT_FIELDS = [
   "isPublished",
   "isContactHidden",
   "location",
+  "area",
 ];
 
 const createProduct = catchAsync(async (req: Request, res: Response) => {

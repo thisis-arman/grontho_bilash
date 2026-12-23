@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { BookOpen, Check, MapPin, Plus } from 'lucide-react';
 import { useAddToCart } from '../cart/useAddToCart';
 import { IProduct } from '../../types/interface';
-import { conditionLabel } from '../../i18n/labels';
+import { bnNumber, conditionLabel } from '../../i18n/labels';
+import { nearness, shippingBetween, useMyArea } from '../../utils/area';
 
 const PRICE = new Intl.NumberFormat('en-BD');
 const formatPrice = (price: number) => `৳${PRICE.format(price)}`;
@@ -19,6 +20,7 @@ type ShopProduct = Omit<IProduct, 'seller'> & { seller?: { _id?: string; name?: 
 const ProductCard = ({ product }: { product: ShopProduct }) => {
   const { add, inCart: findInCart } = useAddToCart();
   const [imageFailed, setImageFailed] = useState(false);
+  const home = useMyArea();
 
   const isDigital = product.productType === 'Digital';
   const isOut = product.stockStatus === 'Out of Stock';
@@ -27,6 +29,7 @@ const ProductCard = ({ product }: { product: ShopProduct }) => {
   // price shown crossed out.
   const original = product.price?.discountPrice > product.price?.basePrice ? product.price.discountPrice : null;
   const image = product.images?.[0];
+  const isClose = !!home && product.area?.district === home.district;
 
   const handleAdd = () => add(product);
 
@@ -94,9 +97,14 @@ const ProductCard = ({ product }: { product: ShopProduct }) => {
           )}
         </div>
         {product.location && !isDigital && (
-          <p className="mt-1 flex items-center gap-1 truncate text-[11px] text-stone-400">
-            <MapPin size={11} aria-hidden="true" className="flex-shrink-0" />
+          <p className="mt-1 flex items-center gap-1 text-xs text-stone-500">
+            <MapPin size={12} aria-hidden="true" className="flex-shrink-0" />
             <span className="truncate">{product.location}</span>
+          </p>
+        )}
+        {home && product.area && !isDigital && (
+          <p className={`mt-0.5 text-xs ${isClose ? 'font-semibold text-emerald-700' : 'text-stone-500'}`}>
+            {nearness(product.area, home)}, ডেলিভারি ৳{bnNumber(shippingBetween(product.area, home))}
           </p>
         )}
       </div>

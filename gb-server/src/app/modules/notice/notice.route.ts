@@ -8,7 +8,7 @@ import validateRequest from "../../middlewares/validateRequest";
 import catchAsync from "../../utils/catchAsync";
 import sendResponse from "../../utils/sendResponse";
 import { USER_ROLE } from "../user/user.interface";
-import { NOTICE_AUDIENCES, NOTICE_STATUSES, NOTICE_TYPES } from "./notice.model";
+import { JOB_EDUCATION, JOB_SECTORS, NOTICE_AUDIENCES, NOTICE_STATUSES, NOTICE_TYPES } from "./notice.model";
 import { noticeService } from "./notice.service";
 
 const router = Router();
@@ -22,6 +22,9 @@ const fields = {
   type: z.enum(NOTICE_TYPES),
   audiences: z.array(z.enum(NOTICE_AUDIENCES)).max(NOTICE_AUDIENCES.length),
   deadline: day.nullable().optional(),
+  sector: z.enum(JOB_SECTORS).nullable().optional(),
+  education: z.array(z.enum(JOB_EDUCATION)).max(JOB_EDUCATION.length).optional(),
+  posts: z.number().int().min(1).max(1_000_000).nullable().optional(),
 };
 const updateSchema = z.object(fields).partial();
 const manualSchema = z.object({
@@ -42,6 +45,14 @@ router.get(
   catchAsync(async (req, res) => {
     res.set("Cache-Control", "public, max-age=60, s-maxage=120");
     ok(res, await noticeService.listPublished(req.query), "Notices");
+  })
+);
+
+router.get(
+  "/jobs",
+  catchAsync(async (req, res) => {
+    res.set("Cache-Control", "public, max-age=60, s-maxage=120");
+    ok(res, await noticeService.listJobs(req.query), "Jobs");
   })
 );
 

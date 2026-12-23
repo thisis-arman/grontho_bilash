@@ -44,6 +44,7 @@ interface Order {
     email: string;
     deliveryAddress: string;
     shippingArea: "inside" | "outside";
+    deliveryDistrict?: string;
     shippingCost: number;
     totalAmount: number;
     paymentMethod: "cod" | "bkash";
@@ -281,7 +282,11 @@ const OrderManagement = () => {
                                     ) : null;
                                 })()}
                                 <Row label="Email">{viewing.email}</Row>
-                                <Row label="Area">{viewing.shippingArea === "inside" ? "Inside Chattogram" : "Outside Chattogram"}</Row>
+                                <Row label="Area">
+                                    {viewing.deliveryDistrict
+                                        ? `${viewing.deliveryDistrict} (${viewing.shippingArea === "inside" ? "same district as seller" : "another district"})`
+                                        : viewing.shippingArea === "inside" ? "Inside Chattogram" : "Outside Chattogram"}
+                                </Row>
                                 <Row label="Address">{viewing.deliveryAddress}</Row>
                                 {viewing.comment && <Row label="Note">{viewing.comment}</Row>}
                             </dl>

@@ -19,6 +19,7 @@ import {
   Grid3x3,
   Languages,
   BellRing,
+  BriefcaseBusiness,
 } from "lucide-react";
 
 import {
@@ -50,6 +51,7 @@ const publicNav = [
     icon: <Lightbulb size={18} />,
     children: [
       { name: "নোটিশ", link: "/notices", icon: <BellRing size={16} /> },
+      { name: "চাকরির সার্কুলার", link: "/jobs", icon: <BriefcaseBusiness size={16} /> },
       { name: "সিলেবাস ও কোর্স", link: "/courses", icon: <GraduationCap size={16} /> },
       { name: "কোন বই লাগবে?", link: "/booklists", icon: <ListChecks size={16} /> },
       { name: "প্রশ্ন ব্যাংক", link: "/questions", icon: <FileQuestion size={16} /> },

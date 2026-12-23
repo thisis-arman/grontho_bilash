@@ -4,6 +4,8 @@ import AppError from "../../errors/AppError";
 import { escapeRegex } from "../../utils/content";
 import { readSource } from "./notice.collector";
 import {
+  JOB_EDUCATION,
+  JOB_SECTORS,
   NOTICE_AUDIENCES,
   NOTICE_STATUSES,
   NOTICE_TYPES,
@@ -13,7 +15,7 @@ import {
   TNoticeAudience,
   TNoticeStatus,
 } from "./notice.model";
-import { isPrivate, sortNotice } from "./notice.sort";
+import { isPrivate, sortJobNotice, sortNotice } from "./notice.sort";
 import { MANUAL_SOURCES, NOTICE_SOURCES, NoticeSource } from "./notice.sources";
 
 const DAY = 24 * 60 * 60_000;
@@ -29,13 +31,23 @@ const pageNo = (value: unknown) => Math.min(500, Math.max(1, Math.floor(Number(v
 const collectOne = async (source: NoticeSource) => {
   const now = new Date();
   try {
-    const rows = await readSource(source);
-    const fresh = rows.filter((r) => now.getTime() - r.date.getTime() < KEEP_DAYS * DAY && !isPrivate(r.title));
+    const first = !(await NoticeSourceModel.exists({ key: source.key, lastOkAt: { $ne: null } }));
+    const rows = await readSource(source, first);
+    const jobType = (title: string) => (source.reader === "brac" ? "job" : sortJobNotice(title));
+    const fresh = rows.filter(
+      (r) =>
+        now.getTime() - r.date.getTime() < KEEP_DAYS * DAY &&
+        !isPrivate(r.title) &&
+        (!source.jobsOnly || jobType(r.title)) &&
+        (!r.deadline || r.deadline.getTime() > now.getTime() - DAY)
+    );
     let added = 0;
     if (fresh.length) {
       const result = await NoticeModel.bulkWrite(
         fresh.map((r) => {
-          const { office, type, audiences } = sortNotice(r.title, source.audience);
+          const { office, type, audiences } = source.jobsOnly
+            ? { office: false, type: jobType(r.title)!, audiences: ["job" as TNoticeAudience] }
+            : sortNotice(r.title, source.audience);
           const key = `${source.key}|${r.url === source.page ? `${r.title}|${r.date.toISOString().slice(0, 10)}` : r.url}`;
           return {
             updateOne: {
@@ -51,7 +63,8 @@ const collectOne = async (source: NoticeSource) => {
                   noticeDate: r.date,
                   type,
                   audiences,
-                  deadline: null,
+                  deadline: r.deadline ?? null,
+                  sector: source.sector ?? null,
                   status: (office ? "hidden" : "pending") as TNoticeStatus,
                   autoHidden: office,
                 },
@@ -73,13 +86,16 @@ const collectOne = async (source: NoticeSource) => {
     return { source: source.key, added, error: null };
   } catch (error) {
     const e = error as Error & { cause?: { code?: string } };
-    const lastError = e.name === "TimeoutError" ? "The site did not answer in time" : e.cause?.code ?? e.message;
+    const lastError = e.cause?.code ?? e.message;
     await NoticeSourceModel.updateOne({ key: source.key }, { $set: { lastTriedAt: now, lastError } }, { upsert: true });
     return { source: source.key, added: 0, error: lastError };
   }
 };
 
-// Checks every source at once. Skipped when the last check began less than
+const AT_ONCE = 16;
+const START_WITHIN_MS = 40_000; // the hosting plan stops a request after a minute
+
+// Checks every source, `AT_ONCE` at a time. Skipped when the last check began less than
 // `minGapMs` ago, so a timer and a button press cannot run it twice.
 const collect = async (minGapMs: number) => {
   const now = new Date();
@@ -89,7 +105,16 @@ const collect = async (minGapMs: number) => {
     { $set: { lastTriedAt: now } }
   );
   if (!started.modifiedCount) return { ran: false, added: 0, failed: [] as string[] };
-  const results = await Promise.all(NOTICE_SOURCES.map(collectOne));
+  // Longest unchecked first, so sites skipped for lack of time go first next time.
+  const states = await NoticeSourceModel.find({}, { key: 1, lastTriedAt: 1 }).lean();
+  const tried = new Map(states.map((s) => [s.key, s.lastTriedAt?.getTime() ?? 0]));
+  const queue = [...NOTICE_SOURCES].sort((a, b) => (tried.get(a.key) ?? 0) - (tried.get(b.key) ?? 0));
+  const results: Awaited<ReturnType<typeof collectOne>>[] = [];
+  await Promise.all(
+    Array.from({ length: AT_ONCE }, async () => {
+      while (queue.length && Date.now() - now.getTime() < START_WITHIN_MS) results.push(await collectOne(queue.shift()!));
+    })
+  );
   return {
     ran: true,
     added: results.reduce((n, r) => n + r.added, 0),
@@ -103,8 +128,12 @@ const listPublished = async (query: Record<string, unknown>) => {
   const audience = oneOf(NOTICE_AUDIENCES, query.audience);
   const type = oneOf(NOTICE_TYPES, query.type);
   const page = pageNo(query.page);
-  // Notices with no audience are for everyone.
-  const base: FilterQuery<TNotice> = { status: "published", ...(audience && { $or: [{ audiences: audience }, { audiences: { $size: 0 } }] }) };
+  // Notices with no audience are for everyone. Job circulars have their own
+  // page, so the full list leaves them out.
+  const base: FilterQuery<TNotice> = {
+    status: "published",
+    ...(audience ? { $or: [{ audiences: audience }, { audiences: { $size: 0 } }] } : { audiences: { $ne: ["job"] } }),
+  };
   const filter = { ...base, ...(type && { type }) };
   const [data, total, types] = await Promise.all([
     NoticeModel.find(filter)
@@ -119,6 +148,50 @@ const listPublished = async (query: Record<string, unknown>) => {
   return { data, types, meta: { page, total, totalPages: Math.ceil(total / PAGE) } };
 };
 
+// Job circulars (view "open") and recruitment exams and results ("exams").
+// A circular leaves the list the day after its last date; one whose last date
+// nobody has entered yet leaves after KEEP_DAYS.
+const listJobs = async (query: Record<string, unknown>) => {
+  const sector = oneOf(JOB_SECTORS, query.sector);
+  const education = oneOf(JOB_EDUCATION, query.education);
+  const exams = query.view === "exams";
+  const page = pageNo(query.page);
+  const q = typeof query.q === "string" ? query.q.trim().slice(0, 80) : "";
+  const now = Date.now();
+  // Deadlines are stored as midnight UTC of a Dhaka calendar day.
+  const today = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(now)}T00:00:00Z`);
+  const base: FilterQuery<TNotice> = {
+    status: "published",
+    audiences: "job",
+    ...(exams
+      ? { type: { $ne: "job" } }
+      : { type: "job", $or: [{ deadline: { $gte: today } }, { deadline: null, noticeDate: { $gte: new Date(now - KEEP_DAYS * DAY) } }] }),
+  };
+  const search = q && { $and: [{ $or: ["title", "sourceName"].map((field) => ({ [field]: { $regex: escapeRegex(q.normalize("NFC")), $options: "i" } })) }] };
+  const narrowed = { ...base, ...search, ...(education && { education }) };
+  const filter = { ...narrowed, ...(sector && { sector }) };
+  const [data, total, sectors, exam] = await Promise.all([
+    NoticeModel.aggregate([
+      { $match: filter },
+      { $addFields: { undated: { $cond: [{ $ifNull: ["$deadline", false] }, 0, 1] } } },
+      { $sort: query.sort === "deadline" && !exams ? { undated: 1, deadline: 1, _id: -1 } : { noticeDate: -1, _id: -1 } },
+      { $skip: (page - 1) * PAGE },
+      { $limit: PAGE },
+      { $project: { sourceName: 1, title: 1, url: 1, noticeDate: 1, type: 1, deadline: 1, sector: 1, education: 1, posts: 1 } },
+    ]),
+    NoticeModel.countDocuments(filter),
+    NoticeModel.aggregate<{ _id: string | null; n: number }>([{ $match: narrowed }, { $group: { _id: "$sector", n: { $sum: 1 } } }]),
+    NoticeModel.distinct("education", base),
+  ]);
+  return {
+    data,
+    counts: Object.fromEntries(JOB_SECTORS.map((s) => [s, sectors.find((c) => c._id === s)?.n ?? 0])),
+    all: sectors.reduce((n, c) => n + c.n, 0),
+    education: exam,
+    meta: { page, total, totalPages: Math.ceil(total / PAGE) },
+  };
+};
+
 // ── Admin ────────────────────────────────────────────────────────────────
 
 const listForAdmin = async (query: Record<string, unknown>) => {
@@ -128,6 +201,7 @@ const listForAdmin = async (query: Record<string, unknown>) => {
   const filter: FilterQuery<TNotice> = {
     status,
     ...(typeof query.source === "string" && query.source && { source: query.source }),
+    ...(query.jobs === "1" && { audiences: "job" }),
     ...(q && { title: { $regex: escapeRegex(q), $options: "i" } }),
   };
   const [data, total, counts] = await Promise.all([
@@ -172,7 +246,7 @@ const setStatus = async (ids: string[], status: TNoticeStatus) => {
   return { changed: result.modifiedCount };
 };
 
-type NoticeInput = Pick<TNotice, "title" | "type" | "audiences"> & { deadline?: Date | null };
+type NoticeInput = Pick<TNotice, "title" | "type" | "audiences" | "sector" | "education" | "posts"> & { deadline?: Date | null };
 
 const update = async (id: string, payload: Partial<NoticeInput>) => {
   if (!Types.ObjectId.isValid(id)) throw new AppError(httpStatus.BAD_REQUEST, "Invalid ID");
@@ -189,4 +263,4 @@ const addManual = async (payload: NoticeInput & { url: string; sourceName: strin
 };
 
 export type { TNoticeAudience };
-export const noticeService = { collect, listPublished, listForAdmin, sourceStates, setStatus, update, addManual };
+export const noticeService = { collect, listPublished, listJobs, listForAdmin, sourceStates, setStatus, update, addManual };

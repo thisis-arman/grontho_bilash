@@ -166,6 +166,19 @@ import { IProduct } from "./product.interface";
     isContactHidden: { type: Boolean, default: false },
     viewCount: { type: Number, default: 0, min: 0 },
     location: { type: String, required: true },
+    // The same place as names from utils/areaData.ts, for "near me" sorting,
+    // the area filter and the delivery charge. null: could not be read.
+    area: {
+      type: new Schema(
+        {
+          division: { type: String, required: true },
+          district: { type: String, required: true, index: true },
+          upazila: { type: String },
+        },
+        { _id: false }
+      ),
+      default: undefined,
+    },
 
     isDeleted: { type: Boolean, default: false, index: true },
   },

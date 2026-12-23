@@ -45,6 +45,7 @@ const BookListEditor = lazy(() => import("../pages/dashboard/adminDashboard/cont
 const BookListFinder = lazy(() => import("../pages/booklists/BookListFinder"));
 const BookListDetail = lazy(() => import("../pages/booklists/BookListDetail"));
 const NoticeList = lazy(() => import("../pages/notices/NoticeList"));
+const JobList = lazy(() => import("../pages/jobs/JobList"));
 const HscIct = lazy(() => import("../pages/chapters/HscIct"));
 const CourseCatalog = lazy(() => import("../pages/courses/CourseCatalog"));
 const DepartmentCourses = lazy(() => import("../pages/courses/DepartmentCourses"));
@@ -110,6 +111,10 @@ const router = createBrowserRouter([
             {
                 path: '/notices',
                 element: <NoticeList />
+            },
+            {
+                path: '/jobs',
+                element: <JobList />
             },
             {
                 path: '/chapters/hsc-ict',

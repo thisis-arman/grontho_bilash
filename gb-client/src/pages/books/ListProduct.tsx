@@ -14,10 +14,8 @@ import { selectCurrentUser, TUser } from '../../redux/features/auth/authSlice';
 import CoursePicker, { type AcademicChoice } from '../../components/courses/CoursePicker';
 import DigitalFileInput, { type DigitalFile } from '../../components/digital/DigitalFileInput';
 import { useCreateProductMutation } from '../../redux/features/book/bookApi';
-import divisionsData from '../../assets/db/bangladesh-geojson-master/bd-divisions.json';
-import districtsData from '../../assets/db/bangladesh-geojson-master/bd-districts.json';
-import upazilasData from '../../assets/db/bangladesh-geojson-master/bd-upazilas.json';
-import postcodesData from '../../assets/db/bangladesh-geojson-master/bd-postcodes.json';
+import AreaSelects from '../../components/AreaSelects';
+import { Area, districtBn, upazilaBn, upazilasOf, useMyArea } from '../../utils/area';
 import { bnNumber, conditionLabel, productTypeLabel, stockLabel } from '../../i18n/labels';
 
 export type TEducationCategory = {
@@ -131,30 +129,18 @@ const AddProduct = () => {
   });
 
   // ── Location State ─────────────────────────────────────────────────────────
-  const divisions = divisionsData.divisions;
-  const districts = districtsData.districts;
-  const upazilas = upazilasData.upazilas;
-  const postcodes = postcodesData.postcodes;
-
-  const [filteredDistricts, setFilteredDistricts] = useState<any[]>([]);
-  const [filteredUpazilas, setFilteredUpazilas] = useState<any[]>([]);
-  const [filteredPostcodes, setFilteredPostcodes] = useState<any[]>([]);
-
-  const [selectedDivision, setSelectedDivision] = useState<any>(() => {
-    const saved = sessionStorage.getItem("gb_selected_division");
-    return saved ? JSON.parse(saved) : null;
+  // Starts from the area this person already chose in the shop, if any.
+  const home = useMyArea();
+  const [pickedArea, setPickedArea] = useState<Area | null | undefined>(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("gb_listing_area") ?? "null");
+      return upazilasOf(saved?.district).length ? saved : undefined;
+    } catch {
+      return undefined;
+    }
   });
-  const [selectedDistrict, setSelectedDistrict] = useState<any>(() => {
-    const saved = sessionStorage.getItem("gb_selected_district");
-    return saved ? JSON.parse(saved) : null;
-  });
-  const [selectedUpazila, setSelectedUpazila] = useState<any>(() => {
-    const saved = sessionStorage.getItem("gb_selected_upazila");
-    return saved ? JSON.parse(saved) : null;
-  });
-  const [selectedPostcode, setSelectedPostcode] = useState<string>(() => {
-    return sessionStorage.getItem("gb_selected_postcode") || "";
-  });
+  const area = pickedArea === undefined ? home : pickedArea;
+  const areaLabel = area ? [upazilaBn(area), districtBn(area.district)].filter(Boolean).join(", ") : "";
 
   // ── Image State ────────────────────────────────────────────────────────────
   const [productImages, setProductImages] = useState<string[]>(() => {
@@ -179,24 +165,9 @@ const AddProduct = () => {
   }, [productImages]);
 
   useEffect(() => {
-    if (selectedDivision) sessionStorage.setItem("gb_selected_division", JSON.stringify(selectedDivision));
-    else sessionStorage.removeItem("gb_selected_division");
-  }, [selectedDivision]);
-
-  useEffect(() => {
-    if (selectedDistrict) sessionStorage.setItem("gb_selected_district", JSON.stringify(selectedDistrict));
-    else sessionStorage.removeItem("gb_selected_district");
-  }, [selectedDistrict]);
-
-  useEffect(() => {
-    if (selectedUpazila) sessionStorage.setItem("gb_selected_upazila", JSON.stringify(selectedUpazila));
-    else sessionStorage.removeItem("gb_selected_upazila");
-  }, [selectedUpazila]);
-
-  useEffect(() => {
-    if (selectedPostcode) sessionStorage.setItem("gb_selected_postcode", selectedPostcode);
-    else sessionStorage.removeItem("gb_selected_postcode");
-  }, [selectedPostcode]);
+    if (pickedArea) sessionStorage.setItem("gb_listing_area", JSON.stringify(pickedArea));
+    else sessionStorage.removeItem("gb_listing_area");
+  }, [pickedArea]);
 
   useEffect(() => {
     try {
@@ -205,31 +176,6 @@ const AddProduct = () => {
       // Private mode: the choice just isn't kept across reloads.
     }
   }, [academic]);
-
-  // ── Handle Location Filtering ──────────────────────────────────────────────
-  useEffect(() => {
-    if (selectedDivision) {
-      setFilteredDistricts(districts.filter(d => d.division_id === selectedDivision.id));
-    } else {
-      setFilteredDistricts([]);
-    }
-  }, [selectedDivision, districts]);
-
-  useEffect(() => {
-    if (selectedDistrict) {
-      setFilteredUpazilas(upazilas.filter(u => u.district_id === selectedDistrict.id));
-    } else {
-      setFilteredUpazilas([]);
-    }
-  }, [selectedDistrict, upazilas]);
-
-  useEffect(() => {
-    if (selectedUpazila) {
-      setFilteredPostcodes(postcodes.filter(p => p.upazila === selectedUpazila.name));
-    } else {
-      setFilteredPostcodes([]);
-    }
-  }, [selectedUpazila, postcodes]);
 
   const updateField = (key: string, value: any) => {
     setFormData((prev: typeof formData) => ({ ...prev, [key]: value }));
@@ -328,14 +274,10 @@ const AddProduct = () => {
           newErrors.quantity = "কপির সংখ্যা ১ বা তার বেশি পূর্ণ সংখ্যা হতে হবে";
         }
 
-        if (!selectedDivision) {
-          newErrors.division = "বিভাগ বেছে নাও";
-        }
-        if (!selectedDistrict) {
-          newErrors.district = "জেলা বেছে নাও";
-        }
-        if (!selectedUpazila) {
-          newErrors.upazila = "উপজেলা বেছে নাও";
+        if (!area) {
+          newErrors.area = "জেলা বেছে নাও";
+        } else if (!area.upazila) {
+          newErrors.area = "উপজেলা বা শহর বেছে নাও";
         }
         if (!formData.village.trim()) {
           newErrors.village = "গ্রাম / রাস্তার ঠিকানা লেখো";
@@ -422,10 +364,7 @@ const AddProduct = () => {
         downloadUrl: "",
       });
       setProductImages([]);
-      setSelectedDivision(null);
-      setSelectedDistrict(null);
-      setSelectedUpazila(null);
-      setSelectedPostcode("");
+      setPickedArea(undefined);
       setAcademic({});
       setStep(1);
       setErrors({});
@@ -440,7 +379,7 @@ const AddProduct = () => {
 
     setIsSubmitting(true);
     const locationStr = formData.productType === "Physical"
-      ? `${formData.village}, ${selectedUpazila?.name}, ${selectedDistrict?.name}, ${selectedDivision?.name}`
+      ? `${formData.village}, ${area?.upazila}, ${area?.district}, ${area?.division}`
       : "Digital";
 
     const payload = {
@@ -458,6 +397,7 @@ const AddProduct = () => {
       condition: formData.productType === "Digital" ? "Digital Content" : formData.condition,
       images: productImages.filter(Boolean),
       location: locationStr,
+      ...(formData.productType === "Physical" && area ? { area } : {}),
       isPublished: true, // Explicitly published immediately upon creation
       isContactHidden: formData.isContactHidden,
       fulfillmentOptions: {
@@ -960,92 +900,22 @@ const AddProduct = () => {
                       বই কোথা থেকে পাঠাবে
                     </h3>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                      <Field label="বিভাগ" required error={errors.division} htmlFor="lp-division">
-                        <div className="relative">
-                          <select
-                            id="lp-division"
-                            name="division"
-                            value={selectedDivision?.id || ""}
-                            onChange={e => {
-                              const found = divisions.find(d => d.id === e.target.value);
-                              setSelectedDivision(found || null);
-                              setSelectedDistrict(null);
-                              setSelectedUpazila(null);
-                              setSelectedPostcode("");
-                            }}
-                            className={selectCls}
-                          >
-                            <option value="" disabled>বিভাগ বেছে নাও</option>
-                            {divisions.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-                          </select>
-                          <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 pointer-events-none" />
-                        </div>
-                      </Field>
+                    <div>
+                      <AreaSelects
+                        id="lp-area"
+                        value={area}
+                        onChange={(next) => {
+                          setPickedArea(next);
+                          if (errors.area) setErrors((prev) => ({ ...prev, area: "" }));
+                        }}
+                        upazilaOptional={false}
+                        error={!!errors.area}
+                      />
+                      {errors.area && <p className="mt-1 text-xs font-medium text-rose-500">{errors.area}</p>}
+                      <p className="mt-2 text-xs text-stone-500">কাছের ক্রেতারা তোমার বই আগে দেখতে পাবে।</p>
+                    </div>
 
-                      <Field label="জেলা" required error={errors.district} htmlFor="lp-district">
-                        <div className="relative">
-                          <select
-                            id="lp-district"
-                            name="district"
-                            value={selectedDistrict?.id || ""}
-                            onChange={e => {
-                              const found = filteredDistricts.find(d => d.id === e.target.value);
-                              setSelectedDistrict(found || null);
-                              setSelectedUpazila(null);
-                              setSelectedPostcode("");
-                            }}
-                            disabled={!selectedDivision}
-                            className={selectCls}
-                          >
-                            <option value="" disabled>জেলা বেছে নাও</option>
-                            {filteredDistricts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-                          </select>
-                          <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 pointer-events-none" />
-                        </div>
-                      </Field>
-
-                      <Field label="উপজেলা" required error={errors.upazila} htmlFor="lp-upazila">
-                        <div className="relative">
-                          <select
-                            id="lp-upazila"
-                            name="upazila"
-                            value={selectedUpazila?.id || ""}
-                            onChange={e => {
-                              const found = filteredUpazilas.find(u => u.id === e.target.value);
-                              setSelectedUpazila(found || null);
-                              setSelectedPostcode("");
-                            }}
-                            disabled={!selectedDistrict}
-                            className={selectCls}
-                          >
-                            <option value="" disabled>উপজেলা বেছে নাও</option>
-                            {filteredUpazilas.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-                          </select>
-                          <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 pointer-events-none" />
-                        </div>
-                      </Field>
-
-                      <Field label="পোস্ট কোড" htmlFor="lp-postcode">
-                        <div className="relative">
-                          <select
-                            id="lp-postcode"
-                            value={selectedPostcode}
-                            onChange={e => setSelectedPostcode(e.target.value)}
-                            disabled={!selectedUpazila}
-                            className={selectCls}
-                          >
-                            <option value="">পোস্ট কোড বেছে নাও</option>
-                            {filteredPostcodes.map(p => (
-                              <option key={p.postCode} value={p.postCode}>
-                                {p.postCode} — {p.postOffice}
-                              </option>
-                            ))}
-                          </select>
-                          <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 pointer-events-none" />
-                        </div>
-                      </Field>
-
+                    <div className="grid grid-cols-1 gap-5">
                       <Field label="গ্রাম / রাস্তার ঠিকানা" required span error={errors.village} htmlFor="lp-village">
                         <input
                           id="lp-village"
@@ -1056,6 +926,7 @@ const AddProduct = () => {
                           placeholder="রোড নম্বর, বাড়ির নাম, এলাকা বা গ্রামের নাম..."
                           className={inputCls}
                         />
+                        <p className="mt-1 text-xs text-stone-500">এটা ক্রেতারা দেখবে না, শুধু উপজেলা আর জেলা দেখবে।</p>
                       </Field>
                     </div>
                   </div>
@@ -1259,10 +1130,10 @@ const AddProduct = () => {
                         )}
                       </div>
 
-                      {formData.productType === "Physical" && (selectedDivision || selectedDistrict) && (
+                      {formData.productType === "Physical" && area && (
                         <div className="flex items-center gap-1 text-[10px] text-stone-400 pt-1">
                           <MapPin className="w-3 h-3 text-amber-500 flex-shrink-0" />
-                          <span className="truncate">{selectedUpazila?.name || selectedDistrict?.name || selectedDivision?.name}</span>
+                          <span className="truncate">{areaLabel}</span>
                         </div>
                       )}
                     </div>
@@ -1322,7 +1193,7 @@ const AddProduct = () => {
                         <div className="col-span-2">
                           <p className="text-stone-400 font-bold uppercase tracking-wider text-[9px]">যেখান থেকে পাঠাবে</p>
                           <p className="text-stone-800 mt-0.5 font-semibold truncate">
-                            {formData.village}, {selectedUpazila?.name}, {selectedDistrict?.name}, {selectedDivision?.name}
+                            {formData.village}, {areaLabel}
                           </p>
                         </div>
                       </>

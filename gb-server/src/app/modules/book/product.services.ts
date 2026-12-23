@@ -13,6 +13,7 @@ import { buildTextFilter } from "../../utils/searchText";
 import { alertService } from "../alerts/alert.service";
 import { PRODUCT_SEARCH_FIELDS } from "../search/search.service";
 import { prepareDigitalDetails } from "../../utils/digitalFile";
+import { areaOf, areaText, cleanArea, parseArea } from "../../utils/area";
 
 export interface ProductQuery {
   page?: number | string;
@@ -20,11 +21,16 @@ export interface ProductQuery {
   productType?: "Physical" | "Digital";
   category?: string;
   condition?: string;
-  sortBy?: "createdAt" | "price" | "viewCount" | "title";
+  // "near" puts the closest books first and needs a district.
+  sortBy?: "createdAt" | "price" | "viewCount" | "title" | "near";
   sortOrder?: "asc" | "desc";
   search?: string;
   minPrice?: number | string;
   maxPrice?: number | string;
+  // Where the shopper lives, and how far out to look.
+  district?: string;
+  upazila?: string;
+  within?: "upazila" | "district" | "division";
 }
 
 type TRequester = { id?: string; email?: string; role?: string };
@@ -93,8 +99,10 @@ const createProductIntoDB = async (payload: IProduct) => {
     };
     payload.condition = "Digital Content";
     payload.digitalDetails = await prepareDigitalDetails(payload.digitalDetails, String(payload.seller));
+    delete payload.area;
   } else {
     delete payload.digitalDetails;
+    payload.area = cleanArea(payload.area) ?? parseArea(payload.location);
   }
 
   // 5. Create Product
@@ -161,6 +169,43 @@ const SORT_FIELD_MAP: Record<string, string> = {
 const MAX_LIMIT = 48;
 const DEFAULT_LIMIT = 12;
 
+// Listings made before areas were stored get theirs from the location text,
+// once. Nothing else on the listing changes.
+let areasReady: Promise<void> | null = null;
+const ensureAreas = () => {
+  areasReady ??= (async () => {
+    const old = await ProductModel.find(
+      { productType: "Physical", area: { $exists: false } },
+      { location: 1 }
+    ).lean();
+    if (!old.length) return;
+    await ProductModel.collection.bulkWrite(
+      old.map((product) => ({
+        updateOne: {
+          filter: { _id: product._id, area: { $exists: false } },
+          update: { $set: { area: parseArea(product.location) } },
+        },
+      }))
+    );
+  })().catch((error) => {
+    areasReady = null;
+    console.error("Could not fill in listing areas:", error);
+  });
+  return areasReady;
+};
+
+// A listing as shoppers get it: the area only, never the seller's village
+// or house.
+const toPublicProduct = (product: { toJSON: () => unknown }) => {
+  const plain = product.toJSON() as Record<string, any>;
+  if (plain.productType !== "Digital") {
+    const area = areaOf(plain);
+    plain.area = area;
+    plain.location = areaText(area);
+  }
+  return plain;
+};
+
 const getAllProductsFromDb = async (query: ProductQuery) => {
   const {
     page = 1,
@@ -173,7 +218,9 @@ const getAllProductsFromDb = async (query: ProductQuery) => {
     search,
     minPrice,
     maxPrice,
+    within,
   } = query;
+  const home = query.district ? cleanArea({ district: query.district, upazila: query.upazila }) : null;
 
   const filter: Record<string, unknown> = {
     isDeleted: false,
@@ -212,18 +259,73 @@ const getAllProductsFromDb = async (query: ProductQuery) => {
   // items when two documents tie on the primary sort key.
   const sort: Record<string, 1 | -1> = { [sortField]: sortDir, _id: -1 };
 
-  const [data, total] = await Promise.all([
-    ProductModel.find(filter)
-      .populate("seller", "name")
-      .sort(sort)
-      .skip(skip)
-      .limit(limitNum),
+  if (!home) {
+    const [data, total] = await Promise.all([
+      ProductModel.find(filter)
+        .populate("seller", "name")
+        .sort(sort)
+        .skip(skip)
+        .limit(limitNum),
+      ProductModel.countDocuments(filter),
+    ]);
+    return {
+      data: data.map(toPublicProduct),
+      meta: { total, page: pageNum, limit: limitNum, totalPages: Math.max(1, Math.ceil(total / limitNum)) },
+    };
+  }
+
+  await ensureAreas();
+
+  // Digital books reach everyone, so they belong to every area.
+  const digital = { productType: "Digital" };
+  const places: Record<string, Record<string, unknown> | null> = {
+    upazila: home.upazila ? { "area.district": home.district, "area.upazila": home.upazila } : null,
+    district: { "area.district": home.district },
+    division: { "area.division": home.division },
+  };
+  const inPlace = (place: Record<string, unknown>) => ({ $and: [filter, { $or: [digital, place] }] });
+  const chosen = places[String(within)];
+  const scoped = chosen ? inPlace(chosen) : filter;
+
+  // 0 same upazila, 1 same district, 2 same division, 3 digital, 4 the rest.
+  const near = {
+    $switch: {
+      branches: [
+        { case: { $eq: ["$productType", "Digital"] }, then: 3 },
+        ...(home.upazila
+          ? [{ case: { $and: [{ $eq: ["$area.district", home.district] }, { $eq: ["$area.upazila", home.upazila] }] }, then: 0 }]
+          : []),
+        { case: { $eq: ["$area.district", home.district] }, then: 1 },
+        { case: { $eq: ["$area.division", home.division] }, then: 2 },
+      ],
+      default: 4,
+    },
+  };
+
+  const [order, total, all, ...scopeCounts] = await Promise.all([
+    // Ids only: an aggregation would ignore "select: false" and leak the
+    // paid files of digital books.
+    ProductModel.aggregate<{ _id: Types.ObjectId }>([
+      { $match: scoped },
+      ...(sortBy === "near" ? [{ $addFields: { near } }] : []),
+      { $sort: sortBy === "near" ? { near: 1, createdAt: -1, _id: -1 } : sort },
+      { $skip: skip },
+      { $limit: limitNum },
+      { $project: { _id: 1 } },
+    ]),
+    ProductModel.countDocuments(scoped),
     ProductModel.countDocuments(filter),
+    ...Object.values(places).map((place) => (place ? ProductModel.countDocuments(inPlace(place)) : null)),
   ]);
+  const found = await ProductModel.find({ _id: { $in: order.map((row) => row._id) } }).populate("seller", "name");
+  const byId = new Map(found.map((product) => [String(product._id), product]));
+  const data = order.flatMap((row) => byId.get(String(row._id)) ?? []);
 
   return {
-    data,
+    data: data.map(toPublicProduct),
     meta: {
+      // How many books each choice of area would show.
+      scopes: { ...Object.fromEntries(Object.keys(places).map((name, i) => [name, scopeCounts[i]])), all },
       total,
       page: pageNum,
       limit: limitNum,
@@ -311,7 +413,7 @@ const getProductsForAdminFromDb = async (query: Record<string, unknown>) => {
   };
 };
 
-const getProductBySlugFromDb = async (slug: string): Promise<Document> => {
+const getProductBySlugFromDb = async (slug: string) => {
   const product = await ProductModel.findOneAndUpdate(
     { slug, isDeleted: false, isPublished: true },
     { $inc: { viewCount: 1 } },              // auto-increment views on fetch
@@ -326,7 +428,7 @@ const getProductBySlugFromDb = async (slug: string): Promise<Document> => {
     "seller",
     product.isContactHidden ? "name" : "name contactNo"
   );
-  return product;
+  return toPublicProduct(product);
 };
 const getBooksFromDb = async () => {
   const allBooks = await BookModel.find({
@@ -384,6 +486,7 @@ const getBooksByEmailFromDB = async (email: string) => {
     throw new AppError(httpStatus.NOT_FOUND, "user is Deleted");
   }
 
+  await ensureAreas();
   // Correct the query format here
   const books = await ProductModel.find({ seller: user?._id, isDeleted: false, }).populate("seller", "name email contactNo ");
   //console.log("booooooks_____", books);
@@ -469,6 +572,20 @@ const updateProductIntoDb = async (
       // Accept both { price: { basePrice } } and { "price.basePrice": ... }.
       const value = payload[parent]?.[child] ?? payload[`${parent}.${child}`];
       if (value !== undefined) modifiedData[`${parent}.${child}`] = value;
+    }
+  }
+
+  // Keep the stored area in step with whatever the seller changed.
+  if (existing.productType === "Physical" && (payload.area !== undefined || payload.location !== undefined)) {
+    const area = cleanArea(payload.area) ?? parseArea(payload.location);
+    if (area) {
+      modifiedData.area = area;
+      const before = areaOf(existing);
+      const moved = area.district !== before?.district || area.upazila !== before?.upazila;
+      // The old village no longer fits once the book has moved.
+      if (moved && payload.location === undefined) {
+        modifiedData.location = [area.upazila, area.district, area.division].filter(Boolean).join(", ");
+      }
     }
   }
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { ExternalLink } from "lucide-react";
 import {
   Notice,
@@ -11,6 +11,7 @@ import {
 } from "../../redux/features/notice/noticeApi";
 import { bnNumber } from "../../i18n/labels";
 import { staticMeta, usePageMeta } from "../../utils/usePageMeta";
+import { dayLabel, deadlineText } from "./noticeDates";
 
 // Official notices, newest first, grouped by day. The student picks what
 // they study once; it is remembered on this device.
@@ -28,24 +29,6 @@ const chip = (active: boolean) =>
   `min-h-11 whitespace-nowrap rounded-xl border px-4 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 ${
     active ? "border-stone-900 bg-stone-900 text-white" : "border-stone-200 bg-white text-stone-700 hover:border-stone-400"
   }`;
-
-const dayKey = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(d);
-
-const dayLabel = (iso: string) => {
-  const now = new Date();
-  if (iso === dayKey(now)) return "আজ";
-  if (iso === dayKey(new Date(now.getTime() - 86_400_000))) return "গতকাল";
-  return longDate(iso);
-};
-const longDate = (iso: string) =>
-  new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString("bn-BD", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-
-const deadlineText = (iso: string) => {
-  const today = Date.parse(dayKey(new Date()));
-  const left = Math.round((Date.parse(iso.slice(0, 10)) - today) / 86_400_000);
-  if (left < 0) return "সময় শেষ";
-  return `শেষ তারিখ ${longDate(iso)}${left === 0 ? ", আজই" : `, আর ${bnNumber(left)} দিন`}`;
-};
 
 const NoticeRow = ({ notice }: { notice: Notice }) => (
   <li>
@@ -74,7 +57,7 @@ const NoticeRow = ({ notice }: { notice: Notice }) => (
 const NoticeList = () => {
   const [params, setParams] = useSearchParams();
   const [saved, setSaved] = useState(readSaved);
-  const wanted = params.get("for") ?? saved;
+  const wanted = params.get("for") ?? (saved === "job" ? "" : saved);
   const audience = NOTICE_AUDIENCES.find((a) => a.value === wanted)?.value ?? "";
   const type = NOTICE_TYPES.find((t) => t.value === params.get("type"))?.value ?? "";
   const page = Math.max(1, Number(params.get("page")) || 1);
@@ -105,6 +88,8 @@ const NoticeList = () => {
     go({ for: value, type: "" });
   };
 
+  if (params.get("for") === "job") return <Navigate to="/jobs" replace />;
+
   const days = new Map<string, Notice[]>();
   for (const n of notices) {
     const key = n.noticeDate.slice(0, 10);
@@ -124,11 +109,15 @@ const NoticeList = () => {
           <button type="button" aria-pressed={!audience} onClick={() => choose("")} className={chip(!audience)}>
             সব
           </button>
-          {NOTICE_AUDIENCES.map((a) => (
+          {NOTICE_AUDIENCES.filter((a) => a.value !== "job").map((a) => (
             <button key={a.value} type="button" aria-pressed={audience === a.value} onClick={() => choose(a.value)} className={chip(audience === a.value)}>
               {a.bn}
             </button>
           ))}
+          {/* Jobs have their own page, with filters by employer. */}
+          <Link to="/jobs" className={`${chip(false)} inline-flex items-center`}>
+            চাকরি
+          </Link>
         </div>
 
         {types.length > 1 && (

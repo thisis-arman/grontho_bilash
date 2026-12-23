@@ -84,6 +84,9 @@ const orderSchema = new Schema<TOrder>(
       type: String,
       required: true,
     },
+    deliveryDistrict: {
+      type: String,
+    },
     paymentMethod: {
       type: String,
       enum: ["cod", "bkash"],

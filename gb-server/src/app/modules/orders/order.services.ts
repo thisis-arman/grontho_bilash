@@ -11,7 +11,8 @@ import { ProductModel } from '../book/product.model';
 import { sendEmailAboutOrderDetailtoSystemAdmin } from './order.utils';
 import { USER_ROLE } from '../user/user.interface';
 import { randomUUID } from 'crypto';
-import { quoteCart, REQUIRE_ADVANCE_DELIVERY_CHARGE, SHIPPING_RATES } from './order.quote';
+import { parcelShipping, quoteCart, REQUIRE_ADVANCE_DELIVERY_CHARGE } from './order.quote';
+import { districtBn } from '../../utils/area';
 import { sendOrderConfirmationToBuyer } from './order.utils';
 import { notifyOrderStatus } from '../../utils/whatsapp';
 import { isAdminRole } from '../../middlewares/auth';
@@ -55,9 +56,9 @@ type TrustedLineItem = {
 // books ship as a separate physical parcel from a separate
 // location, shipping must be charged ONCE PER SELLER-GROUP, not
 // once per cart. The client's shippingCost is therefore ignored
-// here entirely — only shippingArea (which describes the buyer's
-// delivery destination, not the seller's origin) is taken from
-// the request; the actual cost is computed per group below.
+// here entirely: only the buyer's district is taken from the
+// request, and each group's cost comes from comparing it with
+// where that seller's books are (parcelShipping).
 //
 // Update these to match your real rates if they differ.
 // ─────────────────────────────────────────────────────────────
@@ -235,7 +236,6 @@ const createOrder = async (
   requester: TRequester
 ): Promise<TOrder[]> => {
   const buyerId = String(requester.id);
-  const shippingRate = SHIPPING_RATES[payload.shippingArea];
 
   // The same product may appear on several cart lines; merge them so stock
   // is checked against the real total.
@@ -249,8 +249,9 @@ const createOrder = async (
   // Payment rules that depend on what is being shipped.
   const products = await ProductModel.find(
     { _id: { $in: [...mergedCart.keys()].filter((id) => Types.ObjectId.isValid(id)) } },
-    { productType: 1 }
+    { productType: 1, area: 1, location: 1 }
   );
+  const productById = new Map(products.map((p) => [String(p._id), p]));
   const hasPhysical = products.some((p) => p.productType === "Physical");
   if (payload.paymentMethod === "cod" && !hasPhysical) {
     throw new AppError(httpStatus.BAD_REQUEST, "ডিজিটাল বইয়ের কোনো ডেলিভারি নেই, তাই bKash-এ পেমেন্ট করো।");
@@ -264,7 +265,21 @@ const createOrder = async (
   if (hasPhysical && (payload.deliveryAddress ?? "").length < 10) {
     throw new AppError(httpStatus.BAD_REQUEST, "পুরো ঠিকানা লেখো: বাসা, রোড, এলাকা, জেলা");
   }
-  const deliveryAddress = hasPhysical ? payload.deliveryAddress! : DIGITAL_DELIVERY_ADDRESS;
+  if (hasPhysical && !payload.deliveryDistrict && !payload.shippingArea) {
+    throw new AppError(httpStatus.BAD_REQUEST, "কোন জেলায় বই যাবে, তা বেছে নাও");
+  }
+  // The district is part of the address everywhere the order is shown.
+  const districtName = districtBn(payload.deliveryDistrict);
+  const typedAddress = payload.deliveryAddress ?? "";
+  const hasDistrict =
+    !districtName ||
+    typedAddress.includes(districtName) ||
+    typedAddress.toLowerCase().includes(payload.deliveryDistrict!.toLowerCase());
+  const deliveryAddress = !hasPhysical
+    ? DIGITAL_DELIVERY_ADDRESS
+    : hasDistrict
+      ? typedAddress
+      : `${typedAddress}, ${districtName}`;
 
   // A digital book is bought once: stop a second order for the same copy.
   const digitalInCart = products.filter((p) => p.productType === "Digital").map((p) => p._id);
@@ -314,15 +329,6 @@ const createOrder = async (
     }
     const sellerGroups = groupBooksBySeller(trustedItems);
 
-    const digitalIds = new Set(
-      (
-        await ProductModel.find(
-          { _id: { $in: trustedItems.map((i) => i.book) }, productType: "Digital" },
-          { _id: 1 }
-        ).session(session)
-      ).map((doc) => String(doc._id))
-    );
-
     // 2. Build and validate one order document per seller group.
     const createdOrders: TOrder[] = [];
 
@@ -332,9 +338,10 @@ const createOrder = async (
         0
       );
       // Digital-only parcels have nothing to ship.
-      const shippingCost = items.every((i) => digitalIds.has(i.book))
-        ? 0
-        : shippingRate;
+      const { shipping: shippingCost, shippingArea } = parcelShipping(
+        items.map((i) => productById.get(i.book)!),
+        payload
+      );
       const totalAmount = lineItemsTotal + shippingCost;
 
       const orderId = await generateOrderId(session);
@@ -351,7 +358,8 @@ const createOrder = async (
         phoneNumber: payload.phoneNumber,
         email: payload.email,
         deliveryAddress,
-        shippingArea: payload.shippingArea,
+        ...(hasPhysical && payload.deliveryDistrict ? { deliveryDistrict: payload.deliveryDistrict } : {}),
+        shippingArea,
         shippingCost,
         totalAmount,
         paymentMethod: payload.paymentMethod,
@@ -678,7 +686,7 @@ const getSalesBySeller = async (sellerId: string) => {
 };
 
 const getQuote = (payload: z.infer<typeof orderValidations.quoteSchema>, buyerId?: string) =>
-  quoteCart(payload.books, payload.shippingArea, buyerId);
+  quoteCart(payload.books, payload, buyerId);
 
 export const orderServices = {
   getQuote,
