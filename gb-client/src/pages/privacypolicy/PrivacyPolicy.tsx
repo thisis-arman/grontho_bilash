@@ -20,6 +20,12 @@ const PrivacyPolicy = () => {
                     </p>
                 </div>
                 <div className="border border-border rounded-lg p-6 bg-card shadow-sm">
+                    <h3 className="text-lg md:text-xl font-semibold text-heading mb-3">টিউশনি</h3>
+                    <p className="text-text text-sm md:text-base leading-relaxed">
+                        টিউশনির পোস্টে দেওয়া মোবাইল নম্বর সবাই দেখে না। পোস্টদাতা একজন টিউটর বেছে নিলে শুধু তারা দুজন একে অপরের নম্বর দেখতে পায়। পোস্ট আর প্রোফাইল যাচাই করতে আমাদের অ্যাডমিনও নম্বর দেখতে পারে। আবেদন করলে পোস্টদাতা টিউটরের নাম ও প্রোফাইল দেখে। টিউটর নিজে চাইলে তবেই তার নাম, প্রতিষ্ঠান আর এলাকা সবার তালিকায় থাকে।
+                    </p>
+                </div>
+                <div className="border border-border rounded-lg p-6 bg-card shadow-sm">
                     <h3 className="text-lg md:text-xl font-semibold text-heading mb-3">নিরাপত্তা</h3>
                     <p className="text-text text-sm md:text-base leading-relaxed">
                         তোমার তথ্যের নিরাপত্তা আমাদের কাছে খুব গুরুত্বপূর্ণ। তোমার ডেটা সুরক্ষিত রাখতে আমরা প্রচলিত মানের নিরাপত্তা ব্যবস্থা ব্যবহার করি।

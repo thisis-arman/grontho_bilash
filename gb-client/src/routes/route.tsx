@@ -46,6 +46,11 @@ const BookListFinder = lazy(() => import("../pages/booklists/BookListFinder"));
 const BookListDetail = lazy(() => import("../pages/booklists/BookListDetail"));
 const NoticeList = lazy(() => import("../pages/notices/NoticeList"));
 const JobList = lazy(() => import("../pages/jobs/JobList"));
+const TuitionList = lazy(() => import("../pages/tuitions/TuitionList"));
+const TuitionDetail = lazy(() => import("../pages/tuitions/TuitionDetail"));
+const TuitionForm = lazy(() => import("../pages/tuitions/TuitionForm"));
+const Applicants = lazy(() => import("../pages/tuitions/Applicants"));
+const TutorProfileForm = lazy(() => import("../pages/tuitions/TutorProfileForm"));
 const HscIct = lazy(() => import("../pages/chapters/HscIct"));
 const CourseCatalog = lazy(() => import("../pages/courses/CourseCatalog"));
 const DepartmentCourses = lazy(() => import("../pages/courses/DepartmentCourses"));
@@ -115,6 +120,22 @@ const router = createBrowserRouter([
             {
                 path: '/jobs',
                 element: <JobList />
+            },
+            {
+                path: '/tuitions',
+                element: <TuitionList />
+            },
+            {
+                path: '/tuitions/new',
+                element: <PrivateRoute><TuitionForm /></PrivateRoute>
+            },
+            {
+                path: '/tuitions/:id',
+                element: <TuitionDetail />
+            },
+            {
+                path: '/tuitions/:id/edit',
+                element: <PrivateRoute><TuitionForm /></PrivateRoute>
             },
             {
                 path: '/chapters/hsc-ict',
@@ -227,6 +248,8 @@ const router = createBrowserRouter([
         children: [
             { index: true, element: <Navigate to="/user/dashboard" replace /> },
             ...routeGenerator(userPaths),
+            { path: 'tuitions/:id', element: <Applicants /> },
+            { path: 'tutor-profile', element: <TutorProfileForm /> },
             // "History" was replaced by the Sales page.
             { path: 'history', element: <Navigate to="/user/sales" replace /> },
         ]

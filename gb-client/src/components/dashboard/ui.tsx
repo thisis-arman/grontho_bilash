@@ -470,6 +470,7 @@ export const ConfirmDialog = ({
   desc,
   confirmLabel,
   loading = false,
+  danger = true,
 }: {
   open: boolean;
   onClose: () => void;
@@ -478,6 +479,8 @@ export const ConfirmDialog = ({
   desc: string;
   confirmLabel: string;
   loading?: boolean;
+  // Red button for things that remove or cancel something.
+  danger?: boolean;
 }) => (
   <Modal
     open={open}
@@ -488,7 +491,7 @@ export const ConfirmDialog = ({
         <button type="button" onClick={onClose} className={btn.secondary}>
           ফিরে যাও
         </button>
-        <button type="button" onClick={onConfirm} disabled={loading} className={btn.danger}>
+        <button type="button" onClick={onConfirm} disabled={loading} className={danger ? btn.danger : btn.primary}>
           {loading ? "একটু দাঁড়াও..." : confirmLabel}
         </button>
       </>

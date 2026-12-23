@@ -87,3 +87,5 @@ const subscribe = (listener: () => void) => {
 };
 
 export const useMyArea = () => useSyncExternalStore(subscribe, read, () => null);
+
+export const getMyArea = read;

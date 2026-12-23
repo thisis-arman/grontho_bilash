@@ -20,6 +20,7 @@ import {
   Languages,
   BellRing,
   BriefcaseBusiness,
+  Presentation,
 } from "lucide-react";
 
 import {
@@ -45,6 +46,7 @@ const toggleClass = "text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300
 const publicNav = [
   { name: "হোম", link: "/", icon: <Home size={18} /> },
   { name: "বই", link: "/books", icon: <BookOpen size={18} /> },
+  { name: "টিউশনি", link: "/tuitions", icon: <Presentation size={18} /> },
   {
     name: "পড়াশোনা",
     link: "/booklists",

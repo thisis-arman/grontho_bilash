@@ -4,7 +4,13 @@ import AreaSelects from "../../components/AreaSelects";
 import { Area, districtBn, setMyArea, upazilaBn, useMyArea } from "../../utils/area";
 
 // Asks once where the shopper lives, so the closest books come first.
-const MyAreaBar = () => {
+const MyAreaBar = ({
+  hint = "কাছের বই আগে দেখাব। কাছের বইয়ে ডেলিভারি খরচ কম।",
+  action = "কাছের বই দেখাও",
+}: {
+  hint?: string;
+  action?: string;
+}) => {
   const home = useMyArea();
   const [draft, setDraft] = useState<Area | null>(null);
   const [open, setOpen] = useState(false);
@@ -42,7 +48,7 @@ const MyAreaBar = () => {
       aria-labelledby="my-area-title"
     >
       <h2 id="my-area-title" className="font-display text-lg font-bold text-stone-900">তুমি কোথায় থাকো?</h2>
-      <p className="mb-4 mt-0.5 text-sm text-stone-600">কাছের বই আগে দেখাব। কাছের বইয়ে ডেলিভারি খরচ কম।</p>
+      <p className="mb-4 mt-0.5 text-sm text-stone-600">{hint}</p>
       <AreaSelects id="my-area" value={draft} onChange={setDraft} />
       <div className="mt-4 flex flex-wrap gap-2">
         <button
@@ -50,7 +56,7 @@ const MyAreaBar = () => {
           disabled={!draft}
           className="h-11 rounded-xl bg-amber-400 px-5 text-sm font-bold text-stone-950 transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 disabled:opacity-50"
         >
-          কাছের বই দেখাও
+          {action}
         </button>
         {open && (
           <>
