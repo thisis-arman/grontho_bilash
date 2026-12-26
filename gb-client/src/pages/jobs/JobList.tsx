@@ -10,10 +10,12 @@ import {
 } from "../../redux/features/notice/noticeApi";
 import { bnNumber } from "../../i18n/labels";
 import { staticMeta, usePageMeta } from "../../utils/usePageMeta";
-import { daysLeft, longDate } from "../notices/noticeDates";
+import { longDate } from "../notices/noticeDates";
+import JobCard from "./JobCard";
+import { sectorLabel } from "./jobFacts";
 
-// Job circulars from official sites: pick an employer type, then read the
-// last date, posts and education before opening the circular itself.
+// Job circulars from official sites as a grid: what the post is, how many are
+// hired and how many days are left, closing soonest first.
 
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2";
 const chip = (active: boolean) =>
@@ -23,51 +25,30 @@ const chip = (active: boolean) =>
 const select =
   "h-11 w-full min-w-0 cursor-pointer rounded-xl border border-stone-200 bg-white px-3 text-base text-stone-900 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-200";
 
-const sectorLabel = (value?: string | null) => JOB_SECTORS.find((s) => s.value === value)?.bn;
-
-const Deadline = ({ iso }: { iso?: string | null }) => {
-  if (!iso) return <span className="text-stone-600">শেষ তারিখ সার্কুলারে দেখো</span>;
-  const left = daysLeft(iso);
-  const soon = left <= 3;
-  return (
-    <span className={`font-semibold ${soon ? "text-red-700" : "text-stone-900"}`}>
-      শেষ তারিখ {longDate(iso)}
-      {left === 0 ? ", আজই" : left > 0 ? `, আর ${bnNumber(left)} দিন` : ", সময় শেষ"}
-    </span>
-  );
-};
-
-const JobRow = ({ job, exams }: { job: Notice; exams: boolean }) => {
-  const education = JOB_EDUCATION.filter((e) => job.education?.includes(e.value)).map((e) => e.bn);
-  return (
-    <li>
-      <a href={job.url} target="_blank" rel="noopener noreferrer" className={`group flex items-start gap-4 rounded-lg py-5 ${focus}`}>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm text-stone-600">
-            {job.sourceName}
-            {job.sector && <span className="ml-3 rounded-md bg-stone-100 px-2 py-0.5 font-semibold text-stone-700">{sectorLabel(job.sector)}</span>}
-          </span>
-          <span className="mt-1 block break-words text-lg font-semibold leading-snug text-stone-900 group-hover:underline">{job.title}</span>
-          <span className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-            {exams ? <span className="font-semibold text-stone-900">{noticeTypeLabel(job.type)}</span> : <Deadline iso={job.deadline} />}
-            {!!job.posts && <span className="text-stone-700">{bnNumber(job.posts)}টি পদ</span>}
-            {education.length > 0 && <span className="text-stone-700">যোগ্যতা: {education.join(", ")}</span>}
-            <span className="text-stone-500">প্রকাশ {longDate(job.noticeDate)}</span>
-          </span>
+// Recruitment exam dates and results stay a plain list: they have no posts or last date.
+const ExamRow = ({ job }: { job: Notice }) => (
+  <li>
+    <a href={job.url} target="_blank" rel="noopener noreferrer" className={`group flex items-start gap-4 rounded-lg py-5 ${focus}`}>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm text-stone-600">{job.sourceName}</span>
+        <span className="mt-1 block break-words text-lg font-semibold leading-snug text-stone-900 group-hover:underline">{job.title}</span>
+        <span className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          <span className="font-semibold text-stone-900">{noticeTypeLabel(job.type)}</span>
+          <span className="text-stone-600">প্রকাশ {longDate(job.noticeDate)}</span>
         </span>
-        <ExternalLink size={18} aria-hidden="true" className="mt-1 flex-shrink-0 text-stone-400 group-hover:text-stone-900" />
-        <span className="sr-only">(অফিসিয়াল সাইটে খুলবে)</span>
-      </a>
-    </li>
-  );
-};
+      </span>
+      <ExternalLink size={18} aria-hidden="true" className="mt-1 flex-shrink-0 text-stone-400 group-hover:text-stone-900" />
+      <span className="sr-only">(অফিসিয়াল সাইটে খুলবে)</span>
+    </a>
+  </li>
+);
 
 const JobList = () => {
   const [params, setParams] = useSearchParams();
   const exams = params.get("view") === "exams";
   const sector = JOB_SECTORS.find((s) => s.value === params.get("sector"))?.value ?? "";
   const education = JOB_EDUCATION.find((e) => e.value === params.get("education"))?.value ?? "";
-  const sort = params.get("sort") === "deadline" ? "deadline" : "";
+  const sort = params.get("sort") === "new" ? "new" : "";
   const q = params.get("q") ?? "";
   const page = Math.max(1, Number(params.get("page")) || 1);
   const [typed, setTyped] = useState(q);
@@ -78,7 +59,6 @@ const JobList = () => {
   const list = data?.data;
   const jobs = list?.data ?? [];
   const totalPages = list?.meta.totalPages ?? 0;
-  const levels = JOB_EDUCATION.filter((e) => list?.education.includes(e.value) || e.value === education);
 
   const go = (next: Record<string, string>) => {
     setParams(
@@ -112,10 +92,10 @@ const JobList = () => {
 
   return (
     <div className="min-h-screen bg-white">
-      <div className="mx-auto max-w-3xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14">
+      <div className="mx-auto max-w-[1208px] px-4 pb-20 pt-10 sm:px-6 sm:pt-14">
         <h1 className="font-display text-4xl font-bold text-stone-900 sm:text-5xl">চাকরির সার্কুলার</h1>
         <p className="mt-3 text-lg leading-relaxed text-stone-600">
-          প্রতিষ্ঠানের অফিসিয়াল সাইট থেকে আনা। চাপ দিলে মূল সার্কুলার খুলবে।
+          পদ, যোগ্যতা আর শেষ তারিখ এক নজরে দেখো। সব সার্কুলার প্রতিষ্ঠানের অফিসিয়াল সাইট থেকে আনা।
         </p>
 
         <div className="mt-8 flex gap-6 border-b border-stone-200">
@@ -140,20 +120,8 @@ const JobList = () => {
           })}
         </div>
 
-        <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="কোন ধরনের প্রতিষ্ঠান">
-          <button type="button" aria-pressed={!sector} onClick={() => go({ sector: "" })} className={chip(!sector)}>
-            সব{list ? ` (${bnNumber(list.all)})` : ""}
-          </button>
-          {JOB_SECTORS.map((s) => (
-            <button key={s.value} type="button" aria-pressed={sector === s.value} onClick={() => go({ sector: s.value })} className={chip(sector === s.value)}>
-              {s.bn}
-              {list ? ` (${bnNumber(list.counts[s.value])})` : ""}
-            </button>
-          ))}
-        </div>
-
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <label className="relative col-span-2">
+        <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-[minmax(0,1fr)_16rem_13rem]">
+          <label className={`relative col-span-2 ${exams ? "md:col-span-3" : "md:col-span-1"}`}>
             <span className="sr-only">পদ বা প্রতিষ্ঠানের নাম দিয়ে খুঁজো</span>
             <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
             <input
@@ -165,14 +133,14 @@ const JobList = () => {
               className="h-11 w-full rounded-xl border border-stone-200 bg-white pl-10 pr-3 text-base text-stone-900 placeholder:text-stone-500 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-200"
             />
           </label>
-          {!exams && levels.length > 0 && (
+          {!exams && (
             <label>
               <span className="sr-only">শিক্ষাগত যোগ্যতা</span>
               <select value={education} onChange={(e) => go({ education: e.target.value })} className={select}>
                 <option value="">যেকোনো যোগ্যতা</option>
-                {levels.map((e) => (
+                {JOB_EDUCATION.map((e) => (
                   <option key={e.value} value={e.value}>
-                    {e.bn} পাস
+                    {e.value === "below-ssc" ? "SSC পাস করিনি" : `আমি ${e.bn} পাস`}
                   </option>
                 ))}
               </select>
@@ -182,18 +150,30 @@ const JobList = () => {
             <label>
               <span className="sr-only">কোন ক্রমে দেখাবে</span>
               <select value={sort} onChange={(e) => go({ sort: e.target.value })} className={select}>
-                <option value="">নতুন আগে</option>
-                <option value="deadline">শেষ তারিখ আগে</option>
+                <option value="">শেষ তারিখ আগে</option>
+                <option value="new">নতুন আগে</option>
               </select>
             </label>
           )}
         </div>
 
+        <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="কোন ধরনের প্রতিষ্ঠান">
+          <button type="button" aria-pressed={!sector} onClick={() => go({ sector: "" })} className={chip(!sector)}>
+            সব{list ? ` (${bnNumber(list.all)})` : ""}
+          </button>
+          {JOB_SECTORS.map((s) => (
+            <button key={s.value} type="button" aria-pressed={sector === s.value} onClick={() => go({ sector: s.value })} className={chip(sector === s.value)}>
+              {s.bn}
+              {list ? ` (${bnNumber(list.counts[s.value])})` : ""}
+            </button>
+          ))}
+        </div>
+
         <div className={`mt-6 transition-opacity ${isFetching && !isLoading ? "opacity-50" : ""}`} aria-live="polite" aria-busy={isFetching}>
           {isLoading ? (
-            <div className="space-y-4">
-              {[0, 1, 2, 3].map((n) => (
-                <div key={n} className="h-20 animate-pulse rounded-lg bg-stone-100 motion-reduce:animate-none" />
+            <div className="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+              {[0, 1, 2, 3, 4, 5].map((n) => (
+                <div key={n} className="h-80 animate-pulse rounded-2xl bg-stone-100 motion-reduce:animate-none" />
               ))}
             </div>
           ) : isError ? (
@@ -214,12 +194,26 @@ const JobList = () => {
                 </button>
               )}
             </div>
-          ) : (
-            <ul className="divide-y divide-stone-200 border-t border-stone-200">
+          ) : exams ? (
+            <ul className="max-w-3xl divide-y divide-stone-200">
               {jobs.map((job) => (
-                <JobRow key={job._id} job={job} exams={exams} />
+                <ExamRow key={job._id} job={job} />
               ))}
             </ul>
+          ) : (
+            <ul className="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+              {jobs.map((job) => (
+                <JobCard key={job._id} job={job} />
+              ))}
+            </ul>
+          )}
+          {!!education && !!list?.unsorted && (
+            <p className="mt-6 text-base text-stone-600">
+              আরও {bnNumber(list.unsorted)}টা সার্কুলারের যোগ্যতা এখনো লেখা হয়নি, তাই এখানে নেই।{" "}
+              <button type="button" onClick={() => go({ education: "" })} className={`rounded font-semibold text-stone-900 underline underline-offset-4 ${focus}`}>
+                সব দেখো
+              </button>
+            </p>
           )}
         </div>
 

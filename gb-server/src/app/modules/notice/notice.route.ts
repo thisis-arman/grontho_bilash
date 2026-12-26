@@ -17,6 +17,30 @@ const ok = (res: Parameters<typeof sendResponse>[0], data: unknown, message: str
   sendResponse(res, { statusCode, success: true, message, data });
 
 const day = z.string().regex(/^\d{4}-\d\d-\d\d$/, "Choose a date").pipe(z.coerce.date());
+const webLink = z.string().trim().max(1000).url("Paste the full link").refine((u) => /^https?:\/\//i.test(u), "Paste the full link");
+const amount = (max: number) => z.number().int().min(1).max(max).nullable().optional();
+const text = (max: number) => z.string().trim().max(max).optional();
+const detailsSchema = z.object({
+  employer: text(100),
+  positions: z
+    .array(
+      z
+        .object({ name: z.string().trim().min(2, "Write the name of each post").max(150), posts: amount(1_000_000), grade: amount(20), payMin: amount(10_000_000), payMax: amount(10_000_000), education: text(300) })
+        .refine((p) => !p.payMin || !p.payMax || p.payMin <= p.payMax, "The lowest pay is more than the highest")
+    )
+    .max(80),
+  ageMin: amount(99),
+  ageMax: amount(99),
+  applyFrom: day.nullable().optional(),
+  closingTime: text(40),
+  applyUrl: webLink.or(z.literal("")).optional(),
+  fee: text(200),
+  experience: text(200),
+  salary: text(120),
+  educationText: text(300),
+  place: text(150),
+  note: text(1000),
+}).refine((d) => !d.ageMin || !d.ageMax || d.ageMin <= d.ageMax, "The lowest age is more than the highest");
 const fields = {
   title: z.string().trim().min(8, "The title is too short").max(600),
   type: z.enum(NOTICE_TYPES),
@@ -24,12 +48,13 @@ const fields = {
   deadline: day.nullable().optional(),
   sector: z.enum(JOB_SECTORS).nullable().optional(),
   education: z.array(z.enum(JOB_EDUCATION)).max(JOB_EDUCATION.length).optional(),
-  posts: z.number().int().min(1).max(1_000_000).nullable().optional(),
+  posts: amount(1_000_000),
+  details: detailsSchema.nullable().optional(),
 };
 const updateSchema = z.object(fields).partial();
 const manualSchema = z.object({
   ...fields,
-  url: z.string().trim().max(1000).url("Paste the full link").refine((u) => /^https?:\/\//i.test(u), "Paste the full link"),
+  url: webLink,
   sourceName: z.string().trim().min(2, "Who published it?").max(80),
   noticeDate: day,
 });
@@ -53,6 +78,15 @@ router.get(
   catchAsync(async (req, res) => {
     res.set("Cache-Control", "public, max-age=60, s-maxage=120, stale-while-revalidate=600");
     ok(res, await noticeService.listJobs(req.query), "Jobs");
+  })
+);
+
+router.get(
+  "/jobs/:id",
+  catchAsync(async (req, res) => {
+    const job = await noticeService.getJob(req.params.id);
+    res.set("Cache-Control", "public, max-age=60, s-maxage=120, stale-while-revalidate=600");
+    ok(res, job, "Job");
   })
 );
 

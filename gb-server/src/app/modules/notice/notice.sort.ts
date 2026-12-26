@@ -56,15 +56,20 @@ export const sortJobNotice = (rawTitle: string): "job" | "result" | "exam" | nul
   return CIRCULAR.test(title) ? "job" : null;
 };
 
+// Letters that name people who already have the job.
+const APPOINTED = rx("নিয়োগ ?পত্র|নিয়োগ আদেশ");
+
 export const isPrivate = (title: string) => PRIVATE.test(norm(title));
 
 export const sortNotice = (rawTitle: string, sourceAudience?: TNoticeAudience) => {
   const title = norm(rawTitle);
   const audiences = AUDIENCES.filter(([, r]) => r.test(title)).map(([a]) => a);
   if (sourceAudience && !audiences.includes(sourceAudience)) audiences.push(sourceAudience);
+  const type = TYPES.find(([, r]) => r.test(title))?.[0] ?? ("other" as TNoticeType);
   return {
-    office: OFFICE.test(title) && !FORM.test(title),
-    type: TYPES.find(([, r]) => r.test(title))?.[0] ?? ("other" as TNoticeType),
+    office: APPOINTED.test(title) || (OFFICE.test(title) && !FORM.test(title)),
+    // "নিয়োগ" is also in the title of a recruitment exam's date or result.
+    type: type === "job" && rx("পরীক্ষা|প্রবেশপত্র").test(title) && !CIRCULAR.test(title) ? ("exam" as TNoticeType) : type,
     audiences,
   };
 };

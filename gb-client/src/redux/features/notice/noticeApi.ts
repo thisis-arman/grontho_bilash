@@ -50,6 +50,30 @@ export const JOB_EDUCATION: { value: JobEducation; bn: string; en: string }[] = 
 
 export const noticeTypeLabel = (type: NoticeType, lang: "bn" | "en" = "bn") => NOTICE_TYPES.find((t) => t.value === type)?.[lang] ?? type;
 
+export interface JobPosition {
+  name: string;
+  posts?: number | null;
+  grade?: number | null;
+  payMin?: number | null;
+  payMax?: number | null;
+  education?: string;
+}
+export interface JobDetails {
+  employer?: string;
+  positions: JobPosition[];
+  ageMin?: number | null;
+  ageMax?: number | null;
+  applyFrom?: string | null;
+  closingTime?: string;
+  applyUrl?: string;
+  fee?: string;
+  experience?: string;
+  salary?: string;
+  educationText?: string;
+  place?: string;
+  note?: string;
+}
+
 export interface Notice {
   _id: string;
   source: string;
@@ -63,6 +87,7 @@ export interface Notice {
   sector?: JobSector | null;
   education?: JobEducation[];
   posts?: number | null;
+  details?: JobDetails | null;
   status: NoticeStatus;
   autoHidden: boolean;
 }
@@ -85,6 +110,7 @@ export interface NoticeInput {
   sector?: JobSector | null;
   education?: JobEducation[];
   posts?: number | null;
+  details?: JobDetails | null;
 }
 
 export interface JobList {
@@ -92,6 +118,7 @@ export interface JobList {
   counts: Record<JobSector, number>;
   all: number;
   education: JobEducation[];
+  unsorted: number; // left out by the education filter: not typed in yet
   meta: PageMeta;
 }
 
@@ -109,6 +136,10 @@ export const noticeApi = baseApi.injectEndpoints({
     }),
     getJobs: builder.query<Envelope<JobList>, Params>({
       query: (params) => ({ url: "/notices/jobs", params: clean(params) }),
+      providesTags: ["Notices"],
+    }),
+    getJob: builder.query<Envelope<Notice>, string>({
+      query: (id) => `/notices/jobs/${encodeURIComponent(id)}`,
       providesTags: ["Notices"],
     }),
     getAdminNotices: builder.query<Envelope<{ data: Notice[]; counts: Record<NoticeStatus, number>; meta: PageMeta }>, Params>({
@@ -144,6 +175,7 @@ export const noticeApi = baseApi.injectEndpoints({
 export const {
   useGetNoticesQuery,
   useGetJobsQuery,
+  useGetJobQuery,
   useGetAdminNoticesQuery,
   useGetNoticeSourcesQuery,
   useCollectNoticesMutation,

@@ -5,6 +5,10 @@ export const dayKey = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: 
 export const longDate = (iso: string) =>
   new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString("bn-BD", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
+// Without the year, for a date in the coming weeks.
+export const shortDate = (iso: string) =>
+  new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString("bn-BD", { day: "numeric", month: "long", timeZone: "UTC" });
+
 export const dayLabel = (iso: string) => {
   const now = new Date();
   if (iso === dayKey(now)) return "আজ";

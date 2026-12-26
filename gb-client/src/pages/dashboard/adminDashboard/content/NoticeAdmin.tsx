@@ -38,6 +38,8 @@ import {
   useUpdateNoticeMutation,
 } from "../../../../redux/features/notice/noticeApi";
 
+import JobDetailsFields, { cleanDetails, emptyDetails } from "./JobDetailsFields";
+
 // Approve official notices before students see them.
 
 const TABS: { value: NoticeStatus; label: string }[] = [
@@ -67,17 +69,24 @@ const emptyForm: FormState = { title: "", type: "other", audiences: [], deadline
 const NoticeForm = ({ editing, sourceName, sector, onClose }: FormStart & { onClose: () => void }) => {
   const [form, setForm] = useState<FormState>(
     editing
-      ? { ...emptyForm, title: editing.title, type: editing.type, audiences: editing.audiences, deadline: editing.deadline?.slice(0, 10) ?? null, sector: editing.sector ?? null, education: editing.education ?? [], posts: editing.posts ?? null }
+      ? { ...emptyForm, title: editing.title, type: editing.type, audiences: editing.audiences, deadline: editing.deadline?.slice(0, 10) ?? null, sector: editing.sector ?? null, education: editing.education ?? [], posts: editing.posts ?? null, details: editing.details ?? null }
       : { ...emptyForm, sourceName, ...(sector && { sector, type: "job", audiences: ["job"] }) }
   );
   const [update, { isLoading: updating }] = useUpdateNoticeMutation();
   const [add, { isLoading: adding }] = useAddNoticeMutation();
   const set = (patch: Partial<FormState>) => setForm((f) => ({ ...f, ...patch }));
 
+  const isJob = form.type === "job";
+  // Added up from the posts once each has a number.
+  const counts = form.details?.positions.map((p) => p.posts ?? 0) ?? [];
+  const total = isJob && counts.length && counts.every(Boolean) ? counts.reduce((a, b) => a + b, 0) : null;
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const { url, sourceName: name, noticeDate, ...data } = form;
     if (data.type === "job" && !data.audiences.includes("job")) data.audiences = [...data.audiences, "job"];
+    if (isJob) data.details = cleanDetails(data.details);
+    else delete data.details;
     try {
       if (editing) await update({ id: editing._id, data }).unwrap();
       else await add({ ...data, url, sourceName: name, noticeDate }).unwrap();
@@ -156,7 +165,8 @@ const NoticeForm = ({ editing, sourceName, sector, onClose }: FormStart & { onCl
                   type="number"
                   min={1}
                   max={1000000}
-                  value={form.posts ?? ""}
+                  value={total ?? form.posts ?? ""}
+                  disabled={total !== null}
                   onChange={(e) => set({ posts: e.target.value ? Number(e.target.value) : null })}
                   className={inputClass}
                 />
@@ -180,6 +190,7 @@ const NoticeForm = ({ editing, sourceName, sector, onClose }: FormStart & { onCl
                 ))}
               </div>
             </fieldset>
+            {isJob && <JobDetailsFields value={form.details ?? emptyDetails} onChange={(details) => set({ details })} />}
           </div>
         )}
         <fieldset>

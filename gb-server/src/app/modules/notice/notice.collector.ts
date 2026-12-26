@@ -1,6 +1,7 @@
 import https from "https";
 import tls from "tls";
 import { SECTIGO_DV_R36 } from "./notice.ca";
+import type { TJobDetails, TJobEducation } from "./notice.model";
 import { NoticeSource } from "./notice.sources";
 
 // Reads the public notice list of one official site: titles, dates and links.
@@ -12,6 +13,8 @@ export interface CollectedNotice {
   date: Date;
   url: string;
   deadline?: Date | null; // when the site itself gives one
+  education?: TJobEducation[];
+  details?: TJobDetails;
 }
 
 const HEADERS = { "user-agent": "NoticeReader/1.0" };
@@ -133,10 +136,58 @@ const readNu = async (source: NoticeSource): Promise<CollectedNotice[]> => {
   return out;
 };
 
+const bn = (n: number) => n.toLocaleString("bn-BD");
+
+// The lowest level a BRAC job asks for. Wording it does not know gives none.
+export const bracEducation = (raw: string): TJobEducation[] => {
+  // "Master's degree is preferable" is a wish, not a requirement.
+  const asked = raw.split(/(?<=[.;])\s+/).filter((part) => !/preferab|preferred|preference|advantage/i.test(part)).join(" ");
+  if (/pass graduate|bachelor|b\.?\s?sc|mbbs|\bbba\b|\bllb\b|(?<!post[ -]?)graduat(e|ion)/i.test(asked)) return ["degree"];
+  if (/post[ -]?graduat|master|\bmba\b|\bllm\b/i.test(asked)) return ["masters"];
+  if (/diploma/i.test(asked)) return ["diploma"];
+  if (/h\.?\s?s\.?\s?c\b|higher secondary/i.test(asked)) return ["hsc"];
+  if (/\bs\.?\s?s\.?\s?c\b/i.test(asked)) return ["ssc"];
+  return [];
+};
+
+export const bracExperience = (raw: string) => {
+  const years = raw.match(/^\s*(\d{1,2})\s*$/)?.[1] ?? raw.match(/^\s*(?:minimum|at least)\s+(\d{1,2})\s+year/i)?.[1];
+  if (years === undefined) return undefined;
+  return +years ? `কমপক্ষে ${bn(+years)} বছর` : "লাগবে না";
+};
+
+type BracJob = {
+  job_title?: string;
+  slug?: string;
+  published_date?: string;
+  application_deadline?: string;
+  is_external_job?: boolean;
+  education_details?: string | null;
+  experience_details?: string | null;
+  salary_range?: string | null;
+  job_location_details?: string | null;
+};
+const bracFacts = (job: BracJob): Pick<CollectedNotice, "education" | "details"> => {
+  const pay = text(job.salary_range ?? "");
+  const asks = text(job.education_details ?? "");
+  return {
+    education: bracEducation(asks),
+    details: {
+      positions: [],
+      experience: bracExperience(text(job.experience_details ?? "")),
+      salary: /^negotiable$/i.test(pay) ? "আলোচনা সাপেক্ষে" : /^\d{4,7}$/.test(pay) ? `${bn(+pay)} টাকা` : pay.slice(0, 120) || undefined,
+      educationText: /\bmbbs\b/i.test(asks) ? "এমবিবিএস" : /engg|engineering/i.test(asks) && /b\.?\s?sc/i.test(asks) ? "বিএসসি ইঞ্জিনিয়ারিং" : undefined,
+      // BRAC's own words when they say more than the level.
+      note: asks.length > 25 ? `যোগ্যতা, ব্র্যাকের ভাষায়: ${asks}` : undefined,
+      place: text(job.job_location_details ?? "").slice(0, 150) || undefined,
+    },
+  };
+};
+
 // BRAC's public job list, the one its own careers page shows.
 const readBrac = async (source: NoticeSource): Promise<CollectedNotice[]> => {
   const list = JSON.parse(await readPage("https://er-api.brac.net/api/v1/job/public/job-posts/?&offset=0&limit=50")) as {
-    results?: { job_title?: string; slug?: string; published_date?: string; application_deadline?: string; is_external_job?: boolean }[];
+    results?: BracJob[];
   };
   const day = (value?: string) => {
     const m = value?.match(/^(\d{4})-(\d\d)-(\d\d)/);
@@ -145,7 +196,7 @@ const readBrac = async (source: NoticeSource): Promise<CollectedNotice[]> => {
   return (list.results ?? []).flatMap((job) => {
     const date = day(job.published_date);
     if (!job.job_title || !job.slug || !date || job.is_external_job === false) return [];
-    return [{ title: text(job.job_title), date, url: link(`/jobs/${encodeURIComponent(job.slug)}?bulk=false`, source.page), deadline: day(job.application_deadline) }];
+    return [{ title: text(job.job_title), date, url: link(`/jobs/${encodeURIComponent(job.slug)}?bulk=false`, source.page), deadline: day(job.application_deadline), ...bracFacts(job) }];
   });
 };
 

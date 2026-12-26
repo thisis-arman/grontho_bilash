@@ -51,6 +51,20 @@ export const productMeta = (p: Product): PageMeta => ({
   type: "product",
 });
 
+type Job = { _id: unknown; title: string; sourceName: string; posts?: number | null; deadline?: Date | null; details?: { employer?: string; positions?: { name: string }[] } | null };
+const bnDay = (d: Date) => d.toLocaleDateString("bn-BD", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+export const jobMeta = (j: Job): PageMeta => {
+  const names = (j.details?.positions ?? []).map((p) => p.name);
+  const employer = j.details?.employer || j.sourceName;
+  return {
+    title: names.length ? `${employer}: ${j.posts ? `${j.posts.toLocaleString("bn-BD")}টি পদে নিয়োগ` : "নিয়োগ বিজ্ঞপ্তি"}` : `${j.title} – ${employer}`,
+    description: `${names.length ? `পদ: ${names.slice(0, 4).join(", ")}। ` : ""}${j.deadline ? `আবেদনের শেষ তারিখ ${bnDay(j.deadline)}। ` : ""}যোগ্যতা, বেতন, আবেদনের নিয়ম আর মূল সার্কুলার দেখো।`,
+    path: `/jobs/${j._id}`,
+    image: card("jobs"),
+    type: "article",
+  };
+};
+
 type Suggestion = { title: string; slug: string; kind?: string; summary?: string; subject?: string };
 export const suggestionMeta = (s: Suggestion): PageMeta => {
   const question = s.kind === "question";

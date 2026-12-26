@@ -5,10 +5,12 @@ import { BlogModel } from "../blogs/blog.model";
 import { SuggestionModel } from "../suggestion/suggestion.model";
 import { BookListModel } from "../booklist/booklist.model";
 import { CurriculumModel } from "../curriculum/curriculum.model";
+import { NoticeModel } from "../notice/notice.model";
+import { noticeService, openJobs } from "../notice/notice.service";
 import { blogService } from "../blogs/blog.service";
 import { blogPageHtml, getShell, renderMarkdown } from "../blogs/blog.page";
 import { escapeHtml } from "../../utils/mailer";
-import { bookListMeta, courseMeta, departmentMeta, PageMeta, productMeta, SITE_URL, suggestionMeta, withMeta } from "./seo.meta";
+import { bookListMeta, courseMeta, departmentMeta, jobMeta, PageMeta, productMeta, SITE_URL, suggestionMeta, withMeta } from "./seo.meta";
 
 const router = Router();
 
@@ -56,12 +58,14 @@ const entry = (path: string, lastmod?: Date, priority?: string) =>
 router.get(
   "/sitemap.xml",
   catchAsync(async (_req, res) => {
-    const [products, posts, suggestions, bookLists, departments] = await Promise.all([
+    const [products, posts, suggestions, bookLists, departments, jobs] = await Promise.all([
       ProductModel.find({ isDeleted: false, isPublished: true }, { slug: 1, updatedAt: 1 }).lean(),
       BlogModel.find({ isDeleted: false, status: "published" }, { slug: 1, updatedAt: 1 }).lean(),
       SuggestionModel.find({ isDeleted: false, status: "published" }, { slug: 1, updatedAt: 1, kind: 1 }).lean(),
       BookListModel.find({ isDeleted: false, status: "published" }, { slug: 1, updatedAt: 1 }).lean(),
       CurriculumModel.find({ isDeleted: false, status: "published" }, { slug: 1, updatedAt: 1, "years.courses.code": 1 }).lean(),
+      // Only circulars with a list of posts: the others hold little to read.
+      NoticeModel.find({ ...openJobs(), "details.positions.0": { $exists: true } }, { updatedAt: 1 }).lean(),
     ]);
 
     type Row = { slug: string; updatedAt?: Date; kind?: string };
@@ -77,6 +81,7 @@ router.get(
       ...(departments as (Row & { years?: { courses?: { code?: string }[] }[] })[]).flatMap((d) =>
         (d.years ?? []).flatMap((y) => y.courses ?? []).filter((c) => c.code).map((c) => entry(`/courses/${d.slug}/${c.code}`, d.updatedAt, "0.6"))
       ),
+      ...(jobs as { _id: unknown; updatedAt?: Date }[]).map((j) => entry(`/jobs/${j._id}`, j.updatedAt, "0.7")),
     ];
 
     res
@@ -139,6 +144,13 @@ router.get(
 // The app's HTML with the right title, description and link preview for every
 // other page that comes from the database (rewritten here by vercel.json).
 const findMeta = async (section: string, slug: string, code: string, year: number): Promise<PageMeta | null> => {
+  if (section === "jobs") {
+    const job = await noticeService.getJob(slug).catch((error) => {
+      if (error?.statusCode === 404) return null;
+      throw error;
+    });
+    return job && jobMeta(job);
+  }
   const live = { slug, isDeleted: false, status: "published" };
   if (section === "products") {
     const product = await ProductModel.findOne({ slug, isDeleted: false, isPublished: true }).lean();
@@ -159,7 +171,7 @@ const findMeta = async (section: string, slug: string, code: string, year: numbe
 };
 
 router.get(
-  "/page/:section(products|suggestions|questions|booklists|courses)/:slug/:code?",
+  "/page/:section(products|suggestions|questions|booklists|courses|jobs)/:slug/:code?",
   catchAsync(async (req, res) => {
     const slug = String(req.params.slug).toLowerCase().slice(0, 200);
     const shell = await getShell();
