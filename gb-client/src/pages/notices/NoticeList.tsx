@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
-import { ExternalLink } from "lucide-react";
+import { ChevronDown, ExternalLink } from "lucide-react";
 import {
   Notice,
   NOTICE_AUDIENCES,
@@ -10,6 +10,8 @@ import {
   useGetNoticesQuery,
 } from "../../redux/features/notice/noticeApi";
 import { bnNumber } from "../../i18n/labels";
+import { chip, chipRow, container, focus, pageTitle, textLink } from "../../components/ui/page";
+import { primary, secondary } from "../jobs/JobCard";
 import { staticMeta, usePageMeta } from "../../utils/usePageMeta";
 import { dayLabel, deadlineText } from "./noticeDates";
 
@@ -25,34 +27,54 @@ const readSaved = () => {
   }
 };
 
-const chip = (active: boolean) =>
-  `min-h-11 whitespace-nowrap rounded-xl border px-4 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 ${
-    active ? "border-stone-900 bg-stone-900 text-white" : "border-stone-200 bg-white text-stone-700 hover:border-stone-400"
-  }`;
-
 const NoticeRow = ({ notice }: { notice: Notice }) => (
-  <li>
-    <a
-      href={notice.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="group flex items-start gap-4 py-4 focus-visible:rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-    >
+  <li className="border-t border-stone-200 first:border-t-0">
+    <a href={notice.url} target="_blank" rel="noopener noreferrer" className={`group flex items-start gap-4 rounded py-4 ${focus}`}>
       <span className="min-w-0 flex-1">
-        <span className="block break-words text-base font-semibold sm:text-lg leading-snug text-stone-900 group-hover:underline">{notice.title}</span>
-        <span className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-stone-600">
+        <span className="block break-words text-lg font-semibold leading-snug text-stone-900 group-hover:underline">{notice.title}</span>
+        <span className="mt-1 flex flex-wrap gap-x-3 text-base text-stone-600">
+          {notice.type !== "other" && <span className="font-semibold text-stone-900">{noticeTypeLabel(notice.type)}</span>}
           <span>{notice.sourceName}</span>
-          <span className="font-semibold text-stone-900">{noticeTypeLabel(notice.type)}</span>
         </span>
-        {notice.deadline && (
-          <span className="mt-2 inline-block rounded-lg bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-900">{deadlineText(notice.deadline)}</span>
-        )}
+        {notice.deadline && <span className="mt-1 block text-base font-semibold text-red-700">{deadlineText(notice.deadline)}</span>}
       </span>
-      <ExternalLink size={18} aria-hidden="true" className="mt-1 flex-shrink-0 text-stone-400 group-hover:text-stone-900" />
+      <ExternalLink size={18} aria-hidden="true" className="mt-1.5 flex-shrink-0 text-stone-500 group-hover:text-stone-900" />
       <span className="sr-only">(অফিসিয়াল সাইটে খুলবে)</span>
     </a>
   </li>
 );
+
+// One day. Office letters matter to few students, so they wait behind one
+// tap unless the student asked for that kind.
+const Day = ({ day, items, showAll }: { day: string; items: Notice[]; showAll: boolean }) => {
+  const main = showAll ? items : items.filter((n) => n.type !== "other");
+  const rest = showAll ? [] : items.filter((n) => n.type === "other");
+  return (
+    <section className="mb-9">
+      <h2 className="font-display text-2xl font-bold text-stone-900">{dayLabel(day)}</h2>
+      {main.length > 0 && (
+        <ul className="mt-1">
+          {main.map((n) => (
+            <NoticeRow key={n._id} notice={n} />
+          ))}
+        </ul>
+      )}
+      {rest.length > 0 && (
+        <details className="group/rest border-t border-stone-200">
+          <summary className={`flex min-h-12 cursor-pointer list-none items-center gap-2 rounded text-base font-semibold text-stone-700 hover:text-stone-900 [&::-webkit-details-marker]:hidden ${focus}`}>
+            <ChevronDown size={18} aria-hidden="true" className="transition-transform group-open/rest:rotate-180 motion-reduce:transition-none" />
+            অফিসের চিঠি আর অন্যান্য ({bnNumber(rest.length)}টা)
+          </summary>
+          <ul>
+            {rest.map((n) => (
+              <NoticeRow key={n._id} notice={n} />
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+};
 
 const NoticeList = () => {
   const [params, setParams] = useSearchParams();
@@ -97,101 +119,93 @@ const NoticeList = () => {
   }
 
   return (
-    <div className="min-h-screen bg-white">
-      <div className="mx-auto max-w-3xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14">
-        <h1 className="font-display text-4xl font-bold text-stone-900 sm:text-5xl">নোটিশ</h1>
-        <p className="mt-3 text-lg leading-relaxed text-stone-600">
-          রুটিন, রেজাল্ট, ফরম ফিলাপ আর ভর্তির নোটিশ এক জায়গায়। মূল নোটিশের লিংকও দেওয়া আছে।
-        </p>
+    <div className="min-h-screen bg-stone-50">
+      <div className={`${container} pb-20 pt-8 sm:pt-12`}>
+        <h1 className={pageTitle}>নোটিশ</h1>
+        <p className="mt-2 max-w-2xl text-lg leading-relaxed text-stone-600">রুটিন, রেজাল্ট, ফরম ফিলাপ, ভর্তি। চাপ দিলে অফিসিয়াল নোটিশটাই খুলবে।</p>
 
-        <h2 className="mt-8 text-base font-semibold text-stone-900">তুমি কিসে পড়ো?</h2>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" aria-pressed={!audience} onClick={() => choose("")} className={chip(!audience)}>
-            সব
-          </button>
-          {NOTICE_AUDIENCES.filter((a) => a.value !== "job").map((a) => (
-            <button key={a.value} type="button" aria-pressed={audience === a.value} onClick={() => choose(a.value)} className={chip(audience === a.value)}>
-              {a.bn}
-            </button>
-          ))}
-          {/* Jobs have their own page, with filters by employer. */}
-          <Link to="/jobs" className={`${chip(false)} inline-flex items-center`}>
-            চাকরি
-          </Link>
-        </div>
-
-        {types.length > 1 && (
-          <label className="mt-4 flex items-center gap-3 text-base text-stone-700">
-            <span className="flex-shrink-0">কী ধরনের</span>
-            <select
-              value={type}
-              onChange={(e) => go({ type: e.target.value })}
-              className="h-11 min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 text-base text-stone-900 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-200 sm:max-w-xs"
-            >
-              <option value="">সব নোটিশ</option>
-              {types.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.bn}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-
-        <div className={`mt-10 transition-opacity ${isFetching && !isLoading ? "opacity-50" : ""}`} aria-live="polite" aria-busy={isFetching}>
-          {isLoading ? (
-            <div className="space-y-4">
-              {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="h-16 animate-pulse rounded-lg bg-stone-100 motion-reduce:animate-none" />
-              ))}
-            </div>
-          ) : isError ? (
-            <div>
-              <p className="text-lg text-stone-700">নোটিশগুলো লোড করা গেল না।</p>
-              <button type="button" onClick={refetch} className={`${chip(true)} mt-4`}>
-                আবার চেষ্টা করো
+        <div className="mt-6 gap-x-12 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start">
+          <div className="lg:sticky lg:top-24">
+            <h2 className="text-lg font-bold text-stone-900">তুমি কিসে পড়ো?</h2>
+            <div role="group" aria-label="তুমি কিসে পড়ো?" className="mt-2 flex flex-wrap gap-2">
+              <button type="button" aria-pressed={!audience} onClick={() => choose("")} className={chip(!audience)}>
+                সব
               </button>
-            </div>
-          ) : notices.length === 0 ? (
-            <div>
-              <p className="text-lg text-stone-700">এখানে এখন কোনো নোটিশ নেই।</p>
-              {(audience || type) && (
-                <button type="button" onClick={() => choose("")} className={`${chip(true)} mt-4`}>
-                  সব নোটিশ দেখো
+              {NOTICE_AUDIENCES.filter((a) => a.value !== "job").map((a) => (
+                <button key={a.value} type="button" aria-pressed={audience === a.value} onClick={() => choose(a.value)} className={chip(audience === a.value)}>
+                  {a.bn}
                 </button>
-              )}
+              ))}
             </div>
-          ) : (
-            [...days].map(([day, items]) => (
-              <section key={day} className="mb-10">
-                <h2 className="border-b-2 border-stone-900 pb-2 font-display text-xl font-bold text-stone-900">{dayLabel(day)}</h2>
-                <ul className="divide-y divide-stone-200">
-                  {items.map((n) => (
-                    <NoticeRow key={n._id} notice={n} />
+
+            {types.length > 1 && (
+              <>
+                <h2 className="mt-5 text-lg font-bold text-stone-900">কিসের নোটিশ?</h2>
+                <div role="group" aria-label="কিসের নোটিশ?" className={`${chipRow} mt-1`}>
+                  <button type="button" aria-pressed={!type} onClick={() => go({ type: "" })} className={chip(!type)}>
+                    সব
+                  </button>
+                  {types.map((t) => (
+                    <button key={t.value} type="button" aria-pressed={type === t.value} onClick={() => go({ type: t.value })} className={chip(type === t.value)}>
+                      {t.bn}
+                    </button>
                   ))}
-                </ul>
-              </section>
-            ))
-          )}
+                </div>
+              </>
+            )}
+
+            {/* Jobs have their own page, with filters by employer. */}
+            <Link to="/jobs" className={`${textLink} mt-3`}>
+              চাকরির সার্কুলার আলাদা পেজে
+            </Link>
+          </div>
+
+          <div className={`mt-6 min-w-0 transition-opacity lg:mt-0 ${isFetching && !isLoading ? "opacity-50" : ""}`} aria-live="polite" aria-busy={isFetching}>
+            {isLoading ? (
+              <div className="space-y-4">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="h-16 rounded-lg bg-stone-200" />
+                ))}
+              </div>
+            ) : isError ? (
+              <div>
+                <p className="text-lg text-stone-700">নোটিশগুলো লোড হলো না। নেট ঠিক আছে তো?</p>
+                <button type="button" onClick={refetch} className={`${primary} mt-4 px-5`}>
+                  আবার চেষ্টা করো
+                </button>
+              </div>
+            ) : notices.length === 0 ? (
+              <div>
+                <p className="text-lg text-stone-700">আপাতত এমন কোনো নোটিশ নেই।</p>
+                {(audience || type) && (
+                  <button type="button" onClick={() => choose("")} className={`${primary} mt-4 px-5`}>
+                    সব নোটিশ দেখো
+                  </button>
+                )}
+              </div>
+            ) : (
+              [...days].map(([day, items]) => (
+                <Day key={day} day={day} items={items} showAll={type === "other"} />
+              ))
+            )}
+
+            {!isLoading && !isError && totalPages > 1 && (
+              <nav aria-label="পাতা" className="flex items-center justify-between gap-3">
+                <button type="button" disabled={page <= 1} onClick={() => go({ page: page - 1 })} className={`${secondary} px-4 disabled:opacity-40`}>
+                  নতুন নোটিশ
+                </button>
+                <span className="text-stone-600">
+                  {bnNumber(page)} / {bnNumber(totalPages)}
+                </span>
+                <button type="button" disabled={page >= totalPages} onClick={() => go({ page: page + 1 })} className={`${secondary} px-4 disabled:opacity-40`}>
+                  আগের নোটিশ
+                </button>
+              </nav>
+            )}
+
+            <p className="mt-10 text-base leading-relaxed text-stone-600">আমরা সরকারি সাইট না। টাকা বা ফরম জমা দেওয়ার আগে অফিসিয়াল নোটিশটা একবার পড়ে নিও।</p>
+          </div>
         </div>
-
-        {totalPages > 1 && (
-          <nav aria-label="পাতা" className="flex items-center justify-between gap-3">
-            <button type="button" disabled={page <= 1} onClick={() => go({ page: page - 1 })} className={`${chip(false)} disabled:opacity-40`}>
-              নতুন নোটিশ
-            </button>
-            <span className="text-stone-600">
-              {bnNumber(page)} / {bnNumber(totalPages)}
-            </span>
-            <button type="button" disabled={page >= totalPages} onClick={() => go({ page: page + 1 })} className={`${chip(false)} disabled:opacity-40`}>
-              আগের নোটিশ
-            </button>
-          </nav>
-        )}
-
-        <p className="mt-12 text-sm leading-relaxed text-stone-600">
-          গ্রন্থবিলাস কোনো সরকারি সাইট নয়। ফি দেওয়া বা ফরম জমার আগে মূল নোটিশটা পড়ে নিও।
-        </p>
       </div>
     </div>
   );

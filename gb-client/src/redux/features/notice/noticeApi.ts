@@ -9,11 +9,11 @@ export type NoticeAudience = "ssc" | "hsc" | "university" | "madrasa" | "technic
 export type NoticeStatus = "pending" | "published" | "hidden";
 
 export const NOTICE_TYPES: { value: NoticeType; bn: string; en: string }[] = [
-  { value: "result", bn: "ফলাফল", en: "Result" },
+  { value: "result", bn: "রেজাল্ট", en: "Result" },
   { value: "routine", bn: "রুটিন", en: "Routine" },
-  { value: "form", bn: "ফরম পূরণ ও রেজিস্ট্রেশন", en: "Form fill-up / registration" },
+  { value: "form", bn: "ফরম ফিলাপ", en: "Form fill-up / registration" },
   { value: "admission", bn: "ভর্তি", en: "Admission" },
-  { value: "scholarship", bn: "বৃত্তি", en: "Scholarship" },
+  { value: "scholarship", bn: "স্কলারশিপ", en: "Scholarship" },
   { value: "job", bn: "নিয়োগ", en: "Job" },
   { value: "exam", bn: "পরীক্ষা", en: "Exam" },
   { value: "other", bn: "অন্যান্য", en: "Other" },
@@ -22,7 +22,7 @@ export const NOTICE_TYPES: { value: NoticeType; bn: string; en: string }[] = [
 export const NOTICE_AUDIENCES: { value: NoticeAudience; bn: string; en: string }[] = [
   { value: "ssc", bn: "SSC", en: "SSC" },
   { value: "hsc", bn: "HSC", en: "HSC" },
-  { value: "university", bn: "বিশ্ববিদ্যালয়", en: "University" },
+  { value: "university", bn: "অনার্স / ভার্সিটি", en: "University" },
   { value: "madrasa", bn: "মাদ্রাসা", en: "Madrasa" },
   { value: "technical", bn: "কারিগরি", en: "Technical" },
   { value: "job", bn: "চাকরি", en: "Jobs" },

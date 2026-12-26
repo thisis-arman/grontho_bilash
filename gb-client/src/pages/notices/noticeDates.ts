@@ -13,7 +13,8 @@ export const dayLabel = (iso: string) => {
   const now = new Date();
   if (iso === dayKey(now)) return "আজ";
   if (iso === dayKey(new Date(now.getTime() - 86_400_000))) return "গতকাল";
-  return longDate(iso);
+  if (iso.slice(0, 4) !== dayKey(now).slice(0, 4)) return longDate(iso);
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("bn-BD", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 };
 
 export const daysLeft = (iso: string) => Math.round((Date.parse(iso.slice(0, 10)) - Date.parse(dayKey(new Date()))) / 86_400_000);

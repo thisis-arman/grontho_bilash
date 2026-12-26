@@ -1,9 +1,13 @@
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, BookOpen, Download, FileQuestion, FileText, Lightbulb, ListChecks, PlusCircle } from "lucide-react";
+import { ChevronLeft, Download } from "lucide-react";
 import { Course, Curriculum, CurriculumYear, useGetCurriculumQuery } from "../../redux/features/hub/hubApi";
 import { bnNumber, programLabel, yearLabel } from "../../i18n/labels";
+import { backLink, chip, chipRow, container, focus, pageTitle, sectionTitle, textLink } from "../../components/ui/page";
+import { primary, secondary } from "../jobs/JobCard";
+import { examDate, examDay, FOURTH_YEAR_EXAM, isViva, untilExam } from "./examDates";
+import { useHasQuestions } from "../../redux/features/content/contentApi";
 import { SITE_URL, usePageMeta } from "../../utils/usePageMeta";
 
 // One department: year tabs, and each year's courses with links to books,
@@ -18,38 +22,50 @@ const groupLabel = (group?: string) =>
     .replace(/\(\s*Any Three\s*\)/i, "(যেকোনো তিনটি)")
     .replace(/\(\s*Any One\s*\)/i, "(যেকোনো একটি)");
 
-const action = "inline-flex h-8 items-center gap-1 rounded-lg border border-stone-200 px-2.5 text-xs font-semibold text-stone-700 transition hover:border-amber-400 hover:text-amber-800";
-
-const CourseRow = ({ course, slug }: { course: Course; slug: string }) => {
+const CourseRow = ({ course, slug, date, questions }: { course: Course; slug: string; date?: string; questions: boolean }) => {
   const q = encodeURIComponent(course.title.replace(/\s*\((Theory|Practical)\)$/i, ""));
+  const facts = [
+    course.code && `কোড ${course.code}`,
+    course.formerCode && `আগের কোড ${course.formerCode}`,
+    course.credits != null && `${bnNumber(course.credits)} ক্রেডিট`,
+    course.marks != null && `${bnNumber(course.marks)} নম্বর`,
+  ].filter(Boolean);
   return (
-    <li className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:px-5">
+    <li className="border-t border-stone-200 py-4 first:border-t-0 sm:flex sm:items-center sm:gap-6">
       <div className="min-w-0 flex-1">
         {course.code ? (
-          <Link to={`/courses/${slug}/${course.code}`} className="font-semibold leading-snug text-stone-900 hover:text-amber-700 hover:underline">
+          <Link to={`/courses/${slug}/${course.code}`} className={`break-words rounded text-lg font-semibold leading-snug text-stone-900 hover:underline ${focus}`}>
             {course.title}
           </Link>
         ) : (
-          <p className="font-semibold leading-snug text-stone-900">{course.title}</p>
+          <p className="break-words text-lg font-semibold leading-snug text-stone-900">{course.title}</p>
         )}
-        <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-stone-500">
-          {course.code && <span className="font-mono">কোড {course.code}</span>}
-          {course.formerCode && <span className="font-mono">আগের কোড {course.formerCode}</span>}
-          {course.credits != null && <span>{bnNumber(course.credits)} ক্রেডিট</span>}
-          {course.marks != null && <span>{bnNumber(course.marks)} নম্বর</span>}
+        <p className="mt-0.5 flex flex-wrap gap-x-3 text-base text-stone-600">
+          {facts.map((f) => (
+            <span key={String(f)}>{f}</span>
+          ))}
         </p>
+        {date && (
+          <p className="mt-0.5 text-base font-semibold text-stone-900">
+            পরীক্ষা {examDay(date)} <span className="text-red-700">({untilExam(date)})</span>
+          </p>
+        )}
       </div>
-      <div className="flex flex-shrink-0 flex-wrap gap-1.5">
-        <Link to={`/books?search=${q}`} className={action}>
-          <BookOpen size={13} aria-hidden="true" /> বই
+      {!isViva(course.title) && (
+        <p className="flex flex-shrink-0 gap-x-5">
+          <Link to={`/books?search=${q}`} className={textLink}>
+            বই
+          </Link>
+          {questions && (
+            <Link to={`/questions?search=${q}`} className={textLink}>
+              প্রশ্ন
+            </Link>
+        )}
+        <Link to={`/suggestions?search=${q}`} className={textLink}>
+          সাজেশন
         </Link>
-        <Link to={`/questions?search=${q}`} className={action}>
-          <FileQuestion size={13} aria-hidden="true" /> প্রশ্ন
-        </Link>
-        <Link to={`/suggestions?search=${q}`} className={action}>
-          <Lightbulb size={13} aria-hidden="true" /> সাজেশন
-        </Link>
-      </div>
+      </p>
+      )}
     </li>
   );
 };
@@ -58,14 +74,13 @@ const CourseRow = ({ course, slug }: { course: Course; slug: string }) => {
 // the PDF code loads only when asked for).
 const CourseListDownload = ({ dept, year }: { dept: Curriculum; year: CurriculumYear }) => {
   const [busy, setBusy] = useState(false);
-  const name = dept.departmentBn || dept.department;
   const download = async () => {
     setBusy(true);
     try {
       const { downloadCourseListPdf } = await import("./courseListPdf");
       await downloadCourseListPdf(dept, year);
     } catch {
-      toast.error("PDF তৈরি করা যায়নি। আবার চেষ্টা করো।");
+      toast.error("PDF বানানো গেল না। আবার চেষ্টা করো।");
     } finally {
       setBusy(false);
     }
@@ -75,20 +90,10 @@ const CourseListDownload = ({ dept, year }: { dept: Curriculum; year: Curriculum
       type="button"
       onClick={download}
       disabled={busy}
-      className="mt-8 flex w-full items-center gap-4 rounded-2xl border border-amber-400 bg-amber-50 p-4 text-left transition hover:bg-amber-100 disabled:opacity-60 sm:p-5"
+      className={`${primary} gap-2 px-5 disabled:opacity-60`}
     >
-      <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-amber-500 text-stone-900">
-        <Download size={22} aria-hidden="true" />
-      </span>
-      <span className="min-w-0 flex-1 text-sm">
-        <b className="block text-base text-stone-900">এই বর্ষের কোর্স তালিকা ডাউনলোড করো (PDF)</b>
-        <span className="text-stone-600">
-          {name} {yearLabel(year.year)} · {bnNumber(year.courses.length)}টি কোর্স · কোড, ক্রেডিট, নম্বর · প্রিন্ট করে রাখো
-        </span>
-      </span>
-      <span className="hidden flex-shrink-0 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-stone-900 sm:block">
-        {busy ? "তৈরি হচ্ছে…" : "PDF নামাও"}
-      </span>
+      <Download size={18} aria-hidden="true" className="flex-shrink-0" />
+      {busy ? "তৈরি হচ্ছে…" : "কোর্স লিস্ট নামাও (PDF)"}
     </button>
   );
 };
@@ -98,8 +103,10 @@ const DepartmentCourses = () => {
   const [params, setParams] = useSearchParams();
   const { data, isLoading, isError, error } = useGetCurriculumQuery(slug);
   const dept = data?.data;
+  const questions = useHasQuestions();
 
   const available = dept?.years.map((y) => y.year) ?? [];
+  const missing = YEARS.filter((y) => !available.includes(y));
   const requested = Number(params.get("year"));
   const year = available.includes(requested) ? requested : available[0] ?? 1;
   const current = dept?.years.find((y) => y.year === year);
@@ -136,10 +143,9 @@ const DepartmentCourses = () => {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-14" aria-busy="true">
-        <div className="h-4 w-32 animate-pulse rounded bg-stone-200" />
-        <div className="mt-4 h-10 w-2/3 animate-pulse rounded bg-stone-200" />
-        <div className="mt-8 h-72 animate-pulse rounded-2xl bg-stone-200" />
+      <div className={`${container} min-h-screen py-14`} aria-busy="true">
+        <div className="h-10 w-2/3 rounded bg-stone-200" />
+        <div className="mt-8 h-72 rounded-2xl bg-stone-200" />
       </div>
     );
   }
@@ -148,9 +154,9 @@ const DepartmentCourses = () => {
     const notFound = (error as { status?: number })?.status === 404;
     return (
       <div className="mx-auto max-w-xl px-4 py-24 text-center">
-        <h1 className="font-display text-3xl font-bold text-stone-900">{notFound ? "বিভাগটি পাওয়া যায়নি" : "কিছু একটা সমস্যা হয়েছে"}</h1>
-        <Link to="/courses" className="mt-6 inline-flex rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-semibold text-white">
-          সব বিভাগ দেখো
+        <h1 className={sectionTitle}>{notFound ? "এই ডিপার্টমেন্ট নেই" : "লোড হলো না"}</h1>
+        <Link to="/courses" className={`${primary} mt-6 px-5`}>
+          সব ডিপার্টমেন্ট দেখো
         </Link>
       </div>
     );
@@ -164,108 +170,79 @@ const DepartmentCourses = () => {
     if (g) g.courses.push(c);
     else groups.push({ label, courses: [c] });
   }
+  const dated = (current?.courses ?? []).some((c) => examDate(current, c));
   const totalCredits = (current?.courses ?? []).filter((c) => !c.group).reduce((n, c) => n + (c.credits ?? 0), 0);
 
   return (
     <div className="min-h-screen bg-stone-50">
-      <div className="mx-auto max-w-4xl px-4 pb-20 pt-8 sm:px-6 sm:pt-12">
-        <Link to={`/courses?program=${dept.program}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-500 hover:text-stone-900">
-          <ArrowLeft size={16} aria-hidden="true" /> {programLabel(dept.program)} এর সব বিভাগ
+      <div className={`${container} pb-20 pt-3 sm:pt-6`}>
+        <Link to={`/courses?program=${dept.program}`} className={backLink}>
+          <ChevronLeft size={18} aria-hidden="true" /> সব ডিপার্টমেন্ট
         </Link>
+        <h1 className={`${pageTitle} mt-1`}>{name}</h1>
+        <p className="mt-1 text-lg text-stone-600">
+          {dept.departmentBn ? `${dept.department}, ` : ""}
+          {programLabel(dept.program)}, {dept.institutionBn || dept.institution}
+        </p>
 
-        <header className="mt-5">
-          <p className="text-sm font-semibold text-amber-600">
-            {dept.institutionBn || dept.institution} · {programLabel(dept.program)}
-          </p>
-          <h1 className="mt-1 font-display text-3xl font-bold text-stone-900 sm:text-4xl">{name}</h1>
-          {dept.departmentBn && <p className="mt-0.5 text-stone-500">{dept.department}</p>}
-        </header>
-
-        {/* Year tabs */}
-        <nav aria-label="বর্ষ" className="mt-6 grid grid-cols-4 gap-1 rounded-2xl bg-stone-100 p-1">
-          {YEARS.map((y) => {
-            const has = available.includes(y);
-            return (
-              <button
-                key={y}
-                type="button"
-                aria-pressed={y === year}
-                disabled={!has}
-                onClick={() => setParams({ year: String(y) }, { replace: true })}
-                className={`rounded-xl px-2 py-2.5 text-sm font-semibold transition ${
-                  y === year ? "bg-white text-stone-900 shadow-sm" : has ? "text-stone-600 hover:text-stone-900" : "cursor-not-allowed text-stone-400"
-                }`}
-              >
-                {yearLabel(y)}
-                {!has && <span className="block text-[10px] font-normal">শীঘ্রই</span>}
-              </button>
-            );
-          })}
-        </nav>
+        <div role="group" aria-label="কোন বর্ষ" className={`${chipRow} mt-5`}>
+          {available.map((y) => (
+            <button key={y} type="button" aria-pressed={y === year} onClick={() => setParams({ year: String(y) }, { replace: true })} className={chip(y === year)}>
+              {yearLabel(y)}
+            </button>
+          ))}
+        </div>
+        {missing.length > 0 && <p className="mt-2 text-base text-stone-600">{missing.map(yearLabel).join(" আর ")} এখনো দেওয়া হয়নি।</p>}
 
         {current ? (
           <>
-            <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-stone-600">
-                {yearLabel(year)} · {bnNumber(current.courses.length)}টি কোর্স
-                {totalCredits > 0 && ` · মূল কোর্সে ${bnNumber(totalCredits)} ক্রেডিট`}
-                {current.session && ` · ${bnNumber(current.session)} সেশন থেকে`}
-              </p>
+            <p className="mt-5 text-base text-stone-600">
+              {bnNumber(current.courses.length)}টা কোর্স
+              {totalCredits > 0 && `, মূল কোর্সে ${bnNumber(totalCredits)} ক্রেডিট`}
+              {current.session && `। ${bnNumber(current.session)} সেশনের সিলেবাস।`}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-3">
+              {current.courses.length > 0 && <CourseListDownload dept={dept} year={current} />}
               {current.syllabusUrl && (
-                <a
-                  href={current.syllabusUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex h-10 flex-shrink-0 items-center justify-center gap-2 rounded-xl bg-stone-900 px-4 text-sm font-semibold text-white transition hover:bg-stone-800"
-                >
-                  <FileText size={15} aria-hidden="true" /> অফিসিয়াল সিলেবাস (PDF)
+                <a href={current.syllabusUrl} target="_blank" rel="noopener noreferrer" className={`${secondary} px-5`}>
+                  অফিসিয়াল সিলেবাস (PDF)
                 </a>
               )}
             </div>
+            {dated && (
+              <p className="mt-4 max-w-3xl text-base leading-relaxed text-stone-600">
+                পরীক্ষার ডেট {FOURTH_YEAR_EXAM.label}র রুটিন থেকে। ডেট বদলাতে পারে, তাই{" "}
+                <a href={FOURTH_YEAR_EXAM.notice} target="_blank" rel="noopener noreferrer" className="font-semibold text-stone-900 underline decoration-amber-500 decoration-2 underline-offset-4">
+                  NU-এর নোটিশটা
+                </a>{" "}
+                দেখে নিও।
+              </p>
+            )}
 
             {groups.map((g) => (
               <section key={g.label || "core"} className="mt-6" aria-label={g.label ? groupLabel(g.label) : "কোর্সসমূহ"}>
-                {g.label && (
-                  <h2 className="mb-2 text-sm font-semibold text-stone-500">
-                    ঐচ্ছিক কোর্স: {groupLabel(g.label)}
-                  </h2>
-                )}
-                <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl border border-stone-200 bg-white">
+                {g.label && <h2 className="text-xl font-bold text-stone-900">ঐচ্ছিক: {groupLabel(g.label)}</h2>}
+                <ul className="mt-1">
                   {g.courses.map((c) => (
-                    <CourseRow key={`${c.code}-${c.title}`} course={c} slug={dept.slug} />
+                    <CourseRow key={`${c.code}-${c.title}`} course={c} slug={dept.slug} date={examDate(current, c)} questions={questions} />
                   ))}
                 </ul>
               </section>
             ))}
           </>
         ) : (
-          <p className="mt-6 rounded-2xl border border-stone-200 bg-white p-6 text-center text-stone-600">
-            এই বর্ষের নতুন সিলেবাস এখনো প্রকাশ হয়নি।
+          <p className="mt-6 text-lg text-stone-700">
+            এই বর্ষের কোর্স এখনো দেওয়া হয়নি।
           </p>
         )}
 
-        {current && current.courses.length > 0 && <CourseListDownload dept={dept} year={current} />}
-
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <Link to="/booklists" className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-white p-4 transition hover:border-amber-400">
-            <ListChecks size={20} className="text-amber-600" aria-hidden="true" />
-            <span className="text-sm">
-              <b className="block text-stone-900">বইয়ের তালিকা দেখো</b>
-              <span className="text-stone-500">কোন বই লাগবে, কত দামে পাওয়া যাচ্ছে</span>
-            </span>
-          </Link>
-          <Link to="/user/add-product" className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-white p-4 transition hover:border-amber-400">
-            <PlusCircle size={20} className="text-amber-600" aria-hidden="true" />
-            <span className="text-sm">
-              <b className="block text-stone-900">এই বর্ষের বই বিক্রি করো</b>
-              <span className="text-stone-500">জুনিয়ররা ঠিক এগুলোই খুঁজছে</span>
-            </span>
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t border-stone-200 pt-8">
+          <p className="min-w-0 text-lg text-stone-700">এই বর্ষের বই পড়ে আছে? জুনিয়রদের কাজে লাগবে।</p>
+          <Link to="/user/add-product" className={`${secondary} px-5`}>
+            বই বেচে দাও
           </Link>
         </div>
-
-        <p className="mt-8 text-xs leading-relaxed text-stone-500">
-          কোর্সের তথ্য জাতীয় বিশ্ববিদ্যালয়ের প্রকাশিত সিলেবাস থেকে সংকলিত। পরীক্ষার আগে অফিসিয়াল সিলেবাস মিলিয়ে নাও।
-        </p>
+        <p className="mt-6 text-base leading-relaxed text-stone-600">সব তথ্য NU-এর সিলেবাস থেকে নেওয়া। পরীক্ষার আগে অফিসিয়াল সিলেবাসের সাথে মিলিয়ে নিও।</p>
       </div>
     </div>
   );

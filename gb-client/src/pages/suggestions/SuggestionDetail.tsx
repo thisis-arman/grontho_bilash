@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Download, ExternalLink, Eye, FileText, X } from "lucide-react";
+import { ChevronLeft, Download, FileText, X } from "lucide-react";
 import Markdown from "../../components/content/Markdown";
 import { formatBytes } from "../../components/content/useUpload";
 import {
@@ -14,15 +14,14 @@ import { articleJsonLd } from "../../utils/structuredData";
 import { SITE_URL } from "../../utils/usePageMeta";
 import { KIND_TEXT, SuggestionCard } from "./SuggestionList";
 import { bnNumber, examLevelLabel } from "../../i18n/labels";
+import { backLink, container, pageTitle, sectionTitle } from "../../components/ui/page";
+import { primary, secondary } from "../jobs/JobCard";
 import WhatsAppButton from "../../components/WhatsAppButton";
 
 // Cloudinary's fl_attachment makes the browser save the file instead of
 // opening it.
 const downloadUrl = (url: string) =>
   url.includes("/upload/") ? url.replace("/upload/", "/upload/fl_attachment/") : url;
-
-const actionClass =
-  "inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400";
 
 const SuggestionDetail = ({ kind = "suggestion" }: { kind?: ContentKind }) => {
   const text = KIND_TEXT[kind];
@@ -64,10 +63,9 @@ const SuggestionDetail = ({ kind = "suggestion" }: { kind?: ContentKind }) => {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-16" aria-busy="true">
-        <div className="h-4 w-40 animate-pulse rounded bg-stone-200" />
-        <div className="mt-4 h-10 w-full animate-pulse rounded bg-stone-200" />
-        <div className="mt-8 h-64 animate-pulse rounded-2xl bg-stone-200" />
+      <div className={`${container} min-h-screen py-14`} aria-busy="true">
+        <div className="h-10 w-2/3 rounded bg-stone-200" />
+        <div className="mt-8 h-64 rounded-2xl bg-stone-200" />
       </div>
     );
   }
@@ -76,11 +74,11 @@ const SuggestionDetail = ({ kind = "suggestion" }: { kind?: ContentKind }) => {
     const notFound = (error as { status?: number })?.status === 404;
     return (
       <div className="mx-auto max-w-xl px-4 py-24 text-center">
-        <h1 className="font-display text-3xl font-bold text-stone-900">{notFound ? `${text.noun}টি পাওয়া যায়নি` : "কিছু একটা সমস্যা হয়েছে"}</h1>
+        <h1 className={sectionTitle}>{notFound ? `এই ${text.noun}টা আর নেই` : "লোড হলো না"}</h1>
         <p className="mt-2 text-stone-600">
-          {notFound ? "এটি সরিয়ে নেওয়া হয়েছে বা লিংকটি ভুল।" : "লোড করা গেল না। একটু পরে আবার চেষ্টা করো।"}
+          {notFound ? "সরিয়ে নেওয়া হয়েছে, বা লিংকটা ভুল।" : "নেট ঠিক আছে তো? একটু পরে আবার দেখো।"}
         </p>
-        <Link to={text.path} className="mt-6 inline-flex rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-semibold text-white">
+        <Link to={text.path} className={`${primary} mt-6 px-5`}>
           সব {text.noun} দেখো
         </Link>
       </div>
@@ -92,157 +90,129 @@ const SuggestionDetail = ({ kind = "suggestion" }: { kind?: ContentKind }) => {
 
   const facts = [
     ["পরীক্ষা", examLevelLabel(item.level)],
-    ["বিষয়", item.subjectCode ? `${item.subject} (${item.subjectCode})` : item.subject],
+    ["সাবজেক্ট", item.subjectCode ? `${item.subject} (${item.subjectCode})` : item.subject],
     ["প্রোগ্রাম", item.program],
-    ["বিভাগ", item.department],
+    ["ডিপার্টমেন্ট", item.department],
     ["বর্ষ", item.academicYear],
     [kind === "question" ? "সাল" : "পরীক্ষার সাল", item.examYear ? bnNumber(item.examYear) : undefined],
     [kind === "question" ? "বোর্ড / প্রতিষ্ঠান" : "প্রতিষ্ঠান", item.institution],
-    ["তৈরি করেছেন", item.preparedBy],
-    ["উৎস", item.source],
-    ["সর্বশেষ হালনাগাদ", item.updatedAt ? new Date(item.updatedAt).toLocaleDateString("bn-BD", { day: "numeric", month: "long", year: "numeric" }) : undefined],
+    ["বানিয়েছে", item.preparedBy],
+    ["কোথা থেকে", item.source],
+    ["আপডেট", item.updatedAt ? new Date(item.updatedAt).toLocaleDateString("bn-BD", { day: "numeric", month: "long", year: "numeric" }) : undefined],
   ].filter(([, value]) => value);
 
   return (
     <div className="min-h-screen bg-stone-50 font-sans">
-      <div className="mx-auto max-w-4xl px-4 pb-16 pt-10 sm:px-6 lg:pt-14">
-        {/* Breadcrumb: প্রশ্ন ব্যাংক › এইচএসসি › ঢাকা বোর্ড */}
-        <nav aria-label="অবস্থান" className="flex flex-wrap items-center gap-1.5 text-sm text-stone-500">
-          <Link to={text.path} className="inline-flex items-center gap-1.5 font-medium hover:text-stone-900">
-            <ArrowLeft size={16} aria-hidden="true" /> {kind === "question" ? "প্রশ্ন ব্যাংক" : "সাজেশন"}
-          </Link>
-          <span aria-hidden="true">›</span>
-          <Link to={`${text.path}?level=${encodeURIComponent(item.level)}`} className="hover:text-stone-900">
-            {examLevelLabel(item.level)}
-          </Link>
-          {item.institution && (
-            <>
-              <span aria-hidden="true">›</span>
-              <Link
-                to={`${text.path}?level=${encodeURIComponent(item.level)}&institution=${encodeURIComponent(item.institution)}`}
-                className="hover:text-stone-900"
-              >
-                {item.institution}
-              </Link>
-            </>
-          )}
-        </nav>
+      <div className={`${container} pb-16 pt-3 sm:pt-6`}>
+        <Link to={`${text.path}?level=${encodeURIComponent(item.level)}`} className={backLink}>
+          <ChevronLeft size={18} aria-hidden="true" /> {text.title}: {examLevelLabel(item.level)}
+        </Link>
+        <h1 className={`${pageTitle} mt-1 max-w-4xl`}>{item.title}</h1>
+        {item.summary && <p className="mt-3 max-w-3xl text-lg leading-relaxed text-stone-600">{item.summary}</p>}
 
-        <header className="mt-6">
-          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-            <span className="rounded-full bg-amber-100 px-3 py-1 text-amber-800">{examLevelLabel(item.level)}</span>
-            <span className="flex items-center gap-1 text-stone-500">
-              <Eye size={14} aria-hidden="true" /> {bnNumber(item.views)} বার দেখা
-            </span>
-            {item.downloads > 0 && (
-              <span className="flex items-center gap-1 text-stone-500">
-                <Download size={14} aria-hidden="true" /> {bnNumber(item.downloads)} বার ডাউনলোড
-              </span>
+        <div className="gap-x-12 lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start">
+          <div className="min-w-0">
+            {pdfs.length > 0 && (
+              <section className="mt-10" aria-labelledby="files-heading">
+                <h2 id="files-heading" className={`${sectionTitle} mb-3`}>
+                  ফাইল
+                </h2>
+                <ul className="space-y-3">
+                  {pdfs.map((file) => (
+                    <li
+                      key={file.url}
+                      className="flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-700">
+                          <FileText size={22} aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="break-words text-base font-semibold text-stone-900">{file.name}</p>
+                          <p className="text-base text-stone-600">PDF{file.size ? `, ${formatBytes(file.size)}` : ""}</p>
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <a
+                          href={file.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`${secondary} flex-1 px-4 sm:flex-none`}
+                        >
+                          খুলে দেখো
+                        </a>
+                        <a
+                          href={downloadUrl(file.url)}
+                          onClick={() => recordDownload(item.slug)}
+                          className={`${primary} flex-1 gap-2 px-4 sm:flex-none`}
+                        >
+                          <Download size={15} aria-hidden="true" /> ডাউনলোড
+                        </a>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
-          </p>
-          <h1 className="mt-3 font-display text-3xl font-bold leading-tight text-stone-900 sm:text-4xl">{item.title}</h1>
-          {item.summary && <p className="mt-3 text-lg leading-relaxed text-stone-600">{item.summary}</p>}
-        </header>
 
-        <dl className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-stone-200 bg-stone-200 sm:grid-cols-4">
-          {facts.map(([label, value]) => (
-            <div key={label} className="bg-white p-4">
-              <dt className="text-xs font-semibold uppercase tracking-wider text-stone-500">{label}</dt>
-              <dd className="mt-1 text-sm font-semibold text-stone-900">{value}</dd>
-            </div>
-          ))}
-        </dl>
+            {images.length > 0 && (
+              <section className="mt-10" aria-labelledby="images-heading">
+                <h2 id="images-heading" className="mb-4 font-display text-xl font-bold text-stone-900">
+                  ছবি
+                </h2>
+                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {images.map((image) => (
+                    <li key={image.url}>
+                      <button
+                        type="button"
+                        onClick={() => setLightbox(image)}
+                        className="group block w-full overflow-hidden rounded-xl border border-stone-200 bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                      >
+                        <img
+                          src={image.url}
+                          alt={image.name}
+                          loading="lazy"
+                          className="aspect-[3/4] w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                        />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
-        {pdfs.length > 0 && (
-          <section className="mt-10" aria-labelledby="files-heading">
-            <h2 id="files-heading" className="mb-4 font-display text-xl font-bold text-stone-900">
-              ফাইল
-            </h2>
-            <ul className="space-y-3">
-              {pdfs.map((file) => (
-                <li
-                  key={file.url}
-                  className="flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600">
-                      <FileText size={22} aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold text-stone-900">{file.name}</p>
-                      <p className="text-xs text-stone-500">PDF{file.size ? ` · ${formatBytes(file.size)}` : ""}</p>
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <a
-                      href={file.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`${actionClass} flex-1 border border-stone-200 bg-white text-stone-700 hover:border-stone-400 sm:flex-none`}
-                    >
-                      <ExternalLink size={15} aria-hidden="true" /> খুলে দেখো
-                    </a>
-                    <a
-                      href={downloadUrl(file.url)}
-                      onClick={() => recordDownload(item.slug)}
-                      className={`${actionClass} flex-1 bg-stone-900 text-white hover:bg-stone-800 sm:flex-none`}
-                    >
-                      <Download size={15} aria-hidden="true" /> ডাউনলোড
-                    </a>
-                  </div>
-                </li>
+            {item.body && (
+              <section className="mt-6 max-w-[44rem] text-base sm:text-lg">
+                <Markdown>{item.body}</Markdown>
+              </section>
+            )}
+
+          </div>
+
+          <aside className="mt-8 border-t border-stone-200 pt-6 lg:sticky lg:top-24 lg:mt-6 lg:border-t-0 lg:pt-0">
+            <dl className="space-y-3">
+              {facts.map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-base text-stone-600">{label}</dt>
+                  <dd className="break-words text-base font-semibold leading-snug text-stone-900">{value}</dd>
+                </div>
               ))}
-            </ul>
-          </section>
-        )}
-
-        {images.length > 0 && (
-          <section className="mt-10" aria-labelledby="images-heading">
-            <h2 id="images-heading" className="mb-4 font-display text-xl font-bold text-stone-900">
-              ছবি
-            </h2>
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {images.map((image) => (
-                <li key={image.url}>
-                  <button
-                    type="button"
-                    onClick={() => setLightbox(image)}
-                    className="group block w-full overflow-hidden rounded-xl border border-stone-200 bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-                  >
-                    <img
-                      src={image.url}
-                      alt={image.name}
-                      loading="lazy"
-                      className="aspect-[3/4] w-full object-cover transition duration-300 group-hover:scale-[1.03]"
-                    />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {item.body && (
-          <section className="mt-10 rounded-2xl border border-stone-200 bg-white px-5 py-2 sm:px-8">
-            <Markdown>{item.body}</Markdown>
-          </section>
-        )}
-
-        <p className="mt-8 text-xs leading-relaxed text-stone-500">
-          {kind === "question"
-            ? "প্রশ্নগুলো আগের পরীক্ষা থেকে সংগ্রহ করা, শুধু অনুশীলনের জন্য। কোনো ভুল চোখে পড়লে আমাদের জানাও।"
-            : "সাজেশন হলো আগের প্রশ্ন আর শিক্ষকদের পরামর্শ থেকে তৈরি পড়ার সহায়িকা। পরীক্ষায় ঠিক এগুলোই আসবে এমন নিশ্চয়তা নেই, তাই পুরো সিলেবাসও পড়ো।"}
-        </p>
-        <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm leading-relaxed text-stone-600">অন্য কোনো বিষয় বা সালের {text.noun} দরকার? জানাও, আমরা যোগ করার চেষ্টা করবো।</p>
-          <WhatsAppButton className="flex-shrink-0" message={`${text.request}`}>WhatsApp-এ চাও</WhatsAppButton>
+            </dl>
+            <p className="mt-6 text-base leading-relaxed text-stone-600">
+              {kind === "question"
+                ? "আগের পরীক্ষার প্রশ্ন, প্র্যাকটিসের জন্য। ভুল চোখে পড়লে আমাদের বলো।"
+                : "ঠিক এগুলোই পরীক্ষায় আসবে, এমন কথা নেই। পুরো সিলেবাসটাও দেখে নিও।"}
+            </p>
+            <p className="mb-3 mt-6 text-base font-semibold text-stone-900">অন্য কোনো {text.noun} লাগবে?</p>
+            <WhatsAppButton message={`${text.request}`}>WhatsApp-এ চাও</WhatsAppButton>
+          </aside>
         </div>
       </div>
 
       {related.length > 0 && (
         <section className="border-t border-stone-200 bg-white">
-          <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
-            <h2 className="mb-6 font-display text-2xl font-bold text-stone-900">একই রকম আরও {text.noun}</h2>
+          <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+            <h2 className={`${sectionTitle} mb-5`}>আরও {text.noun}</h2>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {related.map((r) => (
                 <SuggestionCard key={r._id} item={{ ...r, kind: r.kind ?? kind }} />
@@ -266,7 +236,7 @@ const SuggestionDetail = ({ kind = "suggestion" }: { kind?: ContentKind }) => {
             onClick={() => setLightbox(null)}
             autoFocus
             aria-label="বন্ধ করো"
-            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+            className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20"
           >
             <X size={22} aria-hidden="true" />
           </button>
@@ -282,7 +252,7 @@ const SuggestionDetail = ({ kind = "suggestion" }: { kind?: ContentKind }) => {
               e.stopPropagation();
               recordDownload(item.slug);
             }}
-            className={`${actionClass} absolute bottom-6 bg-white text-stone-900`}
+            className={`${secondary} absolute bottom-6 gap-2 px-5`}
           >
             <Download size={15} aria-hidden="true" /> ডাউনলোড
           </a>

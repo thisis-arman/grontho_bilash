@@ -210,3 +210,7 @@ export const {
   useDeleteSuggestionMutation,
   useGetUploadSignatureMutation,
 } = contentApi;
+
+// True once the question bank has anything in it, so pages don't send
+// students to an empty list.
+export const useHasQuestions = () => (useGetSuggestionFiltersQuery("question").data?.data.levels.length ?? 0) > 0;

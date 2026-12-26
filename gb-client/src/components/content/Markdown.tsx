@@ -33,10 +33,10 @@ const components: Components = {
   // until the reader taps, so they can try the question first.
   blockquote: ({ node, children }) =>
     /^\s*উত্তর/.test(textOf(node)) ? (
-      <details className="group my-4 rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-2 not-italic">
-        <summary className="cursor-pointer list-none py-1 text-sm font-semibold text-emerald-800 marker:hidden">
-          <span className="group-open:hidden">উত্তর ও ব্যাখ্যা দেখো ▾</span>
-          <span className="hidden group-open:inline">উত্তর ও ব্যাখ্যা ▴</span>
+      <details className="group my-4 rounded-xl border border-stone-300 bg-white px-4 not-italic">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center rounded text-base font-semibold text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 [&::-webkit-details-marker]:hidden">
+          <span className="group-open:hidden">উত্তর ও ব্যাখ্যা দেখো</span>
+          <span className="hidden group-open:inline">উত্তর লুকাও</span>
         </summary>
         <div className="text-stone-700 [&>p]:my-2">{children}</div>
       </details>

@@ -26,7 +26,7 @@ export const getPageList = (current: number, total: number): PageItem[] => {
 };
 
 const arrow =
-  'inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-700 transition hover:border-stone-300 hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 disabled:pointer-events-none disabled:opacity-40';
+  'inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 text-base font-semibold text-stone-700 transition hover:border-stone-300 hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 disabled:pointer-events-none disabled:opacity-40';
 
 export const Pagination = ({ page, totalPages, onPageChange }: PaginationProps) => {
   if (totalPages <= 1) return null;
@@ -40,7 +40,7 @@ export const Pagination = ({ page, totalPages, onPageChange }: PaginationProps) 
       </button>
 
       {/* Phones: a compact counter instead of a row of numbers. */}
-      <p className="text-sm text-stone-600 sm:hidden">
+      <p className="text-base text-stone-600 sm:hidden">
         পাতা <span className="font-semibold text-stone-900">{bnNumber(page)}</span> / {bnNumber(totalPages)}
       </p>
 
@@ -57,7 +57,7 @@ export const Pagination = ({ page, totalPages, onPageChange }: PaginationProps) 
                 onClick={() => onPageChange(item)}
                 aria-current={item === page ? 'page' : undefined}
                 aria-label={`পাতা ${item}`}
-                className={`h-11 min-w-[2.75rem] rounded-xl px-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                className={`h-11 min-w-[2.75rem] rounded-xl px-3 text-base font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
                   item === page ? 'bg-amber-400 text-stone-900' : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
                 }`}
               >
