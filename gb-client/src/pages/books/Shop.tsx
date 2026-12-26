@@ -1,6 +1,6 @@
 import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { PackageSearch, SlidersHorizontal, X } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { SlidersHorizontal, X } from 'lucide-react';
 import ProductCard, { ProductCardSkeleton } from './ProductCard';
 import Pagination from '../../utils/Pagination';
 import { useGetProductsQuery, useGetShopFacetsQuery } from '../../redux/features/book/bookApi';
@@ -9,8 +9,9 @@ import { staticMeta, usePageMeta } from "../../utils/usePageMeta";
 import SearchBox from '../../components/search/SearchBox';
 import NotifyMe from '../../components/search/NotifyMe';
 import { useLogSearchMutation } from '../../redux/features/hub/hubApi';
-import { bnNumber, categoryLabel, conditionLabel } from '../../i18n/labels';
+import { bnNumber, categoryLabel, categoryTitle, conditionLabel, taka } from '../../i18n/labels';
 import MyAreaBar from './MyAreaBar';
+import { primary, secondary } from '../jobs/JobCard';
 import { districtBn, divisionBn, upazilaBn, useMyArea } from '../../utils/area';
 
 const PAGE_SIZE = 12;
@@ -29,7 +30,7 @@ const NEAR_SORT = { value: 'near', label: 'কাছের বই আগে', so
 const TYPES = [
   { value: '', label: 'সব' },
   { value: 'Physical', label: 'ছাপা বই' },
-  { value: 'Digital', label: 'ডিজিটাল' },
+  { value: 'Digital', label: 'PDF / ডিজিটাল' },
 ];
 
 // Matches the conditions sellers can choose when listing.
@@ -41,18 +42,18 @@ const FALLBACK_CATEGORIES = ['Academic', 'Fiction', 'Non-Fiction', 'Science', 'T
 const FILTER_KEYS = ['within', 'type', 'category', 'condition', 'min', 'max'] as const;
 
 const chip = (active: boolean) =>
-  `rounded-full border px-3.5 py-1.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-    active ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-200 bg-white text-stone-700 hover:border-stone-400'
+  `min-h-11 flex-shrink-0 whitespace-nowrap rounded-xl border px-3.5 text-base font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-stone-900 ${
+    active ? 'border-amber-400 bg-amber-400 text-stone-900' : 'border-stone-300 bg-white text-stone-800 hover:border-stone-900'
   }`;
 
 const fieldClass =
-  'block w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 transition focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-200';
+  'block w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-500 transition-colors focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-200';
 
 // A plain heading rather than fieldset/legend: legends ignore padding and
 // sit on the divider line.
 const FilterGroup = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="border-b border-stone-200 py-5 first:pt-0 last:border-0 last:pb-0">
-    <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-stone-500">{title}</h3>
+    <h3 className="mb-3 text-base font-bold text-stone-900">{title}</h3>
     {children}
   </section>
 );
@@ -87,8 +88,8 @@ const Shop = () => {
     // "Academic Books" should not become "Academic Books books".
     ...(category
       ? ([
-          `${categoryLabel(category)} বই কিনুন`,
-          `কম দামে পুরনো ${categoryLabel(category)} বই কেনো, সারা বাংলাদেশের শিক্ষার্থী বিক্রেতাদের কাছ থেকে।`,
+          `${categoryTitle(category)} কিনুন`,
+          `কম দামে পুরনো ${categoryTitle(category)} কেনো, সারা বাংলাদেশের শিক্ষার্থী বিক্রেতাদের কাছ থেকে।`,
         ] as const)
       : staticMeta("/books"))
   );
@@ -209,11 +210,11 @@ const Shop = () => {
 
   const chipLabel: Record<string, string> = {
     within: activeScope?.label ?? '',
-    type: type === 'Digital' ? 'ডিজিটাল' : 'ছাপা বই',
+    type: type === 'Digital' ? 'PDF / ডিজিটাল' : 'ছাপা বই',
     category: categoryLabel(category),
     condition: conditionLabel(condition),
-    min: `৳${min} থেকে`,
-    max: `৳${max} পর্যন্ত`,
+    min: `${taka(Number(min))} থেকে`,
+    max: `${taka(Number(max))} পর্যন্ত`,
   };
 
   const filters = (
@@ -234,7 +235,7 @@ const Shop = () => {
               </button>
             ))}
           </div>
-          <p className="mt-2 text-xs text-stone-500">ডিজিটাল বই সব জায়গা থেকেই পাওয়া যায়।</p>
+          <p className="mt-2 text-sm text-stone-600">PDF যেকোনো জায়গা থেকেই নিতে পারবে।</p>
         </FilterGroup>
       )}
 
@@ -264,13 +265,13 @@ const Shop = () => {
                   type="button"
                   aria-pressed={active}
                   onClick={() => update({ category: item.name || null })}
-                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                    active ? 'bg-amber-100 font-semibold text-amber-900' : 'text-stone-700 hover:bg-stone-100'
+                  className={`flex min-h-11 w-full items-center justify-between rounded-lg px-3 text-left text-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                    active ? 'bg-amber-400 font-semibold text-stone-900' : 'text-stone-800 hover:bg-stone-200'
                   }`}
                 >
                   {item.name ? categoryLabel(item.name) : 'সব ক্যাটাগরি'}
                   {'count' in item && item.count !== undefined && (
-                    <span className="text-xs text-stone-400">{bnNumber(item.count)}</span>
+                    <span className={`text-sm ${active ? 'text-stone-900' : 'text-stone-600'}`}>{bnNumber(item.count)}</span>
                   )}
                 </button>
               </li>
@@ -309,7 +310,7 @@ const Shop = () => {
               min={0}
               value={priceInput.min}
               onChange={(e) => setPriceInput((p) => ({ ...p, min: e.target.value }))}
-              placeholder={facets ? String(facets.minPrice) : 'সর্বনিম্ন'}
+              placeholder={facets ? bnNumber(facets.minPrice) : 'সর্বনিম্ন'}
               aria-label="সর্বনিম্ন দাম"
               className={fieldClass}
             />
@@ -320,16 +321,16 @@ const Shop = () => {
               min={0}
               value={priceInput.max}
               onChange={(e) => setPriceInput((p) => ({ ...p, max: e.target.value }))}
-              placeholder={facets ? String(facets.maxPrice) : 'সর্বোচ্চ'}
+              placeholder={facets ? bnNumber(facets.maxPrice) : 'সর্বোচ্চ'}
               aria-label="সর্বোচ্চ দাম"
               className={fieldClass}
             />
           </div>
           <button
             type="submit"
-            className="w-full rounded-xl border border-stone-900 px-4 py-2 text-sm font-semibold text-stone-900 transition hover:bg-stone-900 hover:text-white"
+            className="min-h-11 w-full rounded-xl border border-stone-300 bg-white px-4 text-base font-semibold text-stone-900 transition-colors hover:border-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
           >
-            দাম সেট করো
+            এই দামে দেখাও
           </button>
         </form>
       </FilterGroup>
@@ -341,46 +342,43 @@ const Shop = () => {
 
   return (
     <div className="min-h-screen bg-stone-50 font-sans">
-      <div className="mx-auto max-w-7xl px-4 pb-20 pt-8 sm:px-6 lg:px-8 lg:pt-12">
-        {/* Header */}
-        <header className="mb-6 sm:mb-8">
-          <h1 className="font-display text-3xl font-bold text-stone-900 sm:text-4xl">
-            {search ? <>“{search}” খোঁজার ফলাফল</> : category ? `${categoryLabel(category)} বই` : 'সব বই'}
-          </h1>
-          <p className="mt-1 text-sm text-stone-500">
-            {isLoading ? 'লোড হচ্ছে…' : `${bnNumber(meta?.total ?? 0)}টি বই পাওয়া যাচ্ছে`}
-          </p>
+      <div className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6 lg:pt-12">
+        <header className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0">
+            <h1 className="break-words font-display text-4xl font-extrabold leading-tight text-stone-900 sm:text-5xl">
+              {search ? <>“{search}”</> : category ? categoryTitle(category) : 'কোন বই লাগবে?'}
+            </h1>
+            <p className="mt-1 text-lg text-stone-600" aria-live="polite">
+              {isLoading ? 'লোড হচ্ছে…' : isError ? '' : `${bnNumber(meta?.total ?? 0)}টা বই আছে`}
+            </p>
+          </div>
+          <Link to="/user/add-product" className={`${secondary} hidden px-5 sm:inline-flex`}>
+            নিজের বই বেচো
+          </Link>
         </header>
 
-        <MyAreaBar />
-
-        {/* Search + sort */}
-        <div className="mb-6 flex flex-col gap-3 sm:flex-row">
-          <div className="relative flex-1">
+        <div className="mb-3 flex flex-col gap-3 sm:flex-row">
+          <div className="min-w-0 flex-1">
             <SearchBox
               id="shop-search"
               value={searchInput}
               onValueChange={setSearchInput}
               onSearch={(term) => update({ search: term || null })}
-              placeholder="বইয়ের নাম, লেখক, বিষয় বা ISBN লেখো"
+              placeholder="বই, লেখক বা বিষয়ের নাম লেখো"
             />
           </div>
           <div className="flex gap-3">
             <button
               type="button"
               onClick={() => setFiltersOpen(true)}
-              className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-semibold text-stone-700 transition hover:border-stone-300 lg:hidden"
+              className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-4 text-base font-semibold text-stone-900 transition-colors hover:border-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 lg:hidden"
             >
-              <SlidersHorizontal size={16} aria-hidden="true" />
+              <SlidersHorizontal size={18} aria-hidden="true" />
               ফিল্টার
-              {activeFilters.length > 0 && (
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-[11px] font-bold text-stone-950">
-                  {bnNumber(activeFilters.length)}
-                </span>
-              )}
+              {activeFilters.length > 0 && <span>({bnNumber(activeFilters.length)})</span>}
             </button>
-            <label className="relative flex-1 sm:w-56 sm:flex-none">
-              <span className="sr-only">সাজাও</span>
+            <label className="flex-1 sm:w-56 sm:flex-none">
+              <span className="sr-only">কোনটা আগে দেখাবে</span>
               <select
                 value={activeSort.value}
                 onChange={(e) => update({ sort: e.target.value === defaultSort ? null : e.target.value })}
@@ -396,14 +394,25 @@ const Shop = () => {
           </div>
         </div>
 
-        <div className="flex gap-8">
+        {/* Phones and tablets: categories one tap away, not inside the filter sheet. */}
+        <div role="group" aria-label="ক্যাটাগরি" className="-mx-4 mb-2 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:hidden">
+          {[{ name: '' }, ...categories].map((item) => (
+            <button key={item.name || 'all'} type="button" aria-pressed={category === item.name} onClick={() => update({ category: item.name || null })} className={chip(category === item.name)}>
+              {item.name ? categoryLabel(item.name) : 'সব'}
+            </button>
+          ))}
+        </div>
+
+        <MyAreaBar hint="কাছের বই নিলে ডেলিভারি খরচ কম।" />
+
+        <div className="flex gap-10">
           {/* Desktop filters */}
-          <aside className="hidden w-64 flex-shrink-0 lg:block" aria-label="ফিল্টার">
-            <div className="sticky top-24 rounded-2xl border border-stone-200 bg-white p-5">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="font-display text-lg font-bold text-stone-900">ফিল্টার</h2>
+          <aside className="hidden w-60 flex-shrink-0 lg:block" aria-label="ফিল্টার">
+            <div className="pr-1">
+              <div className="mb-3 flex min-h-11 items-center justify-between">
+                <h2 className="font-display text-2xl font-bold text-stone-900">ফিল্টার</h2>
                 {hasAnyFilter && (
-                  <button type="button" onClick={clearAll} className="text-sm font-semibold text-amber-700 hover:underline">
+                  <button type="button" onClick={clearAll} className="min-h-11 rounded text-base font-semibold text-stone-900 underline decoration-amber-500 decoration-2 underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500">
                     সব মুছে ফেলো
                   </button>
                 )}
@@ -423,14 +432,14 @@ const Shop = () => {
                     key={key}
                     type="button"
                     onClick={() => update({ [key]: null })}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-stone-900 py-1.5 pl-3.5 pr-2.5 text-sm font-medium text-white transition hover:bg-stone-700"
+                    className="inline-flex items-center min-h-11 gap-1.5 rounded-xl border border-stone-300 bg-white pl-3.5 pr-2.5 text-base font-medium text-stone-900 transition-colors hover:border-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                     aria-label={`${chipLabel[key]} ফিল্টার সরাও`}
                   >
                     {chipLabel[key]}
-                    <X size={14} aria-hidden="true" />
+                    <X size={16} aria-hidden="true" />
                   </button>
                 ))}
-                <button type="button" onClick={clearAll} className="px-2 text-sm font-semibold text-stone-500 hover:text-stone-900">
+                <button type="button" onClick={clearAll} className="min-h-11 rounded px-2 text-base font-semibold text-stone-700 hover:text-stone-900 hover:underline">
                   সব মুছে ফেলো
                 </button>
               </div>
@@ -444,11 +453,11 @@ const Shop = () => {
               </div>
             ) : isError ? (
               <div className="rounded-2xl border border-stone-200 bg-white px-6 py-16 text-center">
-                <p className="mb-4 text-stone-600">এই মুহূর্তে বই লোড করা গেল না।</p>
+                <p className="mb-4 text-base text-stone-600">বইগুলো লোড হলো না। নেট ঠিক আছে তো?</p>
                 <button
                   type="button"
                   onClick={() => refetch()}
-                  className="rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-stone-800"
+                  className={`${primary} px-5`}
                 >
                   আবার চেষ্টা করো
                 </button>
@@ -456,26 +465,23 @@ const Shop = () => {
             ) : products.length === 0 ? (
               <div className="space-y-4">
                 <div className="rounded-2xl border border-stone-200 bg-white px-6 py-12 text-center">
-                  <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-stone-100 text-stone-400">
-                    <PackageSearch size={26} aria-hidden="true" />
-                  </span>
-                  <p className="font-display text-lg font-bold text-stone-900">
-                    {elsewhere > 0 ? `${activeScope?.name}: এখানে এখন নেই` : 'কোনো বই মেলেনি'}
+                  <p className="font-display text-2xl font-bold text-stone-900">
+                    {elsewhere > 0 ? `${activeScope?.name}: এখানে এখন কেউ বেচছে না` : 'এমন বই এখন নেই'}
                   </p>
-                  <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-stone-500">
+                  <p className="mx-auto mt-1 max-w-sm text-base leading-relaxed text-stone-600">
                     {elsewhere > 0
-                      ? `অন্য জায়গায় ${bnNumber(elsewhere)}টি আছে। ডেলিভারি খরচ আর সময় একটু বেশি লাগবে।`
+                      ? `অন্য জায়গায় ${bnNumber(elsewhere)}টা আছে। ডেলিভারি খরচ আর সময় একটু বেশি লাগবে।`
                       : search
                       ? activeFilters.length
-                        ? `“${search}” এই ফিল্টারে পাওয়া যায়নি। ফিল্টার কমিয়ে দেখো।`
-                        : `“${search}” এখন কারও কাছে নেই। বানানটা একবার দেখে নাও, বা ছোট করে লেখো (যেমন শুধু বিষয়ের নাম)।`
+                        ? `এই ফিল্টারে “${search}” নেই। ফিল্টার কমিয়ে দেখো।`
+                        : `“${search}” এখন কেউ বেচছে না। বানানটা একবার দেখো, বা শুধু বিষয়ের নাম লিখে খুঁজো।`
                       : 'একটা-দুটো ফিল্টার সরিয়ে দেখো।'}
                   </p>
                   {elsewhere > 0 ? (
                     <button
                       type="button"
                       onClick={() => update({ within: null })}
-                      className="mt-5 rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-bold text-stone-950 hover:bg-amber-300"
+                      className={`${primary} mt-5 px-5`}
                     >
                       সারা বাংলাদেশে দেখো
                     </button>
@@ -483,9 +489,9 @@ const Shop = () => {
                     <button
                       type="button"
                       onClick={clearAll}
-                      className="mt-5 rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-stone-800"
+                      className={`${primary} mt-5 px-5`}
                     >
-                      খোঁজ ও ফিল্টার মুছে ফেলো
+                      সব বই দেখাও
                     </button>
                   )}
                 </div>
@@ -507,8 +513,8 @@ const Shop = () => {
                 {meta && (
                   <div className="mt-12 space-y-4">
                     <Pagination page={meta.page} totalPages={meta.totalPages} onPageChange={goToPage} />
-                    <p className="text-center text-sm text-stone-500">
-                      মোট {bnNumber(meta.total)}টির মধ্যে {bnNumber(from)}–{bnNumber(to)} দেখানো হচ্ছে
+                    <p className="text-center text-base text-stone-600">
+                      {bnNumber(meta.total)}টার মধ্যে {bnNumber(from)} থেকে {bnNumber(to)} দেখছ
                     </p>
                   </div>
                 )}
@@ -521,7 +527,7 @@ const Shop = () => {
       {/* Phone / tablet filter sheet */}
       {filtersOpen && (
         <div className="fixed inset-0 z-[100] lg:hidden">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setFiltersOpen(false)} aria-hidden="true" />
+          <div className="absolute inset-0 bg-black/50" onClick={() => setFiltersOpen(false)} aria-hidden="true" />
           <div
             role="dialog"
             aria-modal="true"
@@ -534,7 +540,7 @@ const Shop = () => {
                 type="button"
                 onClick={() => setFiltersOpen(false)}
                 aria-label="ফিল্টার বন্ধ করো"
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100"
+                className="flex h-11 w-11 items-center justify-center rounded-lg text-stone-700 hover:bg-stone-100"
               >
                 <X size={20} aria-hidden="true" />
               </button>
@@ -544,16 +550,16 @@ const Shop = () => {
               <button
                 type="button"
                 onClick={clearAll}
-                className="flex-1 rounded-xl border border-stone-200 py-3 text-sm font-semibold text-stone-700"
+                className={`${secondary} flex-1`}
               >
                 সব মুছে ফেলো
               </button>
               <button
                 type="button"
                 onClick={() => setFiltersOpen(false)}
-                className="flex-1 rounded-xl bg-stone-900 py-3 text-sm font-semibold text-white"
+                className={`${primary} flex-1`}
               >
-                {isFetching ? 'আপডেট হচ্ছে…' : `${bnNumber(meta?.total ?? 0)}টি বই দেখো`}
+                {isFetching ? 'আপডেট হচ্ছে…' : `${bnNumber(meta?.total ?? 0)}টা বই দেখো`}
               </button>
             </div>
           </div>

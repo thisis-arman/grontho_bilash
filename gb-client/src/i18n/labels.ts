@@ -90,19 +90,27 @@ export const taka = (amount: number) => `৳${bnNumber(Math.round(amount).toLoca
 
 // Shop categories are stored in English.
 export const CATEGORY_LABELS: Record<string, string> = {
+  Books: "জেনারেল বই",
   Academic: "একাডেমিক",
-  "Academic Books": "একাডেমিক বই",
-  Fiction: "কল্পকাহিনী",
+  "Academic Books": "ভার্সিটির বই",
+  "Study Materials": "নোট",
+  "Exam Suggestions": "সাজেশন",
+  Fiction: "গল্প-উপন্যাস",
   "Non-Fiction": "নন-ফিকশন",
   Science: "বিজ্ঞান",
   Technology: "প্রযুক্তি",
   Religion: "ধর্মীয়",
-  Children: "শিশুতোষ",
+  Children: "ছোটদের বই",
   "Self-Help": "সেলফ-হেল্প",
   Business: "ব্যবসা",
   Other: "অন্যান্য",
 };
 export const categoryLabel = (value?: string | null) => pick(CATEGORY_LABELS, value);
+// For headings: "বিজ্ঞান বই", but not "ভার্সিটির বই বই" or "সাজেশন বই".
+export const categoryTitle = (value: string) => {
+  const label = categoryLabel(value);
+  return /বই$|নোট$|সাজেশন$|উপন্যাস$/.test(label) ? label : `${label} বই`;
+};
 
 // 1 → "১ম বর্ষ"
 const YEAR_ORDINALS: Record<number, string> = { 1: "১ম", 2: "২য়", 3: "৩য়", 4: "৪র্থ", 5: "৫ম" };

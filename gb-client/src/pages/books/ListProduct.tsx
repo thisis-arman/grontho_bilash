@@ -787,7 +787,7 @@ const AddProduct = () => {
                       />
                       <div>
                         <p className="text-xs font-bold text-stone-800">দর কষাকষি চলবে</p>
-                        <p className="text-[10px] text-stone-400">ক্রেতারা চ্যাটে তাদের অফার জানাতে পারবে</p>
+                        <p className="text-[10px] text-stone-400">বইয়ের পাশে “দরদাম চলবে” লেখা থাকবে</p>
                       </div>
                     </label>
 

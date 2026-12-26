@@ -3,6 +3,9 @@ import { MapPin } from "lucide-react";
 import AreaSelects from "../../components/AreaSelects";
 import { Area, districtBn, setMyArea, upazilaBn, useMyArea } from "../../utils/area";
 
+const linkButton =
+  "inline-flex min-h-11 items-center rounded font-semibold text-stone-900 underline decoration-amber-500 decoration-2 underline-offset-4 hover:decoration-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500";
+
 // Asks once where the shopper lives, so the closest books come first.
 const MyAreaBar = ({
   hint = "তোমার কাছের বইগুলো আগে দেখাব, ডেলিভারি খরচ কম পড়বে।",
@@ -15,10 +18,22 @@ const MyAreaBar = ({
   const [draft, setDraft] = useState<Area | null>(null);
   const [open, setOpen] = useState(false);
 
+  if (!home && !open) {
+    return (
+      <p className="mb-5 flex flex-wrap items-center gap-x-2 text-base text-stone-600">
+        <MapPin size={18} aria-hidden="true" className="flex-shrink-0 text-stone-500" />
+        <span>{hint}</span>
+        <button type="button" onClick={() => setOpen(true)} className={linkButton}>
+          এলাকা সেট করো
+        </button>
+      </p>
+    );
+  }
+
   if (home && !open) {
     return (
-      <p className="mb-5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-stone-600">
-        <MapPin size={16} aria-hidden="true" className="text-amber-500" />
+      <p className="mb-5 flex flex-wrap items-center gap-x-2 text-base text-stone-600">
+        <MapPin size={18} aria-hidden="true" className="flex-shrink-0 text-stone-500" />
         <span>
           তোমার এলাকা: <strong className="font-semibold text-stone-900">{[upazilaBn(home), districtBn(home.district)].filter(Boolean).join(", ")}</strong>
         </span>
@@ -28,7 +43,7 @@ const MyAreaBar = ({
             setDraft(home);
             setOpen(true);
           }}
-          className="rounded px-1 font-semibold text-amber-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+          className={linkButton}
         >
           বদলাও
         </button>
@@ -48,7 +63,7 @@ const MyAreaBar = ({
       aria-labelledby="my-area-title"
     >
       <h2 id="my-area-title" className="font-display text-lg font-bold text-stone-900">তুমি কোথায় থাকো?</h2>
-      <p className="mb-4 mt-0.5 text-sm text-stone-600">{hint}</p>
+      <p className="mb-4 mt-0.5 text-base text-stone-600">{hint}</p>
       <AreaSelects id="my-area" value={draft} onChange={setDraft} />
       <div className="mt-4 flex flex-wrap gap-2">
         <button
@@ -63,7 +78,7 @@ const MyAreaBar = ({
             <button type="button" onClick={() => setOpen(false)} className="h-11 rounded-xl border border-stone-200 px-4 text-sm font-semibold text-stone-700">
               থাক
             </button>
-            <button
+            {home && <button
               type="button"
               onClick={() => {
                 setMyArea(null);
@@ -73,7 +88,7 @@ const MyAreaBar = ({
               className="h-11 rounded-xl px-3 text-sm font-semibold text-stone-600 hover:text-stone-900"
             >
               এলাকা মুছে ফেলো
-            </button>
+            </button>}
           </>
         )}
       </div>

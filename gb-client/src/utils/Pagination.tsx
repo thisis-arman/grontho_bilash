@@ -26,7 +26,7 @@ export const getPageList = (current: number, total: number): PageItem[] => {
 };
 
 const arrow =
-  'inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-700 transition hover:border-stone-300 hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 disabled:pointer-events-none disabled:opacity-40';
+  'inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-700 transition hover:border-stone-300 hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 disabled:pointer-events-none disabled:opacity-40';
 
 export const Pagination = ({ page, totalPages, onPageChange }: PaginationProps) => {
   if (totalPages <= 1) return null;
@@ -36,7 +36,7 @@ export const Pagination = ({ page, totalPages, onPageChange }: PaginationProps) 
     <nav className="flex items-center justify-between gap-2 sm:justify-center" aria-label="পাতা বদলাও">
       <button type="button" onClick={() => onPageChange(page - 1)} disabled={page <= 1} className={arrow} aria-label="আগের পাতা">
         <ChevronLeft size={16} aria-hidden="true" />
-        <span className="hidden sm:inline">Previous</span>
+        <span className="hidden sm:inline">আগের পাতা</span>
       </button>
 
       {/* Phones: a compact counter instead of a row of numbers. */}
@@ -57,11 +57,11 @@ export const Pagination = ({ page, totalPages, onPageChange }: PaginationProps) 
                 onClick={() => onPageChange(item)}
                 aria-current={item === page ? 'page' : undefined}
                 aria-label={`পাতা ${item}`}
-                className={`h-10 min-w-[2.5rem] rounded-xl px-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                  item === page ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+                className={`h-11 min-w-[2.75rem] rounded-xl px-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                  item === page ? 'bg-amber-400 text-stone-900' : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
                 }`}
               >
-                {item}
+                {bnNumber(item)}
               </button>
             </li>
           )
@@ -69,7 +69,7 @@ export const Pagination = ({ page, totalPages, onPageChange }: PaginationProps) 
       </ul>
 
       <button type="button" onClick={() => onPageChange(page + 1)} disabled={page >= totalPages} className={arrow} aria-label="পরের পাতা">
-        <span className="hidden sm:inline">Next</span>
+        <span className="hidden sm:inline">পরের পাতা</span>
         <ChevronRight size={16} aria-hidden="true" />
       </button>
     </nav>

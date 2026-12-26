@@ -2,10 +2,11 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
-import { useGetProductsQuery } from "../../redux/features/book/bookApi";
+import { useGetProductsQuery, useGetShopFacetsQuery } from "../../redux/features/book/bookApi";
 import { useGetJobsQuery, useGetNoticesQuery, noticeTypeLabel, type Notice } from "../../redux/features/notice/noticeApi";
 import { IProduct } from "../../types/interface";
-import { bnNumber } from "../../i18n/labels";
+import { bnNumber, categoryLabel, taka } from "../../i18n/labels";
+import BookCover from "../books/BookCover";
 import SearchBox from "../../components/search/SearchBox";
 import { TOOLS } from "../tools/toolsList";
 import JobCard, { primary, secondary } from "../jobs/JobCard";
@@ -18,9 +19,6 @@ const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
 const sectionTitle = "min-w-0 break-words font-display text-3xl font-bold leading-tight text-stone-900 sm:text-4xl";
 const textLink = `inline-flex min-h-11 flex-shrink-0 items-center rounded text-base font-semibold text-stone-900 underline decoration-amber-500 decoration-2 underline-offset-4 hover:decoration-stone-900 ${focus}`;
 
-const PRICE_FORMATTER = new Intl.NumberFormat("en-BD");
-const formatPrice = (price: number) => `৳${PRICE_FORMATTER.format(price)}`;
-
 // basePrice is what the buyer pays. discountPrice holds the earlier, higher
 // price and is only worth showing (crossed out) when it really is higher.
 const getOriginalPrice = (product: IProduct) => {
@@ -32,25 +30,6 @@ const isOutOfStock = (product: IProduct) => {
     if (product.stockStatus === "Out of Stock") return true;
     if (product.productType === "Digital") return false;
     return (product.inventory?.quantity ?? 0) <= 0;
-};
-
-const optimizeCloudinaryImage = (url: string, width = 360) => {
-    if (!url || !url.includes("res.cloudinary.com") || !url.includes("/image/upload/")) {
-        return url;
-    }
-    return url.replace(
-        "/image/upload/",
-        `/image/upload/f_auto,q_auto:eco,w_${width},c_limit/`
-    );
-};
-
-const getProductImageSrcSet = (url: string) => {
-    if (!url || !url.includes("res.cloudinary.com") || !url.includes("/image/upload/")) {
-        return undefined;
-    }
-    return [240, 360, 480]
-        .map((w) => `${optimizeCloudinaryImage(url, w)} ${w}w`)
-        .join(", ");
 };
 
 // Defers the listings request until the section is close to the viewport,
@@ -216,48 +195,17 @@ const Start = ({ group, onChoose }: { group: Group; onChoose: (g: Group) => void
 
 /* ── Books ───────────────────────────────────────────────────────────── */
 
-const categories = [
-  { label: "একাডেমিক", slug: "Academic" },
-  { label: "কল্পকাহিনী", slug: "Fiction" },
-  { label: "বিজ্ঞান", slug: "Science" },
-  { label: "প্রযুক্তি", slug: "Technology" },
-  { label: "সেলফ-হেল্প", slug: "Self-Help" },
-  { label: "ব্যবসা", slug: "Business" },
-  { label: "ধর্মীয়", slug: "Religion" },
-  { label: "শিশুতোষ", slug: "Children" },
-];
-
 const Book = memo(({ product }: { product: IProduct }) => {
-  const image = product.images?.[0] || "";
   const original = getOriginalPrice(product);
-  // Some listings point at pictures that are gone; the title stands in.
-  const [failed, setFailed] = useState(false);
 
   return (
     <li className="min-w-0">
       <Link to={`/products/${product.slug}`} className={`group block rounded-xl ${focus}`}>
-        <span className="flex aspect-[3/4] items-center justify-center overflow-hidden rounded-xl bg-stone-200">
-          {image && !failed ? (
-            <img
-              onError={() => setFailed(true)}
-              src={optimizeCloudinaryImage(image, 360)}
-              srcSet={getProductImageSrcSet(image)}
-              sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 180px"
-              width={360}
-              height={480}
-              loading="lazy"
-              decoding="async"
-              alt=""
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <span className="line-clamp-4 p-4 text-center font-display text-lg font-bold leading-snug text-stone-700">{product.title}</span>
-          )}
-        </span>
+        <BookCover image={product.images?.[0]} title={product.title} sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 180px" />
         <span className="mt-3 line-clamp-2 break-words text-base font-semibold leading-snug text-stone-900 group-hover:underline">{product.title}</span>
         <span className="mt-1 flex items-baseline gap-2 font-display text-xl font-bold text-stone-900">
-          {formatPrice(product.price.basePrice)}
-          {original !== null && <s className="text-sm font-normal text-stone-600">{formatPrice(original)}</s>}
+          {taka(product.price.basePrice)}
+          {original !== null && <s className="text-sm font-normal text-stone-600">{taka(original)}</s>}
         </span>
         {isOutOfStock(product) && <span className="text-sm text-stone-600">স্টক শেষ</span>}
       </Link>
@@ -271,6 +219,8 @@ const booksGrid = "mt-6 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-
 const Books = () => {
   const { ref, shouldLoad } = useNearViewport<HTMLElement>();
   const { data, isLoading, isError, refetch } = useGetProductsQuery({ limit: 6, sortBy: "createdAt", sortOrder: "desc" }, { skip: !shouldLoad });
+  const { data: facets } = useGetShopFacetsQuery(undefined, { skip: !shouldLoad });
+  const categories: { name: string }[] = facets?.data?.categories ?? [];
   const books: IProduct[] = data?.data?.data ?? [];
   const total: number = data?.data?.meta?.total ?? 0;
 
@@ -310,9 +260,9 @@ const Books = () => {
           </Link>
           <ul className="flex flex-wrap gap-x-5">
             {categories.map((c) => (
-              <li key={c.slug}>
-                <Link to={`/books?category=${encodeURIComponent(c.slug)}`} className={`inline-flex min-h-11 items-center rounded text-base text-stone-700 hover:text-stone-900 hover:underline ${focus}`}>
-                  {c.label}
+              <li key={c.name}>
+                <Link to={`/books?category=${encodeURIComponent(c.name)}`} className={`inline-flex min-h-11 items-center rounded text-base text-stone-700 hover:text-stone-900 hover:underline ${focus}`}>
+                  {categoryLabel(c.name)}
                 </Link>
               </li>
             ))}

@@ -1,171 +1,132 @@
-'use client'
-import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { useAppSelector } from '../../redux/hooks';
-import { selectCurrentUser } from '../../redux/features/auth/authSlice';
-import { useGetOwnedBooksQuery } from '../../redux/features/library/libraryApi';
-import { useGetProductBySlugQuery } from '../../redux/features/book/bookApi';
-
-import { useAddToCart } from '../cart/useAddToCart';
-import { usePageMeta } from '../../utils/usePageMeta';
-import { productJsonLd } from '../../utils/structuredData';
+import { useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { BookOpen, ChevronLeft, ChevronRight, Phone, ShoppingCart } from "lucide-react";
+import { useAppSelector } from "../../redux/hooks";
+import { selectCurrentUser } from "../../redux/features/auth/authSlice";
+import { useGetOwnedBooksQuery } from "../../redux/features/library/libraryApi";
+import { useGetProductBySlugQuery, useGetProductsQuery } from "../../redux/features/book/bookApi";
+import { useAddToCart } from "../cart/useAddToCart";
+import { usePageMeta } from "../../utils/usePageMeta";
+import { productJsonLd } from "../../utils/structuredData";
 import Loader from "../../components/ui/Loader";
-import { bnNumber, conditionLabel, productTypeLabel } from '../../i18n/labels';
-import { districtBn, shippingBetween, SHIPPING_RATES, useMyArea } from '../../utils/area';
+import { bnNumber, categoryLabel, categoryTitle, conditionLabel, taka } from "../../i18n/labels";
+import { districtBn, shippingBetween, SHIPPING_RATES, useMyArea } from "../../utils/area";
+import { IProduct } from "../../types/interface";
+import { primary, secondary } from "../jobs/JobCard";
+import ProductCard from "./ProductCard";
+import { sized } from "./BookCover";
 
+const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2";
+const heading = "font-display text-2xl font-bold leading-snug text-stone-900 sm:text-3xl";
+const LANGUAGES: Record<string, string> = { Bangla: "বাংলা", English: "ইংরেজি", Arabic: "আরবি", Hindi: "হিন্দি" };
 
-import {
-  ShoppingBag, MapPin, Calendar, BookOpen, CheckCircle,
-  Truck, Zap, Package, User, Tag,
-  Eye, Download, Shield,
-  Phone, ChevronLeft, ChevronRight
-} from 'lucide-react';
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-const formatPrice = (price: number) =>
-  `৳${new Intl.NumberFormat("en-BD").format(price)}`;
-
-// Keys here MUST match the backend's condition values exactly (used for lookup).
-const conditionColors: Record<string, string> = {
-  "New": "bg-emerald-100 text-emerald-700 border-emerald-200",
-  "Like New": "bg-sky-100 text-sky-700 border-sky-200",
-  "Good": "bg-amber-100 text-amber-700 border-amber-200",
-  "Acceptable": "bg-stone-100 text-stone-600 border-stone-200",
-};
-
-// Display-only Bangla labels for the same backend condition values.
-const conditionLabels: Record<string, string> = {
-  "New": "নতুন",
-  "Like New": "প্রায় নতুন",
-  "Good": "ভালো",
-  "Acceptable": "ব্যবহারযোগ্য",
-};
-
-// ── Sub-components ────────────────────────────────────────────────────────────
-
-const MetaItem = ({
-  icon: Icon, label, value
-}: { icon: React.ElementType; label: string; value?: string | number }) => {
-  if (!value) return null;
-  return (
-    <div className="flex items-center gap-3">
-      <div className="w-9 h-9 rounded-xl bg-stone-100 flex items-center justify-center flex-shrink-0">
-        <Icon className="w-4 h-4 text-stone-500" />
-      </div>
-      <div className="min-w-0">
-        <p className="text-[10px] font-semibold tracking-wide text-stone-400">{label}</p>
-        <p className="text-sm font-medium text-stone-800 mt-0.5 truncate">{value}</p>
-      </div>
-    </div>
-  );
-};
-
-const SectionCard = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => (
-  <div className={`bg-white rounded-2xl border border-stone-100 shadow-sm p-6 ${className}`}>
-    {children}
-  </div>
-);
-
-// ── Image Gallery ─────────────────────────────────────────────────────────────
-
-const ImageGallery = ({
-  images, title, isDigital, isOutOfStock, condition, viewCount,
-}: {
-  images: string[];
-  title: string;
-  isDigital: boolean;
-  isOutOfStock: boolean;
-  condition?: string;
-  viewCount?: number;
-}) => {
-  const gallery = images?.length ? images : ["/placeholder.png"];
+// ── Pictures ────────────────────────────────────────────────────────────────
+// Shown whole, never cropped: a buyer wants to see the real condition. Swipe
+// on a phone, arrows or thumbnails elsewhere.
+const Gallery = ({ images, title }: { images: string[]; title: string }) => {
+  const strip = useRef<HTMLUListElement>(null);
   const [active, setActive] = useState(0);
+  const [gone, setGone] = useState<string[]>([]);
+  const shown = [...new Set(images)].filter((src) => !gone.includes(src));
 
-  const goPrev = () => setActive((i) => (i - 1 + gallery.length) % gallery.length);
-  const goNext = () => setActive((i) => (i + 1) % gallery.length);
+  const show = (index: number) => {
+    const el = strip.current;
+    el?.scrollTo({ left: index * el.clientWidth, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
 
+  if (!shown.length) {
+    return (
+      <div className="flex aspect-[4/3] items-center justify-center rounded-2xl bg-stone-200 p-8 lg:aspect-square">
+        <p className="break-words text-center font-display text-3xl font-bold leading-snug text-stone-700">{title}</p>
+      </div>
+    );
+  }
+
+  const arrow = `absolute top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl bg-white text-stone-900 disabled:opacity-40 sm:flex ${focus}`;
   return (
-    <div className="flex flex-col gap-3 p-4">
-      <div className="relative bg-stone-100 rounded-2xl overflow-hidden aspect-[4/5] md:aspect-auto md:h-[480px]">
-        <img
-          alt={title}
-          src={gallery[active]}
-          className="w-full h-full object-cover"
-        />
-
-        {gallery.length > 1 && (
+    <div className="min-w-0">
+      <div className="relative overflow-hidden rounded-2xl bg-stone-200">
+        <ul
+          ref={strip}
+          onScroll={(e) => setActive(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
+          className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
+        >
+          {shown.map((src, i) => (
+            <li key={src} className="aspect-square w-full flex-shrink-0 snap-center">
+              <img
+                src={sized(src, 1000)}
+                alt={i === 0 ? title : `${title}, ছবি ${bnNumber(i + 1)}`}
+                loading={i === 0 ? "eager" : "lazy"}
+                onError={() => setGone((list) => [...list, src])}
+                className="h-full w-full object-contain"
+              />
+            </li>
+          ))}
+        </ul>
+        {shown.length > 1 && (
           <>
-            <button
-              type="button"
-              onClick={goPrev}
-              aria-label="আগের ছবি"
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 backdrop-blur-sm shadow flex items-center justify-center text-stone-600 hover:bg-white transition-colors"
-            >
-              <ChevronLeft size={18} />
+            <button type="button" onClick={() => show(active - 1)} disabled={active === 0} aria-label="আগের ছবি" className={`${arrow} left-3`}>
+              <ChevronLeft size={20} aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              onClick={goNext}
-              aria-label="পরের ছবি"
-              className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 backdrop-blur-sm shadow flex items-center justify-center text-stone-600 hover:bg-white transition-colors"
-            >
-              <ChevronRight size={18} />
+            <button type="button" onClick={() => show(active + 1)} disabled={active >= shown.length - 1} aria-label="পরের ছবি" className={`${arrow} right-3`}>
+              <ChevronRight size={20} aria-hidden="true" />
             </button>
+            <p className="absolute bottom-3 right-3 rounded-lg bg-white px-2.5 py-1 text-sm font-semibold text-stone-900 sm:hidden">
+              {bnNumber(active + 1)}/{bnNumber(shown.length)}
+            </p>
           </>
         )}
-
-        <span className={`absolute top-4 right-4 flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold backdrop-blur-md shadow ${isDigital ? "bg-violet-500/90 text-white" : "bg-white/90 text-stone-700"
-          }`}>
-          {isDigital ? <Zap size={12} /> : <Package size={12} />}
-          {productTypeLabel(isDigital ? "Digital" : "Physical")}
-        </span>
-
-        {!isDigital && condition && (
-          <span className={`absolute top-4 left-4 px-3 py-1.5 rounded-xl text-xs font-bold border ${conditionColors[condition] ?? "bg-stone-100 text-stone-600"}`}>
-            {conditionLabels[condition] ?? condition}
-          </span>
-        )}
-
-        {isOutOfStock && (
-          <div className="absolute inset-0 bg-white/75 flex items-center justify-center">
-            <span className="px-4 py-2 bg-stone-800 text-white text-sm font-bold rounded-xl">
-              স্টক শেষ
-            </span>
-          </div>
-        )}
-
-        <span className="absolute bottom-4 left-4 flex items-center gap-1 px-2.5 py-1.5 bg-white/90 backdrop-blur-sm rounded-lg text-xs font-medium text-stone-600 shadow">
-          <Eye size={12} /> {viewCount ?? 0} বার দেখা হয়েছে
-        </span>
       </div>
-
-      {gallery.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {gallery.map((src, idx) => (
-            <button
-              type="button"
-              key={src + idx}
-              onClick={() => setActive(idx)}
-              aria-label={`ছবি ${idx + 1} দেখো`}
-              className={`flex-shrink-0 w-16 h-16 rounded-xl overflow-hidden border-2 transition-colors ${idx === active ? "border-yellow-600" : "border-transparent hover:border-stone-200"
-                }`}
-            >
-              <img src={src} alt="" className="w-full h-full object-cover" />
-            </button>
+      {shown.length > 1 && (
+        <ul className="mt-3 hidden flex-wrap gap-2 sm:flex">
+          {shown.map((src, i) => (
+            <li key={src}>
+              <button
+                type="button"
+                onClick={() => show(i)}
+                aria-label={`ছবি ${bnNumber(i + 1)} দেখো`}
+                aria-current={i === active}
+                className={`h-16 w-16 overflow-hidden rounded-xl border-2 bg-stone-200 ${focus} ${i === active ? "border-amber-400" : "border-transparent hover:border-stone-400"}`}
+              >
+                <img src={sized(src, 160)} alt="" loading="lazy" className="h-full w-full object-cover" />
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );
 };
 
-// ── Main Component ────────────────────────────────────────────────────────────
+// ── More from the same shelf ────────────────────────────────────────────────
+const MoreBooks = ({ category, not }: { category: string; not: string }) => {
+  const { data } = useGetProductsQuery({ category, limit: 5 });
+  const books = ((data?.data?.data ?? []) as IProduct[]).filter((b) => b._id !== not).slice(0, 4);
+  if (!books.length) return null;
+  return (
+    <section className="mt-14 border-t border-stone-200 pt-10">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
+        <h2 className={heading}>আরও {categoryTitle(category)}</h2>
+        <Link
+          to={`/books?category=${encodeURIComponent(category)}`}
+          className={`inline-flex min-h-11 items-center rounded text-base font-semibold text-stone-900 underline decoration-amber-500 decoration-2 underline-offset-4 hover:decoration-stone-900 ${focus}`}
+        >
+          সব দেখো
+        </Link>
+      </div>
+      <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-4">
+        {books.map((b) => (
+          <ProductCard key={b._id} product={b} />
+        ))}
+      </div>
+    </section>
+  );
+};
 
 const ProductDetails = () => {
   const { slug } = useParams<{ slug: string }>();
-  const { data: response, isLoading } = useGetProductBySlugQuery(slug!);
-  const { add } = useAddToCart();
+  const { data: response, isLoading, error, refetch } = useGetProductBySlugQuery(slug!);
+  const { add, inCart } = useAddToCart();
   const navigate = useNavigate();
   const user = useAppSelector(selectCurrentUser);
   const home = useMyArea();
@@ -188,300 +149,181 @@ const ProductDetails = () => {
   if (isLoading) {
     return (
       <div className="bg-stone-50">
-        <Loader label="বইয়ের তথ্য আনা হচ্ছে…" />
+        <Loader label="বইটা আনা হচ্ছে…" />
       </div>
     );
   }
 
   if (!product) {
+    const missing = (error as { status?: number } | undefined)?.status === 404;
     return (
-      <div className="w-full h-screen flex flex-col justify-center items-center bg-stone-50 gap-3">
-        <BookOpen className="w-12 h-12 text-stone-300" />
-        <p className="text-stone-500 font-medium">বইটি খুঁজে পাওয়া যায়নি</p>
+      <div className="flex min-h-[70vh] flex-col items-center justify-center bg-stone-50 px-4 text-center">
+        <h1 className={heading}>{missing ? "বইটা আর নেই" : "বইটা লোড হলো না"}</h1>
+        <p className="mt-2 text-base text-stone-600">{missing ? "হয়তো বিক্রি হয়ে গেছে, বা বিক্রেতা সরিয়ে নিয়েছে।" : "নেট ঠিক আছে তো? আরেকবার চেষ্টা করো।"}</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          {!missing && (
+            <button type="button" onClick={() => refetch()} className={`${primary} px-6`}>
+              আবার চেষ্টা করো
+            </button>
+          )}
+          <Link to="/books" className={`${missing ? primary : secondary} px-6`}>
+            অন্য বই দেখো
+          </Link>
+        </div>
       </div>
     );
   }
 
   const isDigital = product.productType === "Digital";
-  const isOutOfStock = product.stockStatus === "Out of Stock";
+  const isOut = product.stockStatus === "Out of Stock";
+  const { basePrice, discountPrice, isNegotiable } = product.price;
+  const book = product.bookMetadata;
+  const file = product.digitalDetails;
+  const study = product.academicMetadata;
+  const inBag = !!inCart(product._id);
 
-  const handleAddToCart = (e: React.FormEvent) => {
-    e.preventDefault();
+  const act = () => {
     if (ownedStatus === "ready") return navigate(`/read/${product._id}`);
     if (ownedStatus === "awaiting") return navigate("/user/library");
+    if (inBag) return navigate("/cart");
     add(product);
   };
+  const actLabel =
+    ownedStatus === "ready" ? "এখনই পড়ো" : ownedStatus === "awaiting" ? "পেমেন্ট চেক হচ্ছে" : inBag ? "ব্যাগে আছে, অর্ডার করো" : "ব্যাগে রাখো";
+  const ActIcon = ownedStatus === "ready" ? BookOpen : ShoppingCart;
+  const buyButton = (className: string) => (
+    <button type="button" onClick={act} disabled={isOut && !ownedStatus} className={`${primary} gap-2 disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-600 ${className}`}>
+      {isOut && !ownedStatus ? (
+        "স্টক শেষ"
+      ) : (
+        <>
+          <ActIcon size={20} aria-hidden="true" className="flex-shrink-0" />
+          {actLabel}
+        </>
+      )}
+    </button>
+  );
 
-  const ctaLabel =
-    ownedStatus === "ready" ? "এখনই পড়ো" : ownedStatus === "awaiting" ? "পেমেন্ট যাচাই হচ্ছে" : isDigital ? "ডিজিটাল কপি নাও" : "ব্যাগে যোগ করো";
-  const CtaIcon = ownedStatus === "ready" ? BookOpen : isDigital ? Zap : ShoppingBag;
+  const { allowShipping, allowPickup } = product.fulfillmentOptions ?? {};
+  const delivery = isDigital
+    ? "ডেলিভারি চার্জ নেই"
+    : !allowShipping && allowPickup
+      ? "নিজে গিয়ে আনতে হবে"
+      : home
+        ? `${districtBn(home.district)} জেলায় ডেলিভারি ${taka(shippingBetween(product.area, home))}`
+        : `ডেলিভারি একই জেলায় ${taka(SHIPPING_RATES.inside)}, অন্য জেলায় ${taka(SHIPPING_RATES.outside)}`;
+
+  const languages = ([] as string[]).concat(book?.language ?? []).map((l) => LANGUAGES[l] ?? l).join(", ");
+  const facts: [string, string | undefined | null | false][] = [
+    ["কন্ডিশন", !isDigital && conditionLabel(product.condition)],
+    ["কোথায় আছে", !isDigital && product.location],
+    ["কীভাবে পাবে", isDigital ? "সাইটেই পড়বে, “আমার লাইব্রেরি” থেকে" : [allowShipping && "কুরিয়ারে", allowPickup && "নিজে গিয়ে"].filter(Boolean).join(" বা ")],
+    ["ফাইল", isDigital && [file?.fileType, file?.pages && `${bnNumber(file.pages)} পৃষ্ঠা`, file?.fileSize && (/[a-z]/i.test(file.fileSize) ? file.fileSize : `${file.fileSize} MB`)].filter(Boolean).join(", ")],
+    ["এডিশন", book?.edition?.trim()],
+    ["প্রকাশক", book?.publisher],
+    ["সাল", book?.publicationYear && bnNumber(book.publicationYear)],
+    ["ভাষা", languages],
+    ["কোর্স", [study?.courseTitle, study?.courseCode && `(${study.courseCode})`].filter(Boolean).join(" ")],
+    ["প্রোগ্রাম", [study?.program, study?.departmentName, study?.year && `${["", "১ম", "২য়", "৩য়", "৪র্থ", "৫ম"][study.year] ?? bnNumber(study.year)} বর্ষ`].filter(Boolean).join(", ")],
+    ["ISBN", book?.isbn],
+  ];
+
+  const steps = isDigital
+    ? [
+        "বিকাশে টাকা পাঠিয়ে অর্ডার করো।",
+        "আমরা পেমেন্ট চেক করি। সাধারণত কয়েক ঘণ্টা লাগে।",
+        "তারপর “আমার লাইব্রেরি”-তে খুলে যাবে। ফোন বা কম্পিউটার, দুটোতেই পড়া যায়।",
+      ]
+    : [
+        "অর্ডার করার সময় ডেলিভারি চার্জটা বিকাশে দাও।",
+        "বইয়ের দাম দাও বই হাতে পেয়ে। চাইলে পুরোটাই আগে বিকাশে দিতে পারো।",
+        "বই পেলে ছবি আর কন্ডিশনের সাথে মিলিয়ে নাও। কোনো ঝামেলা হলে আমাদের জানাও।",
+      ];
 
   return (
-    <div className="min-h-screen bg-stone-50 md:py-10 px-4 sm:px-6 lg:px-8 mt-12 pb-28 md:pb-10">
-      <div className="max-w-6xl mx-auto space-y-6">
+    <div className="min-h-screen bg-stone-50 pb-28 md:pb-20">
+      <div className="mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6 sm:pt-6">
+        <Link
+          to={product.category ? `/books?category=${encodeURIComponent(product.category)}` : "/books"}
+          className={`inline-flex min-h-11 items-center gap-1 rounded text-base font-semibold text-stone-700 hover:text-stone-900 hover:underline ${focus}`}
+        >
+          <ChevronLeft size={18} aria-hidden="true" />
+          {product.category ? categoryLabel(product.category) : "সব বই"}
+        </Link>
 
-        {/* ── Main Card ── */}
-        <div className="bg-white rounded-3xl border border-stone-100 shadow-sm overflow-hidden">
-          <div className="grid grid-cols-1 md:grid-cols-2">
+        <div className="mt-2 grid gap-x-12 gap-y-6 md:grid-cols-2">
+          <Gallery key={product._id} images={product.images ?? []} title={product.title} />
 
-            {/* Left: Gallery */}
-            <ImageGallery
-              images={product.images ?? []}
-              title={product.title}
-              isDigital={isDigital}
-              isOutOfStock={isOutOfStock}
-              condition={product.condition}
-              viewCount={product.viewCount}
-            />
+          <div className="min-w-0">
+            <h1 className="break-words font-display text-3xl font-extrabold leading-tight text-stone-900 sm:text-4xl">{product.title}</h1>
+            {book?.author && <p className="mt-2 text-lg text-stone-600">{book.author}</p>}
 
-            {/* Right: Purchase panel — title, price, key facts, seller, CTA only */}
-            <div className="flex flex-col p-8 lg:p-10">
-              <div className="flex-1">
+            <p className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="font-display text-4xl font-extrabold text-stone-900 sm:text-5xl">{taka(basePrice)}</span>
+              {(discountPrice ?? 0) > basePrice && <s className="text-xl text-stone-600">{taka(discountPrice)}</s>}
+              {isNegotiable && <span className="text-base font-semibold text-emerald-700">দরদাম চলবে</span>}
+            </p>
+            <p className="mt-1 text-base text-stone-600">{delivery}</p>
 
-                {/* Top meta row */}
-                <div className="flex items-center gap-2 mb-4 flex-wrap">
-                  {product.category && (
-                    <span className="px-2.5 py-1 bg-stone-100 text-stone-600 text-xs font-semibold rounded-lg">
-                      {product.category}
-                    </span>
-                  )}
-                  {product.price.isNegotiable && (
-                    <span className="px-2.5 py-1 bg-amber-50 text-amber-600 text-xs font-semibold rounded-lg border border-amber-100">
-                      দরদাম চলবে
-                    </span>
-                  )}
-                  {isDigital && product.digitalDetails?.fileType && (
-                    <span className="px-2.5 py-1 bg-violet-50 text-violet-600 text-xs font-semibold rounded-lg border border-violet-100">
-                      {product.digitalDetails.fileType}
-                    </span>
-                  )}
-                </div>
+            {buyButton("mt-6 hidden min-h-14 w-full text-lg md:inline-flex")}
 
-                {/* Title */}
-                <h1 className="text-2xl lg:text-3xl font-bold text-stone-900 leading-tight mb-2">
-                  {product.title}
-                </h1>
-
-                {/* Author */}
-                {product.bookMetadata?.author && (
-                  <p className="text-sm text-stone-500 mb-5">
-                    লেখক:{" "}
-                    <span className="font-semibold text-stone-700">
-                      {product.bookMetadata?.author}
-                    </span>
-                    {product.bookMetadata?.edition && (
-                      <span className="text-stone-400"> · {product?.bookMetadata?.edition}</span>
-                    )}
-                  </p>
-                )}
-
-                {/* Price block */}
-                <div className="flex items-baseline gap-3 mb-6 flex-wrap">
-                  <span className="text-4xl font-bold text-stone-900">
-                    {formatPrice(product?.price?.basePrice)}
-                  </span>
-                  {(product?.price?.discountPrice ?? 0) > 0 && (
-                    <span className="text-lg text-stone-400 line-through font-normal">
-                      {formatPrice(product?.price?.discountPrice!)}
-                    </span>
-                  )}
-                  {!isDigital && (
-                    <span className="text-sm text-emerald-600 font-medium">
-                      {home
-                        ? `+ ${districtBn(home.district)} জেলায় ডেলিভারি ৳${bnNumber(shippingBetween(product?.area, home))}`
-                        : `+ ডেলিভারি একই জেলায় ৳${bnNumber(SHIPPING_RATES.inside)}, অন্য জেলায় ৳${bnNumber(SHIPPING_RATES.outside)}`}
-                    </span>
-                  )}
-                </div>
-
-                <div className="border-t border-stone-100 mb-6" />
-
-                {/* Key facts only — full spec lives below the fold */}
-                <div className="grid grid-cols-2 gap-4 mb-6">
-                  {!isDigital && (
-                    <>
-                      <MetaItem icon={MapPin} label="অবস্থান" value={product?.location} />
-                      <MetaItem icon={Truck} label="ডেলিভারি"
-                        value={
-                          product?.fulfillmentOptions?.allowShipping && product?.fulfillmentOptions?.allowPickup
-                            ? "শিপিং ও পিকআপ"
-                            : product?.fulfillmentOptions?.allowShipping
-                              ? "শিপিং"
-                              : "শুধু পিকআপ"
-                        }
-                      />
-                    </>
-                  )}
-                  {isDigital && (
-                    <>
-                      <MetaItem icon={Truck} label="ডেলিভারি" value="চার্জ নেই · অনলাইনে পড়ো" />
-                      <MetaItem icon={Download} label="ফাইল"
-                        value={[
-                          product?.digitalDetails?.pages ? `${bnNumber(product.digitalDetails.pages)} পৃষ্ঠা` : null,
-                          product?.digitalDetails?.fileSize
-                            ? /[a-z]/i.test(product.digitalDetails.fileSize) ? product.digitalDetails.fileSize : `${product.digitalDetails.fileSize} MB`
-                            : null,
-                        ].filter(Boolean).join(" · ") || undefined}
-                      />
-                    </>
-                  )}
-                  <MetaItem icon={Calendar} label="প্রকাশকাল" value={product?.bookMetadata?.publicationYear} />
-                  <MetaItem icon={BookOpen} label="প্রকাশক" value={product?.bookMetadata?.publisher} />
-                </div>
-
-                {/* Seller */}
-                <div className="flex items-center gap-3 p-3 bg-stone-50 rounded-xl border border-stone-100 mb-6">
-                  <div className="w-9 h-9 rounded-full bg-stone-200 flex items-center justify-center flex-shrink-0">
-                    <User size={16} className="text-stone-500" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-semibold tracking-wide text-stone-400">বিক্রেতা</p>
-                    <p className="text-sm font-semibold text-stone-700 truncate">
-                      {product.seller?.name ?? "—"}
-                    </p>
-                  </div>
-                  {!product.isContactHidden && (
-                    <span className="ml-auto flex-shrink-0 text-xs text-emerald-600 font-medium flex items-center gap-1">
-                      <Phone size={14} className="text-emerald-600" /> {product.seller?.contactNo ?? "—"}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {/* CTA — hidden on mobile, replaced by sticky bar below */}
-              <div className="hidden md:block">
-                {isOutOfStock ? (
-                  <button disabled className="w-full py-4 rounded-2xl text-sm font-bold bg-stone-100 text-stone-400 cursor-not-allowed">
-                    অনুপলব্ধ
-                  </button>
-                ) : (
-                  <button
-                    onClick={handleAddToCart}
-                    className="w-full py-4 bg-yellow-600 hover:bg-yellow-700 text-white rounded-2xl text-sm font-bold flex items-center justify-center gap-2 transition-all hover:shadow-lg hover:shadow-yellow-200 hover:-translate-y-0.5 active:translate-y-0"
-                  >
-                    <CtaIcon className="w-5 h-5" />
-                    {ctaLabel}
-                  </button>
-                )}
-              </div>
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-y border-stone-200 py-4">
+              <p className="min-w-0 text-base text-stone-600">
+                বিক্রেতা
+                <span className="block break-words text-lg font-semibold leading-snug text-stone-900">{product.seller?.name ?? "নাম দেওয়া নেই"}</span>
+              </p>
+              {!product.isContactHidden && product.seller?.contactNo && (
+                <a href={`tel:${product.seller.contactNo}`} className={`${secondary} gap-2 px-4`}>
+                  <Phone size={18} aria-hidden="true" />
+                  {bnNumber(product.seller.contactNo.replace(/^\+?88/, ""))}
+                </a>
+              )}
             </div>
+
+            <dl className="mt-3">
+              {facts.map(([label, value]) =>
+                value ? (
+                  <div key={label} className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3 py-1.5 text-base">
+                    <dt className="text-stone-600">{label}</dt>
+                    <dd className="break-words font-semibold text-stone-900">{value}</dd>
+                  </div>
+                ) : null
+              )}
+            </dl>
           </div>
         </div>
 
-        {/* ── Description ── full width, below the fold (reading content, not decision content) ── */}
-        <SectionCard>
-          <div className="flex items-center gap-2 mb-4">
-            <div className="w-7 h-7 rounded-lg bg-stone-100 flex items-center justify-center">
-              <BookOpen size={14} className="text-stone-500" />
-            </div>
-            <h2 className="text-sm font-bold text-stone-800">বিবরণ</h2>
-          </div>
-          <p className="text-sm text-stone-600 leading-relaxed whitespace-pre-line">
-            {product?.description}
-          </p>
-        </SectionCard>
-
-        {/* ── Bottom row ── */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-
-          {/* Specifications (merged book + academic metadata) */}
-          <SectionCard>
-            <div className="flex items-center gap-2 mb-4">
-              <div className="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center">
-                <Tag size={14} className="text-amber-600" />
-              </div>
-              <h2 className="text-sm font-bold text-stone-800">স্পেসিফিকেশন</h2>
-            </div>
-            <div className="space-y-3 text-sm">
-              {[
-                { label: "ভাষা", value: product?.bookMetadata?.language },
-                { label: "ISBN", value: product?.bookMetadata?.isbn },
-                { label: "লেভেল", value: product?.academicMetadata?.level },
-                { label: "অনুষদ", value: product?.academicMetadata?.faculty },
-                { label: "বিভাগ", value: product?.academicMetadata?.department },
-              ].map(({ label, value }) => value ? (
-                <div key={label} className="flex justify-between items-center py-1.5 border-b border-stone-50 last:border-0">
-                  <span className="text-stone-400 text-xs font-medium">{label}</span>
-                  <span className="text-stone-700 font-semibold text-xs text-right">{String(value)}</span>
-                </div>
-              ) : null)}
-            </div>
-          </SectionCard>
-
-          {/* Seller notes */}
-          <SectionCard>
-            <div className="flex items-center gap-2 mb-4">
-              <div className="w-7 h-7 rounded-lg bg-stone-100 flex items-center justify-center">
-                <User size={14} className="text-stone-500" />
-              </div>
-              <h2 className="text-sm font-bold text-stone-800">বিক্রেতার নোট</h2>
-            </div>
-            <p className="text-sm text-stone-500 leading-relaxed">
-              এই লিস্টিংটি বর্তমানে{" "}
-              <span className={`font-semibold ${product.isPublished ? "text-emerald-600" : "text-amber-600"}`}>
-                {product.isPublished ? "সক্রিয়" : "স্থগিত"}
-              </span>।
-              {" "}যোগাযোগের তথ্য{" "}
-              <span className="font-semibold text-stone-700">
-                {product.isContactHidden ? "গোপন" : "কেনার পর দেখা যাবে"}
-              </span>।
-              {product.price.isNegotiable && (
-                <span className="block mt-2 text-amber-600 font-medium">
-                  বিক্রেতা দরদামে রাজি।
-                </span>
-              )}
-            </p>
-          </SectionCard>
-
-          {/* Safety tips */}
-          <SectionCard className="bg-amber-50 border-amber-100">
-            <div className="flex items-center gap-2 mb-4">
-              <div className="w-7 h-7 rounded-lg bg-amber-100 flex items-center justify-center">
-                <Shield size={14} className="text-amber-600" />
-              </div>
-              <h2 className="text-sm font-bold text-amber-900">নিরাপত্তা টিপস</h2>
-            </div>
-            <ul className="space-y-2.5 text-xs text-amber-800">
-              {[
-                isDigital
-                  ? "কেনার পর প্রদত্ত নিরাপদ লিংক থেকেই ডাউনলোড করো।"
-                  : "লেনদেন সম্পন্ন করার আগে বইয়ের অবস্থা যাচাই করো।",
-                "সবসময় প্ল্যাটফর্মের চ্যাটের মাধ্যমে যোগাযোগ করো।",
-                isDigital
-                  ? "ডাউনলোডের পর ডিজিটাল পণ্য ফেরতযোগ্য নয়।"
-                  : "প্রকাশকাল তোমার কারিকুলামের সাথে মিলছে কিনা যাচাই করো।",
-                "সন্দেহজনক আচরণ আমাদের সাপোর্ট টিমকে জানাও।",
-              ].map((tip, i) => (
-                <li key={i} className="flex items-start gap-2">
-                  <CheckCircle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-amber-600" />
-                  {tip}
+        <div className="mt-10 grid gap-x-12 gap-y-10 border-t border-stone-200 pt-10 md:grid-cols-2">
+          <section className="min-w-0">
+            <h2 className={heading}>{isDigital ? "কী আছে এতে" : "বইটা নিয়ে"}</h2>
+            <p className="mt-3 max-w-prose whitespace-pre-line break-words text-base leading-relaxed text-stone-700">{product.description}</p>
+          </section>
+          <section className="min-w-0">
+            <h2 className={heading}>কীভাবে কিনবে</h2>
+            <ol className="mt-2">
+              {steps.map((step, i) => (
+                <li key={step} className="flex gap-4 border-t border-stone-200 py-4 first:border-t-0">
+                  <span aria-hidden="true" className="w-6 flex-shrink-0 font-display text-2xl font-bold leading-tight text-stone-900">{bnNumber(i + 1)}</span>
+                  <span className="text-base leading-relaxed text-stone-700">{step}</span>
                 </li>
               ))}
-            </ul>
-          </SectionCard>
+            </ol>
+            <Link to="/contact" className={`inline-flex min-h-11 items-center rounded text-base font-semibold text-stone-900 underline decoration-amber-500 decoration-2 underline-offset-4 ${focus}`}>
+              কিছু জানার আছে? আমাদের বলো
+            </Link>
+          </section>
         </div>
 
+        {product.category && <MoreBooks category={product.category} not={product._id} />}
       </div>
 
-      {/* ── Sticky mobile CTA bar ── */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-stone-100 px-4 py-3 flex items-center gap-3 shadow-[0_-4px_12px_rgba(0,0,0,0.04)] z-20">
-        <div className="min-w-0">
-          <p className="text-[10px] font-semibold tracking-wide text-stone-400">দাম</p>
-          <p className="text-lg font-bold text-stone-900 truncate">{formatPrice(product?.price?.basePrice)}</p>
-        </div>
-        {isOutOfStock ? (
-          <button disabled className="ml-auto py-3 px-6 rounded-xl text-sm font-bold bg-stone-100 text-stone-400 cursor-not-allowed">
-            অনুপলব্ধ
-          </button>
-        ) : (
-          <button
-            onClick={handleAddToCart}
-            className="ml-auto py-3 px-6 bg-yellow-600 active:bg-yellow-700 text-white rounded-xl text-sm font-bold flex items-center justify-center gap-2"
-          >
-            <CtaIcon className="w-4 h-4" />
-            {ctaLabel}
-          </button>
-        )}
+      {/* Phones: the price and the button stay within thumb reach. */}
+      <div
+        className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-4 border-t border-stone-200 bg-white px-4 pt-3 md:hidden"
+        style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+      >
+        <p className="font-display text-2xl font-extrabold text-stone-900">{taka(basePrice)}</p>
+        {buyButton("min-h-12 flex-1")}
       </div>
     </div>
   );
