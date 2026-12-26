@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { Percent } from "lucide-react";
 import ToolHeader from "./ToolHeader";
 import { card, input, label, segment, segmentGroup } from "./toolStyles";
 
@@ -8,8 +7,8 @@ import { card, input, label, segment, segmentGroup } from "./toolStyles";
 // and the SSC/HSC board scale.
 const SCALES = {
   ugc: {
-    name: "বিশ্ববিদ্যালয় (UGC)",
-    note: "ইউজিসির অভিন্ন গ্রেডিং পদ্ধতি; সরকারি-বেসরকারি বিশ্ববিদ্যালয় ও জাতীয় বিশ্ববিদ্যালয়ে প্রচলিত।",
+    name: "ভার্সিটি",
+    note: "UGC-র নিয়ম, ৪.০০ স্কেলে। জাতীয় বিশ্ববিদ্যালয়েও এটাই। কিছু ভার্সিটির নিজের নিয়ম আলাদা হতে পারে।",
     max: 4,
     rows: [
       { min: 80, grade: "A+", gp: 4.0 },
@@ -25,8 +24,8 @@ const SCALES = {
     ],
   },
   board: {
-    name: "এসএসসি / এইচএসসি",
-    note: "শিক্ষা বোর্ডের গ্রেডিং পদ্ধতি (৫.০০ স্কেল)।",
+    name: "SSC / HSC",
+    note: "শিক্ষা বোর্ডের নিয়ম, ৫.০০ স্কেলে।",
     max: 5,
     rows: [
       { min: 80, grade: "A+", gp: 5.0 },
@@ -55,8 +54,8 @@ const GradeConverter = () => {
     if (marks === "" || total === "") return null;
     const got = Number(marks);
     const outOf = Number(total);
-    if (!(outOf > 0) || got < 0) return { error: "নম্বর ঠিকভাবে দাও; মোট নম্বর শূন্যের বেশি হতে হবে।" };
-    if (got > outOf) return { error: "প্রাপ্ত নম্বর মোট নম্বরের চেয়ে বেশি হতে পারে না।" };
+    if (!(outOf > 0) || got < 0) return { error: "নম্বরটা ঠিকমতো দাও।" };
+    if (got > outOf) return { error: "মোট নম্বরের চেয়ে বেশি তো পাওয়া যায় না!" };
     // Percentages are compared after rounding to whole marks, as result sheets do.
     const percent = (got / outOf) * 100;
     const rounded = Math.round(percent * 100) / 100;
@@ -67,9 +66,8 @@ const GradeConverter = () => {
   return (
     <>
       <ToolHeader
-        icon={Percent}
         title="নম্বর থেকে গ্রেড"
-        desc="কত নম্বর পেয়েছ বসাও, কোন গ্রেড আর কত পয়েন্ট (GP) হবে দেখে নাও। বিশ্ববিদ্যালয় ও বোর্ড, দুই পদ্ধতিতেই।"
+        desc="কত পেয়েছ লেখো। কোন গ্রেড আর কত পয়েন্ট, দেখে নাও।"
       />
 
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
@@ -81,28 +79,28 @@ const GradeConverter = () => {
               </button>
             ))}
           </div>
-          <p className="text-xs leading-relaxed text-stone-500">{table.note}</p>
+          <p className="text-base leading-relaxed text-stone-500">{table.note}</p>
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
-              <span className={label}>প্রাপ্ত নম্বর</span>
+              <span className={label}>কত পেয়েছ?</span>
               <input type="number" inputMode="decimal" min={0} value={marks} onChange={(e) => setMarks(e.target.value)} placeholder="যেমন 68" className={`${input} h-12 text-base`} />
             </label>
             <label className="block">
-              <span className={label}>মোট নম্বর</span>
+              <span className={label}>কততে?</span>
               <input type="number" inputMode="decimal" min={1} value={total} onChange={(e) => setTotal(e.target.value)} className={`${input} h-12 text-base`} />
             </label>
           </div>
 
-          <div className="rounded-xl bg-stone-50 p-4 text-center" aria-live="polite">
+          <div className="border-t border-stone-200 pt-5 text-center" aria-live="polite">
             {!result ? (
-              <p className="text-sm text-stone-500">নম্বর বসালে এখানে গ্রেড দেখাবে।</p>
+              <p className="text-base text-stone-500">নম্বর দাও, গ্রেড এখানে দেখাবে।</p>
             ) : "error" in result ? (
-              <p className="text-sm font-semibold text-red-600">{result.error}</p>
+              <p className="text-base font-semibold text-red-600">{result.error}</p>
             ) : (
               <>
                 <p className="font-display text-5xl font-bold text-stone-900">{result.row.grade}</p>
-                <p className="mt-2 text-sm text-stone-600">
-                  GP <b>{result.row.gp.toFixed(2)}</b> / {table.max.toFixed(2)} · {result.percent}%
+                <p className="mt-2 text-base text-stone-600">
+                  পয়েন্ট <b>{result.row.gp.toFixed(2)}</b> ({table.max.toFixed(2)} এর মধ্যে), {result.percent}% নম্বর
                 </p>
               </>
             )}
@@ -110,10 +108,10 @@ const GradeConverter = () => {
         </div>
 
         <div className={card}>
-          <p className={label}>{table.name} গ্রেড তালিকা</p>
-          <table className="mt-2 w-full text-sm">
+          <p className={label}>{table.name} গ্রেডের লিস্ট</p>
+          <table className="mt-2 w-full text-base">
             <thead>
-              <tr className="text-left text-xs text-stone-500">
+              <tr className="text-left text-base text-stone-500">
                 <th className="py-2 font-semibold">নম্বর (%)</th>
                 <th className="py-2 font-semibold">গ্রেড</th>
                 <th className="py-2 text-right font-semibold">GP</th>
@@ -123,10 +121,10 @@ const GradeConverter = () => {
               {table.rows.map((row, i) => {
                 const active = result && !("error" in result) && result.index === i;
                 return (
-                  <tr key={row.grade} className={`border-t border-stone-100 ${active ? "bg-amber-50 font-semibold text-amber-900" : "text-stone-700"}`}>
-                    <td className="px-1 py-2">{row.min === 0 ? `0–${table.rows[i - 1].min - 1}` : rangeText(table.rows, i)}</td>
+                  <tr key={row.grade} className={`border-t border-stone-100 ${active ? "bg-amber-100 font-bold text-stone-900" : "text-stone-700"}`}>
+                    <td className="px-2 py-2">{row.min === 0 ? `0–${table.rows[i - 1].min - 1}` : rangeText(table.rows, i)}</td>
                     <td className="py-2">{row.grade}</td>
-                    <td className="py-2 text-right">{row.gp.toFixed(2)}</td>
+                    <td className="px-2 py-2 text-right">{row.gp.toFixed(2)}</td>
                   </tr>
                 );
               })}

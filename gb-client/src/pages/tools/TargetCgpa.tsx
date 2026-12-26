@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { Target, Wand2 } from "lucide-react";
 import ToolHeader from "./ToolHeader";
 import { card, input, label, secondaryButton, segment, segmentGroup } from "./toolStyles";
 import { SCALE_4, SCALE_5, STORAGE_KEY, getTermResult } from "./cgpa-calculator/constants";
@@ -8,10 +7,10 @@ import { Term } from "./cgpa-calculator/types";
 type Field = "current" | "done" | "target" | "remaining";
 
 const fields: { key: Field; label: string; placeholder: string; step: string }[] = [
-  { key: "current", label: "এখনকার CGPA", placeholder: "যেমন 3.20", step: "0.01" },
-  { key: "done", label: "শেষ করা ক্রেডিট", placeholder: "যেমন 60", step: "0.5" },
-  { key: "target", label: "টার্গেট CGPA", placeholder: "যেমন 3.50", step: "0.01" },
-  { key: "remaining", label: "বাকি ক্রেডিট", placeholder: "যেমন 60", step: "0.5" },
+  { key: "current", label: "এখন CGPA কত?", placeholder: "যেমন 3.20", step: "0.01" },
+  { key: "done", label: "কত ক্রেডিট শেষ?", placeholder: "যেমন 60", step: "0.5" },
+  { key: "target", label: "কত CGPA চাও?", placeholder: "যেমন 3.50", step: "0.01" },
+  { key: "remaining", label: "আর কত ক্রেডিট বাকি?", placeholder: "যেমন 60", step: "0.5" },
 ];
 
 // Pulls the current CGPA and credits out of what the CGPA calculator saved.
@@ -50,7 +49,7 @@ const TargetCgpa = () => {
   const importFromCalculator = () => {
     const data = readCalculatorData();
     if (!data) {
-      setImportNote("CGPA ক্যালকুলেটরে এখনো কোনো রেজাল্ট সেভ করা নেই।");
+      setImportNote("CGPA ক্যালকুলেটরে এখনো কোনো রেজাল্ট দাওনি।");
       return;
     }
     setScale(data.scaleType as "4.00" | "5.00");
@@ -59,7 +58,7 @@ const TargetCgpa = () => {
       current: data.cgpa.toFixed(2),
       done: String(data.credits),
     }));
-    setImportNote("CGPA ক্যালকুলেটর থেকে এখনকার CGPA ও ক্রেডিট বসানো হয়েছে।");
+    setImportNote("CGPA আর ক্রেডিট বসে গেছে।");
   };
 
   const result = useMemo(() => {
@@ -73,7 +72,7 @@ const TargetCgpa = () => {
       return { kind: "invalid" as const, message: `CGPA 0 থেকে ${scale} এর মধ্যে হতে হবে।` };
     }
     if (done < 0 || remaining <= 0) {
-      return { kind: "invalid" as const, message: "বাকি ক্রেডিট শূন্যের বেশি হতে হবে।" };
+      return { kind: "invalid" as const, message: "ক্রেডিট ঠিকমতো দাও। বাকি ক্রেডিট 0 হলে হিসাব হয় না।" };
     }
 
     const total = done + remaining;
@@ -84,18 +83,19 @@ const TargetCgpa = () => {
       final: (current * done + gpa * remaining) / total,
     }));
     const best = scenarios[0].final;
+    // Rounded up: a rounded-down GPA would leave the student just short.
+    const needed = Math.min(max, Math.ceil(required * 100 - 1e-6) / 100);
 
-    if (required > max) return { kind: "impossible" as const, required, best, scenarios };
+    if (required > max + 1e-9) return { kind: "impossible" as const, required, best, scenarios };
     if (required <= 0) return { kind: "secured" as const, required, best, scenarios };
-    return { kind: "possible" as const, required, best, scenarios };
+    return { kind: "possible" as const, required: needed, best, scenarios };
   }, [values, max, scale]);
 
   return (
     <>
       <ToolHeader
-        icon={Target}
-        title="টার্গেট CGPA প্ল্যানার"
-        desc="কাঙ্ক্ষিত CGPA-তে পৌঁছাতে বাকি ক্রেডিটগুলোতে গড়ে কত GPA তুলতে হবে, জেনে নাও।"
+        title="টার্গেট CGPA"
+        desc="যে CGPA চাও, সেটা পেতে সামনের পরীক্ষাগুলোতে গড়ে কত GPA তুলতে হবে, দেখে নাও।"
       />
 
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
@@ -128,46 +128,46 @@ const TargetCgpa = () => {
           </div>
 
           <button type="button" onClick={importFromCalculator} className={`${secondaryButton} mt-5 w-full`}>
-            <Wand2 size={16} aria-hidden="true" /> CGPA ক্যালকুলেটর থেকে বসাও
+            CGPA ক্যালকুলেটর থেকে আনো
           </button>
-          {importNote && <p className="mt-2 text-center text-xs text-stone-500">{importNote}</p>}
+          {importNote && <p className="mt-2 text-center text-base text-stone-500">{importNote}</p>}
         </div>
 
         <div className={card} aria-live="polite">
           {!result ? (
             <p className="py-10 text-center text-stone-500">
-              চারটা ঘর পূরণ করলে এখানে ফলাফল দেখাবে।
+              চারটা ঘরে লেখো, হিসাব এখানে দেখাবে।
             </p>
           ) : result.kind === "invalid" ? (
             <p className="py-10 text-center font-semibold text-red-600">{result.message}</p>
           ) : (
             <>
-              <p className="text-sm font-semibold text-stone-500">বাকি ক্রেডিটে গড়ে দরকার</p>
+              <p className="text-base font-semibold text-stone-500">{result.kind === "impossible" ? "সবচেয়ে ভালো করলেও হবে" : "সামনে গড়ে তুলতে হবে"}</p>
               <p
                 className={`mt-1 font-display text-5xl font-extrabold ${
                   result.kind === "impossible" ? "text-red-600" : result.kind === "secured" ? "text-emerald-600" : "text-stone-900"
                 }`}
               >
-                {result.kind === "secured" ? "0.00" : result.required.toFixed(2)}
-                <span className="ml-2 text-lg font-semibold text-stone-400">GPA</span>
+                {result.kind === "secured" ? "0.00" : (result.kind === "impossible" ? result.best : result.required).toFixed(2)}
+                <span className="ml-2 text-lg font-semibold text-stone-600">{result.kind === "impossible" ? "CGPA" : "GPA"}</span>
               </p>
 
               <p className="mt-4 leading-relaxed text-stone-700">
                 {result.kind === "possible" &&
-                  `বাকি ${values.remaining} ক্রেডিটে গড়ে ${result.required.toFixed(2)} GPA রাখতে পারলে তোমার CGPA ${Number(values.target).toFixed(2)} হবে।`}
+                  `বাকি ${values.remaining} ক্রেডিটে গড়ে ${result.required.toFixed(2)} তুলতে পারলে তোমার CGPA ${Number(values.target).toFixed(2)} হবে।`}
                 {result.kind === "impossible" &&
-                  `এটা ${scale} স্কেলে সম্ভব নয়। বাকি সব ক্রেডিটে সর্বোচ্চ গ্রেড পেলেও CGPA সর্বোচ্চ ${result.best.toFixed(2)} হবে।`}
+                  `এটা আর সম্ভব না। সামনে সবগুলোতে ${scale} পেলেও CGPA হবে ${result.best.toFixed(2)}। টার্গেট একটু কমিয়ে দেখো।`}
                 {result.kind === "secured" &&
-                  "তোমার এখনকার রেজাল্টেই টার্গেট নিশ্চিত। বাকি কোর্সগুলো পাস করলেই CGPA টার্গেটের নিচে নামবে না।"}
+                  "টার্গেট এখনই হয়ে গেছে। বাকি কোর্সগুলো শুধু পাস করলেই চলবে।"}
               </p>
 
-              <table className="mt-6 w-full text-sm">
-                <caption className="mb-2 text-left text-xs font-semibold text-stone-500">
-                  বাকি ক্রেডিটে যে GPA পেলে শেষ CGPA যা দাঁড়াবে
+              <table className="mt-6 w-full text-base">
+                <caption className="mb-2 text-left text-base font-semibold text-stone-500">
+                  সামনে কত পেলে শেষে CGPA কত হবে
                 </caption>
                 <thead>
                   <tr className="border-b border-stone-200 text-left text-stone-500">
-                    <th scope="col" className="py-2 font-semibold">বাকি ক্রেডিটে GPA</th>
+                    <th scope="col" className="py-2 font-semibold">সামনে GPA</th>
                     <th scope="col" className="py-2 text-right font-semibold">শেষ CGPA</th>
                   </tr>
                 </thead>
@@ -177,7 +177,7 @@ const TargetCgpa = () => {
                       <td className="py-2 text-stone-700">{row.gpa.toFixed(2)}</td>
                       <td
                         className={`py-2 text-right font-semibold ${
-                          row.final >= Number(values.target) ? "text-emerald-600" : "text-stone-900"
+                          row.final >= Number(values.target) - 1e-9 ? "text-emerald-600" : "text-stone-900"
                         }`}
                       >
                         {row.final.toFixed(2)}

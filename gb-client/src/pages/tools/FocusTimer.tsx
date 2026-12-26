@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pause, Play, RotateCcw, SkipForward, Timer } from "lucide-react";
+import { Pause, Play, RotateCcw, SkipForward } from "lucide-react";
 import ToolHeader from "./ToolHeader";
-import { card, input, label, primaryButton, secondaryButton } from "./toolStyles";
+import { card, input, label, primaryButton, secondaryButton, segment, segmentGroup } from "./toolStyles";
 
 type Mode = "focus" | "short" | "long";
 
 const MODE_LABEL: Record<Mode, string> = {
-  focus: "ফোকাস",
-  short: "ছোট বিরতি",
-  long: "লম্বা বিরতি",
+  focus: "পড়া",
+  short: "ছোট ব্রেক",
+  long: "বড় ব্রেক",
 };
 
 const STORAGE_KEY = "gb_focus_timer";
@@ -57,6 +57,7 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 const FocusTimer = () => {
   const [minutes, setMinutes] = useState(loadMinutes);
+  const [draft, setDraft] = useState<Partial<Record<Mode, string>>>({});
   const [mode, setMode] = useState<Mode>("focus");
   const [secondsLeft, setSecondsLeft] = useState(() => loadMinutes().focus * 60);
   const [isRunning, setIsRunning] = useState(false);
@@ -102,7 +103,7 @@ const FocusTimer = () => {
   // Show the countdown in the tab title while this page is open.
   useEffect(() => {
     const original = document.title;
-    document.title = `${formatTime(secondsLeft)} · ${MODE_LABEL[mode]}`;
+    document.title = `${formatTime(secondsLeft)} ${MODE_LABEL[mode]}`;
     return () => {
       document.title = original;
     };
@@ -119,7 +120,10 @@ const FocusTimer = () => {
   };
 
   const changeMinutes = (target: Mode, value: string) => {
-    const parsed = Math.min(180, Math.max(1, Math.round(Number(value) || 1)));
+    // The box may be empty while the student is typing; keep the old time then.
+    setDraft((d) => ({ ...d, [target]: value }));
+    const parsed = Math.round(Number(value));
+    if (!(parsed >= 1 && parsed <= 180)) return;
     const next = { ...minutes, [target]: parsed };
     setMinutes(next);
     try {
@@ -136,23 +140,20 @@ const FocusTimer = () => {
   return (
     <>
       <ToolHeader
-        icon={Timer}
         title="ফোকাস টাইমার"
-        desc="পোমোডোরো পদ্ধতি: নির্দিষ্ট সময় একটানা পড়ো, তারপর ছোট বিরতি নাও। চারটা সেশনের পর একটা লম্বা বিরতি।"
+        desc="২৫ মিনিট পড়ো, ৫ মিনিট ব্রেক। চারবার পড়ার পর একটা বড় ব্রেক।"
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start">
         <div className={`${card} flex flex-col items-center`}>
-          <div className="flex w-full gap-1 rounded-xl bg-stone-100 p-1" role="group" aria-label="সেশনের ধরন">
+          <div className={`${segmentGroup} w-full`} role="group" aria-label="সেশনের ধরন">
             {(Object.keys(MODE_LABEL) as Mode[]).map((m) => (
               <button
                 key={m}
                 type="button"
                 aria-pressed={mode === m}
                 onClick={() => switchMode(m)}
-                className={`flex-1 rounded-lg px-2 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                  mode === m ? "bg-stone-900 text-white shadow-sm" : "text-stone-600 hover:text-stone-900"
-                }`}
+                className={`${segment(mode === m)} !px-1.5`}
               >
                 {MODE_LABEL[m]}
               </button>
@@ -178,7 +179,7 @@ const FocusTimer = () => {
               <p role="timer" aria-live="off" className="font-display text-6xl font-extrabold tabular-nums text-stone-900">
                 {formatTime(secondsLeft)}
               </p>
-              <p className="mt-1 text-sm font-semibold text-stone-500">{MODE_LABEL[mode]}</p>
+              <p className="mt-1 text-base font-semibold text-stone-500">{MODE_LABEL[mode]}</p>
             </div>
           </div>
 
@@ -198,10 +199,10 @@ const FocusTimer = () => {
 
         <div className="space-y-6">
           <div className={card}>
-            <p className="text-sm font-semibold text-stone-500">আজকের সেশনে শেষ হয়েছে</p>
+            <p className="text-base font-semibold text-stone-500">পড়া শেষ হয়েছে</p>
             <p className="mt-1 font-display text-4xl font-extrabold text-stone-900">
               {completed}
-              <span className="ml-2 text-base font-semibold text-stone-400">ফোকাস সেশন</span>
+              <span className="ml-2 text-base font-semibold text-stone-600">বার</span>
             </p>
             <div className="mt-4 flex gap-2" aria-hidden="true">
               {Array.from({ length: SESSIONS_PER_ROUND }).map((_, i) => (
@@ -215,11 +216,11 @@ const FocusTimer = () => {
                 />
               ))}
             </div>
-            <p className="mt-2 text-xs text-stone-500">পেজ বন্ধ করলে এই গণনা নতুন করে শুরু হবে।</p>
+            <p className="mt-2 text-base text-stone-500">পেজ বন্ধ করলে আবার শূন্য থেকে শুরু হবে।</p>
           </div>
 
           <div className={card}>
-            <p className="mb-4 font-display text-lg font-bold text-stone-900">সময় ঠিক করো (মিনিট)</p>
+            <p className="mb-4 font-display text-lg font-bold text-stone-900">কত মিনিট করে?</p>
             <div className="grid grid-cols-3 gap-3">
               {(Object.keys(MODE_LABEL) as Mode[]).map((m) => (
                 <label key={m} className="block">
@@ -229,7 +230,8 @@ const FocusTimer = () => {
                     inputMode="numeric"
                     min={1}
                     max={180}
-                    value={minutes[m]}
+                    value={draft[m] ?? minutes[m]}
+                    onBlur={() => setDraft((d) => ({ ...d, [m]: undefined }))}
                     onChange={(e) => changeMinutes(m, e.target.value)}
                     className={input}
                   />

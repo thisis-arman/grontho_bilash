@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { Calculator, Download, Plus, RotateCcw } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
+import { Download, Plus, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   AcademicSystem,
@@ -69,9 +69,9 @@ const loadState = (): SavedState => {
 
 const studentFields: { key: keyof StudentInfo; label: string; placeholder: string; required?: boolean }[] = [
   { key: 'name', label: 'তোমার নাম', placeholder: 'যেমন Arman Hossain', required: true },
-  { key: 'studentId', label: 'শিক্ষার্থী আইডি / রোল', placeholder: 'ঐচ্ছিক' },
-  { key: 'institution', label: 'শিক্ষাপ্রতিষ্ঠান', placeholder: 'ঐচ্ছিক' },
-  { key: 'program', label: 'বিভাগ / প্রোগ্রাম', placeholder: 'যেমন BBA in Accounting' },
+  { key: 'studentId', label: 'আইডি বা রোল', placeholder: 'না দিলেও চলবে' },
+  { key: 'institution', label: 'কলেজ বা ভার্সিটি', placeholder: 'না দিলেও চলবে' },
+  { key: 'program', label: 'ডিপার্টমেন্ট', placeholder: 'যেমন BBA in Accounting' },
   { key: 'session', label: 'সেশন', placeholder: 'যেমন 2020-2021' },
 ];
 
@@ -189,26 +189,25 @@ export default function CgpaCalculator() {
   return (
     <>
       <ToolHeader
-        icon={Calculator}
         title="CGPA ক্যালকুলেটর"
-        desc="সেমিস্টার বা ইয়ার, যেভাবে তোমার রেজাল্ট হয় সেভাবেই হিসাব করো। শেষে নিজের নামে রিপোর্ট কার্ড ডাউনলোড করতে পারবে।"
+        desc="সেমিস্টার বা ইয়ার ধরে রেজাল্ট দাও। CGPA বের হবে, চাইলে নিজের নামে রিপোর্ট কার্ডও নামাতে পারবে।"
       />
 
       {/* Settings */}
       <div className={`${card} mb-6 grid gap-5 sm:grid-cols-2`}>
         <div>
-          <p className={label}>তোমার রেজাল্ট হয়</p>
+          <p className={label}>রেজাল্ট কীভাবে হয়?</p>
           <div className={segmentGroup} role="group" aria-label="একাডেমিক পদ্ধতি">
             <button type="button" aria-pressed={system === 'semester'} onClick={() => changeSystem('semester')} className={segment(system === 'semester')}>
-              সেমিস্টার ভিত্তিক
+              সেমিস্টারে
             </button>
             <button type="button" aria-pressed={system === 'year'} onClick={() => changeSystem('year')} className={segment(system === 'year')}>
-              ইয়ার ভিত্তিক
+              ইয়ারে
             </button>
           </div>
         </div>
         <div>
-          <p className={label}>গ্রেডিং স্কেল</p>
+          <p className={label}>কত স্কেলে?</p>
           <div className={segmentGroup} role="group" aria-label="গ্রেডিং স্কেল">
             {(['4.00', '5.00'] as GradingScaleType[]).map((scale) => (
               <button
@@ -226,26 +225,19 @@ export default function CgpaCalculator() {
       </div>
 
       {/* Live result, pinned while scrolling through terms */}
-      <div className="scheme-fixed sticky top-20 z-30 mb-6 rounded-2xl bg-stone-900 p-4 text-white shadow-lg ring-1 ring-white/10 sm:p-5" aria-live="polite">
-        <div className="flex items-end justify-between gap-4">
+      <div className="scheme-fixed sticky top-20 z-30 mb-6 rounded-2xl bg-stone-900 px-4 py-3 text-white sm:px-5" aria-live="polite">
+        <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold text-stone-400">মোট CGPA</p>
-            <p className="font-display text-4xl font-extrabold leading-none text-amber-400 sm:text-5xl">
+            <p className="text-base font-semibold text-stone-300">তোমার CGPA</p>
+            <p className="font-display text-3xl font-extrabold leading-tight text-amber-400 sm:text-4xl">
               {totalCredits > 0 ? cgpa.toFixed(2) : '0.00'}
-              <span className="ml-2 text-base font-semibold text-stone-500">/ {scaleType}</span>
+              <span className="ml-2 text-base font-semibold text-stone-300">{scaleType} এর মধ্যে</span>
             </p>
           </div>
-          <p className="text-right text-sm text-stone-400">
+          <p className="text-right text-base text-stone-300">
             মোট ক্রেডিট
             <span className="block font-display text-2xl font-bold text-white">{totalCredits}</span>
           </p>
-        </div>
-        <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10">
-          <motion.div
-            className="h-full rounded-full bg-amber-400"
-            animate={{ width: `${Math.min(100, (cgpa / maxPoints) * 100)}%` }}
-            transition={{ type: 'spring', stiffness: 120, damping: 20 }}
-          />
         </div>
       </div>
 
@@ -285,18 +277,18 @@ export default function CgpaCalculator() {
         </button>
 
         {confirmingReset ? (
-          <div className="flex items-center gap-2 text-sm">
-            <span className="text-stone-600">সব রেজাল্ট মুছে যাবে।</span>
-            <button type="button" onClick={resetAll} className="rounded-lg bg-red-600 px-3 py-2 font-semibold text-white transition hover:bg-red-700">
-              হ্যাঁ, মুছো
+          <div className="flex items-center gap-2 text-base">
+            <span className="text-stone-600">সব রেজাল্ট মুছে যাবে, ঠিক আছে?</span>
+            <button type="button" onClick={resetAll} className="min-h-11 rounded-lg bg-red-600 px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 font-semibold text-white transition hover:bg-red-700">
+              হ্যাঁ, মুছে ফেলো
             </button>
-            <button type="button" onClick={() => setConfirmingReset(false)} className="rounded-lg px-3 py-2 font-semibold text-stone-600 transition hover:bg-stone-200">
+            <button type="button" onClick={() => setConfirmingReset(false)} className="min-h-11 rounded-lg px-3 font-semibold text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 transition hover:bg-stone-200">
               না
             </button>
           </div>
         ) : (
           <button type="button" onClick={() => setConfirmingReset(true)} className={secondaryButton}>
-            <RotateCcw size={16} aria-hidden="true" /> সব রিসেট করো
+            <RotateCcw size={16} aria-hidden="true" /> সব মুছে নতুন করে শুরু
           </button>
         )}
       </div>
@@ -307,8 +299,7 @@ export default function CgpaCalculator() {
           তোমার রিপোর্ট কার্ড
         </h2>
         <p className="mt-2 max-w-2xl text-stone-600">
-          নিচে তথ্য দাও, পাশে রিপোর্ট কার্ড সাথে সাথে তৈরি হবে। এটা তোমার নিজের
-          হিসাবের সারাংশ, অফিসিয়াল ট্রান্সক্রিপ্ট নয়।
+          নাম লিখলেই কার্ড তৈরি। এটা তোমার নিজের হিসাব, কলেজের অফিসিয়াল মার্কশিট না।
         </p>
 
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start">
@@ -342,18 +333,18 @@ export default function CgpaCalculator() {
               className={`${primaryButton} mt-6 w-full`}
             >
               <Download size={18} aria-hidden="true" />
-              {isDownloading ? 'তৈরি হচ্ছে...' : 'রিপোর্ট কার্ড ডাউনলোড করো (PNG)'}
+              {isDownloading ? 'তৈরি হচ্ছে...' : 'রিপোর্ট কার্ড ডাউনলোড করো'}
             </button>
             {!canDownload && (
-              <p className="mt-2 text-center text-xs text-stone-500">
+              <p className="mt-2 text-center text-base text-stone-500">
                 {totalCredits === 0
-                  ? 'আগে উপরে অন্তত একটা রেজাল্ট দাও।'
-                  : 'ডাউনলোড করতে তোমার নাম লেখো।'}
+                  ? 'আগে উপরে একটা রেজাল্ট দাও।'
+                  : 'নাম লিখলে ডাউনলোড করতে পারবে।'}
               </p>
             )}
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+          <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
             <canvas
               ref={canvasRef}
               role="img"

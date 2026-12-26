@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { GraduationCap, Minus, Plus, RotateCcw } from "lucide-react";
+import { Minus, Plus, RotateCcw } from "lucide-react";
 import ToolHeader from "./ToolHeader";
-import { card, label, secondaryButton } from "./toolStyles";
+import { card, input, label, secondaryButton } from "./toolStyles";
 import { bnNumber } from "../../i18n/labels";
 
 // SSC / HSC GPA from grade counts. Board rules:
@@ -49,20 +49,19 @@ const GpaCalculator = () => {
   return (
     <>
       <ToolHeader
-        icon={GraduationCap}
         title="SSC / HSC GPA ক্যালকুলেটর"
-        desc="কোন গ্রেড কয়টা বিষয়ে পেয়েছ, শুধু সেটা বসাও। ৪র্থ বিষয়সহ বোর্ডের নিয়মে GPA হিসাব করে দেবে।"
+        desc="কয়টা A+, কয়টা A পেয়েছ, শুধু সেটা দাও। বোর্ডের নিয়মে GPA বের হয়ে যাবে।"
       />
 
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
         <div className={card}>
-          <p className={label}>আবশ্যিক বিষয়ে কোন গ্রেড কয়টা?</p>
+          <p className={label}>কোন গ্রেড কয়টা? (ফোর্থ সাবজেক্ট বাদে)</p>
           <ul className="mt-2 divide-y divide-stone-100">
             {GRADES.map(({ grade, gp }) => (
               <li key={grade} className="flex items-center justify-between gap-3 py-2.5">
                 <span>
                   <span className="font-display text-lg font-bold text-stone-900">{grade}</span>
-                  <span className="ml-2 text-xs text-stone-500">GP {gp.toFixed(2)}</span>
+                  <span className="ml-2 text-base text-stone-500">GP {gp.toFixed(2)}</span>
                 </span>
                 <span className="flex items-center gap-2">
                   <button
@@ -70,18 +69,18 @@ const GpaCalculator = () => {
                     onClick={() => change(grade, -1)}
                     disabled={!counts[grade]}
                     aria-label={`${grade} একটি কমাও`}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 text-stone-600 transition hover:border-stone-400 disabled:opacity-30"
+                    className="flex h-11 w-11 items-center justify-center rounded-xl border border-stone-200 text-stone-600 transition-colors hover:border-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:opacity-30"
                   >
                     <Minus size={16} aria-hidden="true" />
                   </button>
-                  <span className="w-8 text-center font-display text-xl font-bold text-stone-900" aria-live="polite" aria-label={`${grade}: ${counts[grade]}টি বিষয়`}>
+                  <span className="w-8 text-center font-display text-xl font-bold text-stone-900" aria-live="polite" aria-label={`${grade}: ${counts[grade]}টা সাবজেক্ট`}>
                     {bnNumber(counts[grade])}
                   </span>
                   <button
                     type="button"
                     onClick={() => change(grade, 1)}
                     aria-label={`${grade} একটি বাড়াও`}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl bg-stone-900 text-white transition hover:bg-stone-700"
+                    className="flex h-11 w-11 items-center justify-center rounded-xl bg-stone-900 text-white transition-colors hover:bg-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
                   >
                     <Plus size={16} aria-hidden="true" />
                   </button>
@@ -91,21 +90,21 @@ const GpaCalculator = () => {
           </ul>
 
           <label className="mt-5 block">
-            <span className={label}>৪র্থ বিষয় (ঐচ্ছিক) এর গ্রেড</span>
+            <span className={label}>ফোর্থ সাবজেক্টে কী পেয়েছ?</span>
             <select
               value={fourth}
               onChange={(e) => setFourth(e.target.value as Grade | "")}
-              className="block h-12 w-full cursor-pointer rounded-xl border border-stone-200 bg-stone-50 px-3.5 text-sm text-stone-900 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-200"
+              className={`${input} cursor-pointer`}
             >
-              <option value="">৪র্থ বিষয় নেই</option>
+              <option value="">ফোর্থ সাবজেক্ট নেই</option>
               {GRADES.map((g) => (
                 <option key={g.grade} value={g.grade}>
                   {g.grade} (GP {g.gp.toFixed(2)})
                 </option>
               ))}
             </select>
-            <span className="mt-1.5 block text-xs leading-relaxed text-stone-500">
-              ৪র্থ বিষয়ের GP থেকে ২ বাদ দিয়ে বাকিটা যোগ হয়। ৪র্থ বিষয়ে ফেল করলে সমস্যা নেই।
+            <span className="mt-1.5 block text-base leading-relaxed text-stone-500">
+              এর পয়েন্ট থেকে ২ বাদ দিয়ে বাকিটা যোগ হয়। এতে F পেলেও ফেল ধরা হয় না।
             </span>
           </label>
 
@@ -117,37 +116,35 @@ const GpaCalculator = () => {
         <div className={`${card} lg:sticky lg:top-24`} aria-live="polite">
           {!result ? (
             <p className="py-12 text-center leading-relaxed text-stone-500">
-              বাম পাশে + চেপে প্রতিটি গ্রেডে কয়টা বিষয়, তা বসাও।
-              <br />
-              এখানে সাথে সাথে GPA দেখাবে।
+              + চেপে কোন গ্রেড কয়টা পেয়েছ দাও। GPA এখানে দেখাবে।
             </p>
           ) : result.failed ? (
             <div className="py-8 text-center">
-              <p className="text-sm font-semibold text-stone-500">ফলাফল</p>
+              <p className="text-base font-semibold text-stone-500">রেজাল্ট</p>
               <p className="mt-2 font-display text-5xl font-bold text-red-600">F</p>
-              <p className="mx-auto mt-3 max-w-xs text-sm leading-relaxed text-stone-600">
-                আবশ্যিক কোনো বিষয়ে F থাকলে বোর্ডের নিয়মে পুরো ফলাফল ফেল (GPA 0.00) ধরা হয়।
+              <p className="mx-auto mt-3 max-w-xs text-base leading-relaxed text-stone-600">
+                ফোর্থ সাবজেক্ট ছাড়া কোনোটায় F থাকলে বোর্ডের নিয়মে পুরো রেজাল্টই ফেল।
               </p>
             </div>
           ) : (
             <div className="py-6 text-center">
-              <p className="text-sm font-semibold text-stone-500">তোমার GPA</p>
+              <p className="text-base font-semibold text-stone-500">তোমার GPA</p>
               <p className="mt-2 font-display text-6xl font-bold text-stone-900">{result.gpa.toFixed(2)}</p>
-              <p className="mt-2 inline-flex rounded-full bg-amber-100 px-4 py-1 font-semibold text-amber-800">
+              <p className="mt-2 text-xl font-semibold text-stone-800">
                 গ্রেড {letterFor(result.gpa)}
               </p>
-              <dl className="mx-auto mt-6 grid max-w-xs grid-cols-2 gap-3 text-left text-sm">
-                <div className="rounded-xl bg-stone-50 p-3">
-                  <dt className="text-xs text-stone-500">আবশ্যিক বিষয়</dt>
-                  <dd className="font-semibold text-stone-900">{bnNumber(result.subjects)}টি</dd>
+              <dl className="mx-auto mt-6 max-w-xs divide-y divide-stone-200 border-t border-stone-200 text-left text-base">
+                <div className="flex justify-between gap-4 py-2.5">
+                  <dt className="text-base text-stone-500">সাবজেক্ট</dt>
+                  <dd className="font-semibold text-stone-900">{bnNumber(result.subjects)}টা</dd>
                 </div>
-                <div className="rounded-xl bg-stone-50 p-3">
-                  <dt className="text-xs text-stone-500">৪র্থ বিষয় ছাড়া</dt>
+                <div className="flex justify-between gap-4 py-2.5">
+                  <dt className="text-base text-stone-500">ফোর্থ সাবজেক্ট ছাড়া GPA</dt>
                   <dd className="font-semibold text-stone-900">{result.withoutBonus.toFixed(2)}</dd>
                 </div>
               </dl>
               {result.bonus > 0 && (
-                <p className="mt-4 text-xs text-stone-500">৪র্থ বিষয় থেকে {result.bonus.toFixed(2)} পয়েন্ট যোগ হয়েছে।</p>
+                <p className="mt-4 text-base text-stone-500">ফোর্থ সাবজেক্ট থেকে {result.bonus.toFixed(2)} পয়েন্ট যোগ হয়েছে।</p>
               )}
             </div>
           )}

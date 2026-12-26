@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, ChevronDown, CircleHelp, ExternalLink, School, Share2, X } from "lucide-react";
+import { Check, ChevronDown, CircleHelp, ExternalLink, Share2, X } from "lucide-react";
 import { toast } from "sonner";
 import ToolHeader from "../ToolHeader";
 import { card, input, label, secondaryButton, segment, segmentGroup } from "../toolStyles";
@@ -11,9 +11,9 @@ const HSC_YEARS = [2026, 2025, 2024, 2023];
 const GRADES: [string, number][] = [["A+", 5], ["A", 4], ["A-", 3.5], ["B", 3], ["C", 2], ["D", 1]];
 
 const STATUS: Record<Verdict["status"], { text: string; icon: typeof Check; className: string }> = {
-  yes: { text: "আবেদনের যোগ্য", icon: Check, className: "text-emerald-700" },
-  check: { text: "আরও তথ্য লাগবে", icon: CircleHelp, className: "text-amber-700" },
-  no: { text: "যোগ্য নও", icon: X, className: "text-red-700" },
+  yes: { text: "অ্যাপ্লাই করতে পারবে", icon: Check, className: "text-emerald-700" },
+  check: { text: "সাবজেক্টের গ্রেড দাও", icon: CircleHelp, className: "text-amber-700" },
+  no: { text: "পারবে না", icon: X, className: "text-red-700" },
 };
 const ORDER: Verdict["status"][] = ["yes", "check", "no"];
 
@@ -23,7 +23,7 @@ const validGpa = (text: string) => text.trim() !== "" && Number(text) >= 1 && Nu
 const StatusMark = ({ status, closed }: { status: Verdict["status"]; closed?: boolean }) => {
   const { text, icon: Icon, className } = STATUS[status];
   return (
-    <span className={`inline-flex flex-shrink-0 items-center gap-1.5 text-sm font-bold ${className}`}>
+    <span className={`inline-flex flex-shrink-0 items-center gap-1.5 text-base font-bold ${className}`}>
       <Icon size={16} aria-hidden="true" /> {closed && status === "yes" ? "শর্ত মিলেছে, সময় শেষ" : text}
     </span>
   );
@@ -37,25 +37,25 @@ const UnitRow = ({ unit, student, verdict, open }: { unit: AdmissionUnit; studen
         <h4 className="font-display text-lg font-bold text-stone-900">{unit.unit}</h4>
         <StatusMark status={verdict.status} closed={!open} />
       </div>
-      <p className="text-sm text-stone-600">{unit.covers}</p>
+      <p className="text-base text-stone-600">{unit.covers}</p>
 
       {verdict.reasons.length > 0 && (
-        <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm font-semibold text-stone-800">
+        <ul className="mt-2 list-disc space-y-0.5 pl-5 text-base font-semibold text-stone-800">
           {verdict.reasons.map((r) => (
             <li key={r}>{r}</li>
           ))}
         </ul>
       )}
 
-      <details className="group mt-2">
-        <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-1 rounded text-sm font-semibold text-stone-700 hover:text-stone-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 [&::-webkit-details-marker]:hidden">
-          শর্ত, ফি ও তারিখ
+      <details className="group mt-1">
+        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded text-base font-semibold text-stone-700 hover:text-stone-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 [&::-webkit-details-marker]:hidden">
+          শর্ত আর ফি
           <ChevronDown size={16} aria-hidden="true" className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
         </summary>
-        <dl className="mt-1 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+        <dl className="mt-1 grid gap-x-6 gap-y-2 text-base sm:grid-cols-2">
           {rule && (
             <div>
-              <dt className="text-stone-500">ন্যূনতম GPA (৪র্থ বিষয়সহ)</dt>
+              <dt className="text-stone-500">কমপক্ষে GPA (ফোর্থ সাবজেক্টসহ)</dt>
               <dd className="text-stone-900">
                 SSC {rule.minSsc.toFixed(2)}, HSC {rule.minHsc.toFixed(2)}, মোট {rule.minTotal.toFixed(2)}
               </dd>
@@ -71,11 +71,11 @@ const UnitRow = ({ unit, student, verdict, open }: { unit: AdmissionUnit; studen
           </div>
           <div>
             <dt className="text-stone-500">সেকেন্ড টাইম</dt>
-            <dd className="text-stone-900">{unit.hscYears.length > 1 ? "আবেদন করা যায়" : "আবেদন করা যায় না"}</dd>
+            <dd className="text-stone-900">{unit.hscYears.length > 1 ? "দেওয়া যায়" : "দেওয়া যায় না"}</dd>
           </div>
         </dl>
         {unit.notes.length > 0 && (
-          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-stone-600">
+          <ul className="mt-3 list-disc space-y-1 pl-5 text-base text-stone-600">
             {unit.notes.map((n) => (
               <li key={n}>{n}</li>
             ))}
@@ -85,8 +85,8 @@ const UnitRow = ({ unit, student, verdict, open }: { unit: AdmissionUnit; studen
 
       {open && unit.departments.length > 0 && verdict.status !== "no" && (
         <details className="group">
-          <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-1 rounded text-sm font-semibold text-stone-700 hover:text-stone-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 [&::-webkit-details-marker]:hidden">
-            কোন বিভাগে কী লাগে
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded text-base font-semibold text-stone-700 hover:text-stone-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 [&::-webkit-details-marker]:hidden">
+            কোন সাবজেক্টে পড়তে কী লাগে
             <ChevronDown size={16} aria-hidden="true" className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
           </summary>
           <ul className="divide-y divide-stone-100">
@@ -95,11 +95,11 @@ const UnitRow = ({ unit, student, verdict, open }: { unit: AdmissionUnit; studen
               return (
                 <li key={d.name} className="py-3">
                   <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-                    <span className="min-w-0 text-sm font-semibold text-stone-900">{d.name}</span>
+                    <span className="min-w-0 text-base font-semibold text-stone-900">{d.name}</span>
                     <StatusMark status={v.status} />
                   </div>
                   {[...v.reasons, ...(d.note ? [d.note] : [])].map((r) => (
-                    <p key={r} className="mt-0.5 text-sm text-stone-600">{r}</p>
+                    <p key={r} className="mt-0.5 text-base text-stone-600">{r}</p>
                   ))}
                 </li>
               );
@@ -119,7 +119,7 @@ const University = ({ name, rows, student, open }: { name: string; rows: Checked
   return (
     <section className={card}>
       <h3 className="font-display text-xl font-bold text-stone-900">{name}</h3>
-      <p className="mt-1 text-sm text-stone-600">
+      <p className="mt-1 text-base text-stone-600">
         {open ? "আবেদনের শেষ দিন" : "আবেদন শেষ হয়েছে"} <strong className="text-stone-900">{bnDate(applyEnd)}</strong>
       </p>
       <ul className="mt-2 divide-y divide-stone-200">
@@ -137,8 +137,8 @@ const University = ({ name, rows, student, open }: { name: string; rows: Checked
           </a>
         )}
       </div>
-      <p className="mt-3 text-xs text-stone-500">
-        শিক্ষাবর্ষ {session}। সার্কুলারের সঙ্গে মিলিয়ে দেখা হয়েছে {bnDate(checkedAt)}।
+      <p className="mt-3 text-base text-stone-500">
+        শিক্ষাবর্ষ {session}। সার্কুলারের সাথে মিলিয়েছি {bnDate(checkedAt)}।
       </p>
     </section>
   );
@@ -213,14 +213,13 @@ const AdmissionEligibility = () => {
   return (
     <>
       <ToolHeader
-        icon={School}
-        title="কোন বিশ্ববিদ্যালয়ে আবেদন করতে পারবে"
-        desc="SSC ও HSC-র GPA বসাও। অফিসিয়াল সার্কুলারের শর্ত মিলিয়ে দেখাব কোন ইউনিটে আবেদন করতে পারবে, আর না পারলে কেন।"
+        title="কোন ভার্সিটিতে অ্যাপ্লাই করতে পারবে?"
+        desc="SSC আর HSC-র GPA দাও। সার্কুলারের সাথে মিলিয়ে বলে দেব কোন ইউনিটে পারবে, আর না পারলে কেন।"
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:items-start">
         <div className={`${card} lg:sticky lg:top-24`}>
-          <p className={label}>HSC-তে কোন শাখা</p>
+          <p className={label}>HSC-তে কোন গ্রুপ?</p>
           <div className={`${segmentGroup} mb-5`} role="group" aria-label="HSC-তে কোন শাখা">
             {GROUPS.map((g) => (
               <button key={g.value} type="button" aria-pressed={group === g.value} onClick={() => setGroup(g.value)} className={`${segment(group === g.value)} !px-1.5`}>
@@ -230,20 +229,20 @@ const AdmissionEligibility = () => {
           </div>
           <div className="grid grid-cols-2 gap-4">
             {gpaInput("SSC GPA", ssc, setSsc)}
-            {yearSelect("SSC পাসের সাল", sscYear, SSC_YEARS, setSscYear)}
+            {yearSelect("SSC কোন সালে?", sscYear, SSC_YEARS, setSscYear)}
             {gpaInput("HSC GPA", hsc, setHsc)}
-            {yearSelect("HSC পাসের সাল", hscYear, HSC_YEARS, setHscYear)}
+            {yearSelect("HSC কোন সালে?", hscYear, HSC_YEARS, setHscYear)}
           </div>
-          <p className={`mt-2 text-xs ${wrong ? "font-semibold text-red-700" : "text-stone-500"}`} role={wrong ? "alert" : undefined}>
-            {wrong ? "GPA 1.00 থেকে 5.00 এর মধ্যে হতে হবে।" : "৪র্থ বিষয়সহ GPA দাও। দাখিল, আলিম ও সমমান হলেও চলবে।"}
+          <p className={`mt-2 text-base ${wrong ? "font-semibold text-red-700" : "text-stone-500"}`} role={wrong ? "alert" : undefined}>
+            {wrong ? "GPA 1.00 থেকে 5.00 এর মধ্যে হতে হবে।" : "ফোর্থ সাবজেক্টসহ GPA দাও। দাখিল আর আলিম হলেও চলবে।"}
           </p>
 
           <details className="group mt-4 border-t border-stone-200 pt-3">
-            <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between rounded text-sm font-semibold text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 [&::-webkit-details-marker]:hidden">
-              HSC-র বিষয়ভিত্তিক গ্রেড (ঐচ্ছিক)
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded text-base font-semibold text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 [&::-webkit-details-marker]:hidden">
+              কোন সাবজেক্টে কী পেয়েছ? (না দিলেও চলবে)
               <ChevronDown size={16} aria-hidden="true" className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
             </summary>
-            <p className="mb-3 text-xs text-stone-500">কিছু ইউনিট ও বিভাগে নির্দিষ্ট বিষয়ে আলাদা গ্রেড লাগে।</p>
+            <p className="mb-3 text-base text-stone-500">কিছু ইউনিটে আলাদা করে সাবজেক্টের গ্রেড দেখে।</p>
             <div className="grid grid-cols-2 gap-3">
               {GROUP_SUBJECTS[group].map((s: HscSubject) => (
                 <label key={s} className="block">
@@ -259,7 +258,7 @@ const AdmissionEligibility = () => {
                         {g}
                       </option>
                     ))}
-                    <option value={0}>বিষয়টা ছিল না</option>
+                    <option value={0}>এই সাবজেক্ট ছিল না</option>
                   </select>
                 </label>
               ))}
@@ -269,10 +268,10 @@ const AdmissionEligibility = () => {
 
         <div className="min-w-0 space-y-6">
           {isLoading ? (
-            <p className={`${card} py-10 text-center text-stone-500`}>সার্কুলারের তথ্য আনা হচ্ছে…</p>
+            <p className={`${card} py-10 text-center text-stone-500`}>একটু দাঁড়াও, সার্কুলারের তথ্য আসছে…</p>
           ) : isError ? (
             <div className={`${card} py-10 text-center`}>
-              <p className="mb-4 text-stone-700">তথ্য আনা গেল না। ইন্টারনেট দেখে আবার চেষ্টা করো।</p>
+              <p className="mb-4 text-stone-700">তথ্য আসেনি। নেট ঠিক আছে কিনা দেখে আবার চেষ্টা করো।</p>
               <button type="button" onClick={() => refetch()} className={secondaryButton}>
                 আবার চেষ্টা করো
               </button>
@@ -281,24 +280,24 @@ const AdmissionEligibility = () => {
             <p className={`${card} py-10 text-center text-stone-600`}>এ বছরের সার্কুলার এখনো যোগ করা হয়নি। কয়েক দিন পর আবার দেখো।</p>
           ) : !result ? (
             <p className={`${card} py-10 text-center text-stone-600`}>
-              SSC ও HSC-র GPA বসালেই এখানে ফল দেখাবে। এখন {[...new Set(data.data.map((u) => u.university))].join(", ")} আছে।
+              GPA দুটো দাও, কোথায় পারবে এখানে দেখাবে। এখন {[...new Set(data.data.map((u) => u.university))].join(", ")} আছে।
             </p>
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-3" aria-live="polite">
                 <h2 className="font-display text-2xl font-bold text-stone-900">
                   {!result.open.length
-                    ? "এখন কোথাও আবেদন চলছে না"
+                    ? "এখন কোথাও অ্যাপ্লাই চলছে না"
                     : result.count
-                      ? `এখন ${result.count.toLocaleString("bn-BD")}টা ইউনিটে আবেদন করতে পারবে`
-                      : "এখন খোলা কোনো ইউনিটে শর্ত মিলছে না"}
+                      ? `এখন ${result.count.toLocaleString("bn-BD")}টা ইউনিটে অ্যাপ্লাই করতে পারবে`
+                      : "যেগুলো এখন চলছে, তার কোনোটায় শর্ত মিলছে না"}
                 </h2>
                 <button type="button" onClick={share} className={secondaryButton}>
                   <Share2 size={16} aria-hidden="true" /> শেয়ার করো
                 </button>
               </div>
-              <p className="!mt-2 text-sm text-stone-600">
-                এটা শুধু আবেদনের যোগ্যতা। ভর্তি হবে কিনা, তা ঠিক হবে ভর্তি পরীক্ষা, মেধাক্রম আর আসনে। কোটা, GCE ও ডিপ্লোমার শর্ত আলাদা।
+              <p className="!mt-2 text-base text-stone-600">
+                অ্যাপ্লাই করতে পারা মানেই চান্স পাওয়া না, সেটা ঠিক হবে ভর্তি পরীক্ষায়। কোটা, GCE আর ডিপ্লোমার নিয়ম আলাদা।
               </p>
               {byUniversity(result.open).map(([name, rows]) => (
                 <University key={name} name={name} rows={rows} student={result.student} open />

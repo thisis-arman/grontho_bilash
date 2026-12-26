@@ -21,7 +21,7 @@ interface TermCardProps {
 const toNumberOrEmpty = (value: string): number | '' => (value === '' ? '' : Number(value));
 
 const iconButton =
-  'flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400';
+  'flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400';
 
 export default function TermCard({
   term,
@@ -48,7 +48,7 @@ export default function TermCard({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.98 }}
       transition={{ duration: 0.25, ease: 'easeOut' }}
-      className={`rounded-2xl border bg-white shadow-sm transition-opacity ${
+      className={`rounded-2xl border bg-white transition-opacity ${
         term.included ? 'border-stone-200' : 'border-dashed border-stone-300 opacity-60'
       }`}
     >
@@ -60,7 +60,7 @@ export default function TermCard({
           onChange={(e) => onUpdate({ included: e.target.checked })}
           aria-label={`${term.name} CGPA-তে ধরো`}
           title="CGPA-তে ধরো"
-          className="h-5 w-5 flex-shrink-0 cursor-pointer rounded border-stone-300 text-amber-500 focus:ring-amber-400"
+          className="h-6 w-6 flex-shrink-0 cursor-pointer rounded border-stone-300 text-amber-500 focus:ring-amber-400"
         />
         <input
           type="text"
@@ -68,14 +68,14 @@ export default function TermCard({
           onChange={(e) => onUpdate({ name: e.target.value })}
           aria-label={`${termLabel}ের নাম`}
           placeholder={`${termLabel}ের নাম`}
-          className="min-w-0 flex-1 rounded-lg border-0 bg-transparent px-1 py-1 font-display text-lg font-bold text-stone-900 focus:bg-stone-50 focus:ring-2 focus:ring-amber-200"
+          className="min-w-0 flex-1 rounded-lg border-0 min-h-11 bg-transparent px-1 font-display text-lg font-bold text-stone-900 focus:bg-stone-50 focus:ring-2 focus:ring-amber-200"
         />
 
         <div className="flex-shrink-0 text-right">
           <p className="font-display text-lg font-bold leading-tight text-stone-900">
             {result.credits > 0 ? result.gpa.toFixed(2) : '—'}
           </p>
-          <p className="text-xs text-stone-500">{result.credits} ক্রেডিট</p>
+          <p className="text-base text-stone-500">{result.credits} ক্রেডিট</p>
         </div>
 
         <button
@@ -104,15 +104,8 @@ export default function TermCard({
       </div>
 
       {/* Body */}
-      <AnimatePresence initial={false}>
-        {isExpanded && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.25, ease: 'easeOut' }}
-            className="overflow-hidden"
-          >
+      {isExpanded && (
+        <>
             <div className="border-t border-stone-100 p-4 sm:p-5">
               <div className={`${segmentGroup} mb-4 sm:max-w-sm`} role="group" aria-label="রেজাল্ট দেওয়ার ধরন">
                 <button
@@ -129,7 +122,7 @@ export default function TermCard({
                   onClick={() => onUpdate({ entry: 'direct' })}
                   className={segment(term.entry === 'direct')}
                 >
-                  সরাসরি GPA
+                  শুধু GPA
                 </button>
               </div>
 
@@ -137,7 +130,7 @@ export default function TermCard({
                 <div>
                   <div className="grid gap-3 sm:max-w-md sm:grid-cols-2">
                     <label className="block">
-                      <span className="mb-1.5 block text-sm font-semibold text-stone-700">
+                      <span className="mb-1.5 block text-base font-semibold text-stone-700">
                         এই {termLabel}ের GPA
                       </span>
                       <input
@@ -154,7 +147,7 @@ export default function TermCard({
                       />
                     </label>
                     <label className="block">
-                      <span className="mb-1.5 block text-sm font-semibold text-stone-700">
+                      <span className="mb-1.5 block text-base font-semibold text-stone-700">
                         মোট ক্রেডিট
                       </span>
                       <input
@@ -169,10 +162,10 @@ export default function TermCard({
                       />
                     </label>
                   </div>
-                  <p className={`mt-2 text-xs ${directGpaInvalid ? 'text-red-600' : 'text-stone-500'}`}>
+                  <p className={`mt-2 text-base ${directGpaInvalid ? 'text-red-600' : 'text-stone-500'}`}>
                     {directGpaInvalid
                       ? `GPA 0 থেকে ${maxPoints.toFixed(2)} এর মধ্যে হতে হবে।`
-                      : 'ক্রেডিট লাগে, কারণ CGPA হিসাব হয় ক্রেডিটের ওজন ধরে।'}
+                      : 'ক্রেডিট না দিলে CGPA ঠিকমতো বের হয় না।'}
                   </p>
                 </div>
               ) : (
@@ -194,7 +187,7 @@ export default function TermCard({
                             value={course.name}
                             onChange={(e) => onUpdateCourse(course.id, { name: e.target.value })}
                             aria-label={`কোর্স ${index + 1} এর নাম`}
-                            placeholder={`কোর্স ${index + 1} (ঐচ্ছিক)`}
+                            placeholder={`কোর্স ${index + 1} (নাম না দিলেও চলবে)`}
                             className={`${input} col-span-3 sm:col-span-1`}
                           />
                           <input
@@ -238,16 +231,15 @@ export default function TermCard({
                   <button
                     type="button"
                     onClick={onAddCourse}
-                    className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-700 transition hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 sm:w-auto"
+                    className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl min-h-11 border border-stone-300 bg-white px-4 text-base font-semibold text-stone-800 transition-colors hover:border-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 sm:w-auto"
                   >
                     <Plus size={16} aria-hidden="true" /> কোর্স যোগ করো
                   </button>
                 </>
               )}
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+        </>
+      )}
     </motion.section>
   );
 }
