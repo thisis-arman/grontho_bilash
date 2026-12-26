@@ -9,7 +9,12 @@
 //   edition → সংস্করণ · log in → লগইন · sign up → সাইন আপ · password → পাসওয়ার্ড
 //   dashboard → ড্যাশবোর্ড · profile → প্রোফাইল · save → সেভ করো · cancel → বাতিল
 //   delete → মুছে ফেলো · edit → এডিট · bKash → বিকাশ · cash on delivery → ক্যাশ অন ডেলিভারি
-// Tone: informal "তুমি", short sentences, everyday words.
+// Tone: write it the way a student would say it to a friend.
+//   - informal "তুমি"; questions are good ("কোন বই খুঁজছ?")
+//   - keep the English words students really say, in Bangla letters:
+//     রেজাল্ট, ফরম ফিলাপ, চ্যাপ্টার, সাবজেক্ট, ইয়ার, ডিপার্টমেন্ট, প্রিপারেশন, লগইন
+//   - avoid bookish words: তালিকাভুক্ত, বেছে নাও, অনুশীলনী, প্রতিটি, রিসোর্স
+//   - no slogans or paired phrases; say the plain thing
 
 const pick = (map: Record<string, string>, value?: string | null) => (value ? map[value] ?? value : "");
 

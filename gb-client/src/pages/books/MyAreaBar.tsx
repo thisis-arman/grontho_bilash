@@ -5,7 +5,7 @@ import { Area, districtBn, setMyArea, upazilaBn, useMyArea } from "../../utils/a
 
 // Asks once where the shopper lives, so the closest books come first.
 const MyAreaBar = ({
-  hint = "কাছের বই আগে দেখাব। কাছের বইয়ে ডেলিভারি খরচ কম।",
+  hint = "তোমার কাছের বইগুলো আগে দেখাব, ডেলিভারি খরচ কম পড়বে।",
   action = "কাছের বই দেখাও",
 }: {
   hint?: string;

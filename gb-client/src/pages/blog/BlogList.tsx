@@ -103,8 +103,8 @@ const BlogList = () => {
         <header className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="text-sm font-semibold text-amber-700">গ্রন্থবিলাস ব্লগ</p>
-            <h1 className="mt-1 font-display text-4xl font-bold text-stone-900 sm:text-5xl">পড়ো, শেখো, রিভিউ করো</h1>
-            <p className="mt-2 max-w-xl text-stone-600">শিক্ষার্থীদের জন্য লেখা বই রিভিউ, পড়াশোনার টিপস আর পরীক্ষার গাইড।</p>
+            <h1 className="mt-1 font-display text-4xl font-bold text-stone-900 sm:text-5xl">ব্লগ</h1>
+            <p className="mt-2 max-w-xl text-stone-600">পরীক্ষার প্রস্তুতি, পড়ার টিপস আর বই রিভিউ।</p>
           </div>
           <div className="relative w-full lg:w-80">
             <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-stone-400" />

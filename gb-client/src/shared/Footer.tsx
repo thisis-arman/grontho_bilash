@@ -1,16 +1,15 @@
-import { FormEvent, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
+import { Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { whatsappLink } from "../components/WhatsAppButton";
 import { bnNumber } from "../i18n/labels";
 
 
 const footerNavs = [
   {
-    label: "মার্কেটপ্লেস",
+    label: "বই",
     items: [
-      { to: "/books", name: "বই দেখো" },
-      { to: "/books?type=Digital", name: "ডিজিটাল প্রোডাক্ট" },
+      { to: "/books", name: "সব বই" },
+      { to: "/books?type=Digital", name: "নোট ও PDF" },
       { to: "/books?category=Academic", name: "একাডেমিক বই" },
       { to: "/user/add-product", name: "বই বিক্রি করো" },
     ],
@@ -25,12 +24,12 @@ const footerNavs = [
     ],
   },
   {
-    label: "আইনি তথ্য",
+    label: "পলিসি",
     items: [
       { to: "/terms", name: "ব্যবহারের শর্তাবলি" },
-      { to: "/privacy", name: "গোপনীয়তা নীতি" },
+      { to: "/privacy", name: "প্রাইভেসি পলিসি" },
       { to: "/license", name: "লাইসেন্স" },
-      { to: "/faq", name: "সাধারণ প্রশ্ন" },
+      { to: "/faq", name: "যা যা জানতে চাও (FAQ)" },
     ],
   },
 ];
@@ -75,59 +74,8 @@ const socials = [
 ];
 
 const Footer = () => {
-  const [email, setEmail] = useState("");
-  const [subscribed, setSubscribed] = useState(false);
-
-  const handleSubscribe = (e: FormEvent) => {
-    e.preventDefault();
-    if (email.trim()) {
-      setSubscribed(true);
-      setEmail("");
-    }
-  };
-
   return (
     <footer className="gb-cv scheme-fixed bg-stone-900 text-stone-400">
-
-      <div className="border-b border-stone-800">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-            <div>
-              <p className="text-xs font-semibold tracking-widest uppercase text-amber-500 mb-1">খবর পেতে থাকো</p>
-              <h3 className="text-lg font-bold text-white">নতুন লিস্টিংয়ের খবর সরাসরি তোমার ইমেইলে পাও।</h3>
-            </div>
-
-            {subscribed ? (
-              <div className="flex items-center gap-2 text-emerald-400 text-sm font-semibold">
-                <span className="w-5 h-5 rounded-full bg-emerald-500/20 flex items-center justify-center">✓</span>
-                সাবস্ক্রাইব হয়ে গেছে!
-              </div>
-            ) : (
-              <form onSubmit={handleSubscribe} className="flex items-center gap-2 w-full sm:w-auto">
-                <div className="relative flex-1 sm:w-72">
-                  <Mail size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 pointer-events-none" />
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="তোমার ইমেইল ঠিকানা"
-                    aria-label="তোমার ইমেইল ঠিকানা"
-                    className="w-full pl-9 pr-3 py-2.5 bg-stone-800 border border-stone-700 text-stone-200 placeholder:text-stone-600 rounded-xl text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 transition-all"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="flex items-center gap-1.5 px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-stone-900 font-bold rounded-xl text-sm transition-all hover:-translate-y-0.5 active:translate-y-0 whitespace-nowrap"
-                >
-                  সাবস্ক্রাইব করো
-                  <ArrowRight size={14} />
-                </button>
-              </form>
-            )}
-          </div>
-        </div>
-      </div>
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-10 lg:gap-8">
@@ -143,8 +91,8 @@ const Footer = () => {
             </Link>
 
             <p className="text-sm leading-relaxed text-stone-500 mb-6 max-w-xs">
-              পুরনো বই, পাঠ্যবই, পড়াশোনার রিসোর্স আর ডিজিটাল প্রোডাক্ট কেনাবেচার জন্য
-              বাংলাদেশের ভরসার মার্কেটপ্লেস। কম খরচে পড়াশোনা শুরু হোক এখান থেকেই।
+              পুরনো বই আর নোট কেনাবেচা, সাজেশন, নোটিশ, চাকরির সার্কুলার। পড়াশোনায় যা যা লাগে,
+              সব এক জায়গায়।
             </p>
 
             {/* Contact info */}

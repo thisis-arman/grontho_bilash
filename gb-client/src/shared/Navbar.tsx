@@ -100,7 +100,7 @@ export function Nav() {
             ) : (
               <NavbarButton href="/login" variant="primary" className="flex items-center gap-2">
                 <LogIn className="w-4 h-4" />
-                সাইন ইন
+                লগইন
               </NavbarButton>
             )}
           </div>
@@ -168,7 +168,7 @@ function AccountMenu({ links, onLogout }: { links: { to: string; label: string }
           <div className="my-1 h-px bg-neutral-200 dark:bg-neutral-800" />
           <button type="button" role="menuitem" onClick={onLogout} className={`${itemClass} text-red-600 dark:text-red-400`}>
             <LogOut size={14} aria-hidden="true" />
-            সাইন আউট
+            লগ আউট
           </button>
         </div>
       )}

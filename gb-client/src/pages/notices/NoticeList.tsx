@@ -101,10 +101,10 @@ const NoticeList = () => {
       <div className="mx-auto max-w-3xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14">
         <h1 className="font-display text-4xl font-bold text-stone-900 sm:text-5xl">নোটিশ</h1>
         <p className="mt-3 text-lg leading-relaxed text-stone-600">
-          রুটিন, ফলাফল, ফরম পূরণ, ভর্তি। অফিসিয়াল সাইট থেকে আনা, প্রতিটায় মূল লিংক আছে।
+          রুটিন, রেজাল্ট, ফরম ফিলাপ আর ভর্তির নোটিশ এক জায়গায়। মূল নোটিশের লিংকও দেওয়া আছে।
         </p>
 
-        <h2 className="mt-8 text-base font-semibold text-stone-900">তুমি কী পড়ছ?</h2>
+        <h2 className="mt-8 text-base font-semibold text-stone-900">তুমি কিসে পড়ো?</h2>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" aria-pressed={!audience} onClick={() => choose("")} className={chip(!audience)}>
             সব

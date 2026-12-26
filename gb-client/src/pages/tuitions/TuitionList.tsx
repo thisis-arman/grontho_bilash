@@ -138,10 +138,10 @@ const TuitionList = () => {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="font-display text-4xl font-bold text-stone-900 sm:text-5xl">টিউশনি</h1>
-            <p className="mt-3 text-lg leading-relaxed text-stone-600">কাছের টিউশনি খুঁজো, অথবা টিউটর চেয়ে পোস্ট দাও। কোনো ফি নেই।</p>
+            <p className="mt-3 text-lg leading-relaxed text-stone-600">বাসার কাছে টিউশনি খুঁজে নাও। টিউটর লাগলে পোস্ট করো। কোনো ফি নেই।</p>
           </div>
           <Link to="/tuitions/new" className={primary}>
-            টিউটর চেয়ে পোস্ট দাও
+            টিউটর লাগবে? পোস্ট করো
           </Link>
         </div>
 

@@ -94,7 +94,7 @@ export const MobileNav = ({ signedIn, dashboard, profile, bagCount, onLogout }: 
               to="/login"
               className={`mb-2 flex h-12 items-center justify-center gap-2 rounded-xl bg-amber-400 text-base font-semibold text-stone-900 active:bg-amber-500 ${focus}`}
             >
-              <LogIn size={18} aria-hidden="true" /> সাইন ইন
+              <LogIn size={18} aria-hidden="true" /> লগইন
             </Link>
           )}
           <ul className="grid grid-cols-2 gap-x-2">
@@ -106,7 +106,7 @@ export const MobileNav = ({ signedIn, dashboard, profile, bagCount, onLogout }: 
               </>
             )}
             <Row icon={TUITIONS.icon} label={TUITIONS.name} to={TUITIONS.link} current={under(pathname, TUITIONS.link)} />
-            <Row icon={theme === "dark" ? Sun : Moon} label={theme === "dark" ? "দিনের থিম" : "রাতের থিম"} onClick={toggleTheme} />
+            <Row icon={theme === "dark" ? Sun : Moon} label={theme === "dark" ? "লাইট মোড" : "ডার্ক মোড"} onClick={toggleTheme} />
             {signedIn && <Row icon={LogOut} label="লগ আউট" onClick={onLogout} />}
           </ul>
           <h3 className="mb-1 mt-3 border-t border-stone-200 px-2 pt-4 text-base font-bold text-stone-900">

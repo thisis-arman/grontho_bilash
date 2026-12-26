@@ -63,7 +63,7 @@ describe("AddProduct Multi-step Wizard Component", () => {
     render(<AddProduct />);
     
     // Page header title check
-    expect(screen.getByText("লিস্টিং তৈরি করো")).toBeInTheDocument();
+    expect(screen.getByText("বই বিক্রি করো")).toBeInTheDocument();
     
     // Check Step 1 indicator is active
     const step1Btn = screen.getByRole("button", { name: /১/ });

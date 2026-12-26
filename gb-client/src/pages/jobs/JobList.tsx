@@ -95,12 +95,12 @@ const JobList = () => {
       <div className="mx-auto max-w-[1208px] px-4 pb-20 pt-10 sm:px-6 sm:pt-14">
         <h1 className="font-display text-4xl font-bold text-stone-900 sm:text-5xl">চাকরির সার্কুলার</h1>
         <p className="mt-3 text-lg leading-relaxed text-stone-600">
-          পদ, যোগ্যতা আর শেষ তারিখ এক নজরে দেখো। সব সার্কুলার প্রতিষ্ঠানের অফিসিয়াল সাইট থেকে আনা।
+          কোন চাকরিতে আবেদন করতে পারবে, শেষ তারিখ কবে, এখানেই দেখে নাও। সব সার্কুলার অফিসিয়াল সাইট থেকে নেওয়া।
         </p>
 
         <div className="mt-8 flex gap-6 border-b border-stone-200">
           {[
-            { value: "", label: "চালু সার্কুলার" },
+            { value: "", label: "এখন আবেদন চলছে" },
             { value: "exams", label: "পরীক্ষা ও ফলাফল" },
           ].map((tab) => {
             const active = exams === (tab.value === "exams");

@@ -13,7 +13,7 @@ export interface ToolInfo {
 export const TOOLS: ToolInfo[] = [
   {
     path: "/tools/admission-eligibility",
-    title: "কোথায় আবেদন করতে পারবে",
+    title: "কোন ভার্সিটিতে আবেদন করতে পারবে?",
     shortTitle: "ভর্তি যোগ্যতা",
     desc: "SSC ও HSC-র GPA বসাও, কোন বিশ্ববিদ্যালয়ের কোন ইউনিটে আবেদন করতে পারবে দেখো।",
     icon: School,

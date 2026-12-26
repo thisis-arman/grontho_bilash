@@ -475,9 +475,9 @@ const AddProduct = () => {
         <div className="mb-4 text-center sm:text-left ">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-black text-stone-900 tracking-tight">লিস্টিং তৈরি করো</h1>
+              <h1 className="text-2xl font-black text-stone-900 tracking-tight">বই বিক্রি করো</h1>
               <p className="mt-1 text-sm text-stone-500">
-                ৩টা সহজ ধাপে ছাপা বই বা ডিজিটাল ফাইল মার্কেটপ্লেসে তুলে দাও।
+                বইয়ের ছবি আর দাম দাও, ৩টা ধাপেই শেষ। বই বা PDF, দুটোই বেচতে পারবে।
               </p>
             </div>
             <button

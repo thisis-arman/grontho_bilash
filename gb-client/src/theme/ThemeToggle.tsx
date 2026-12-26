@@ -5,7 +5,7 @@ import { useTheme } from "./ThemeProvider";
 const ThemeToggle = ({ className = "" }: { className?: string }) => {
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === "dark";
-  const label = isDark ? "দিনের থিমে যাও" : "রাতের থিমে যাও";
+  const label = isDark ? "লাইট মোড চালু করো" : "ডার্ক মোড চালু করো";
 
   return (
     <button

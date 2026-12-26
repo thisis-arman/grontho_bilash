@@ -1,99 +1,25 @@
-import {
-    memo,
-    useEffect,
-    useRef,
-    useState,
-    type CSSProperties,
-    type ReactNode,
-} from "react";
+/* Hallmark · redesign: full · scope: page · theme: brand · signature: the board that changes with what you study · dropped the category ticker, the benefits list, /booklists, /questions (both empty today) · v2.0.0 */
+import { memo, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ArrowUpRight, Calculator, FileQuestion, GraduationCap, Lightbulb, ListChecks } from "lucide-react";
-
+import { ChevronRight } from "lucide-react";
 import { useGetProductsQuery } from "../../redux/features/book/bookApi";
+import { useGetJobsQuery, useGetNoticesQuery, noticeTypeLabel, type Notice } from "../../redux/features/notice/noticeApi";
 import { IProduct } from "../../types/interface";
-import { TOOLS } from "../tools/toolsList";
+import { bnNumber } from "../../i18n/labels";
 import SearchBox from "../../components/search/SearchBox";
+import { TOOLS } from "../tools/toolsList";
+import JobCard, { primary, secondary } from "../jobs/JobCard";
+import { employerOf, jobHeadline } from "../jobs/jobFacts";
+import { daysLeft, shortDate } from "../notices/noticeDates";
+import { GROUPS, readGroup, saveGroup, type Group } from "./groups";
 
-/* ==========================================================================
-   STATIC CONTENT
-   ========================================================================== */
-
-const heroFacts = [
-    { value: "৳০", label: "লিস্টিং ফি, কোনো লুকানো চার্জ নেই" },
-    { value: "৳৭০ থেকে", label: "ডেলিভারি চার্জ" },
-    { value: "COD ও বিকাশ", label: "পেমেন্টের উপায়" },
-    { value: "বই ও নোট", label: "ফিজিক্যাল এবং ডিজিটাল" },
-];
-
-const benefits = [
-    {
-        title: "নতুন বইয়ের চেয়ে কম খরচ",
-        desc: "সিনিয়রদের ব্যবহার করা বই সরাসরি তাদের কাছ থেকে কেনো। একই বই, কম দাম।",
-    },
-    {
-        title: "শেলফের বই থেকে আয়",
-        desc: "পড়া শেষ? ছবি তুলে দাম বসিয়ে লিস্ট করো। লিস্টিং সম্পূর্ণ ফ্রি, কোনো লুকানো ফি নেই।",
-    },
-    {
-        title: "ডেলিভারি নিয়ে ভাবতে হবে না",
-        desc: "অর্ডার হলে শিপিং ও পেমেন্ট প্ল্যাটফর্মই সামলায়। ক্যাশ অন ডেলিভারি বা বিকাশ, যেটা তোমার সুবিধা।",
-    },
-    {
-        title: "বইয়ের সাথে নোটও",
-        desc: "ফিজিক্যাল বইয়ের পাশাপাশি ডিজিটাল নোট ও রিসোর্সও এক জায়গায় পাওয়া যায়।",
-    },
-];
-
-const journeys = [
-    {
-        label: "কিনতে চাইলে",
-        cta: { text: "বই খুঁজো", to: "/books" },
-        steps: [
-            { title: "খুঁজো", desc: "বইয়ের নাম, লেখক বা ক্যাটাগরি দিয়ে দরকারি বইটা বের করো।" },
-            { title: "অর্ডার করো", desc: "ব্যাগে যোগ করে ঠিকানা দাও, ক্যাশ অন ডেলিভারি বা বিকাশ বেছে নাও।" },
-            { title: "হাতে পাও", desc: "বই পৌঁছে যাবে তোমার ঠিকানায়। ড্যাশবোর্ড থেকে অর্ডারের অবস্থা দেখো।" },
-        ],
-    },
-    {
-        label: "বেচতে চাইলে",
-        cta: { text: "বই লিস্ট করো", to: "/user/add-product" },
-        steps: [
-            { title: "অ্যাকাউন্ট খোলো", desc: "ইমেইল যাচাই করে ফ্রি অ্যাকাউন্ট বানাও।" },
-            { title: "লিস্ট করো", desc: "বইয়ের ছবি, অবস্থা আর দাম দাও। কয়েক মিনিটের কাজ।" },
-            { title: "বিক্রি করো", desc: "অর্ডার এলে শিপিং ও পেমেন্ট প্ল্যাটফর্ম সামলায়, তুমি টাকা বুঝে নাও।" },
-        ],
-    },
-];
-
-const categories = [
-    { label: "একাডেমিক", slug: "Academic" },
-    { label: "কল্পকাহিনী", slug: "Fiction" },
-    { label: "বিজ্ঞান", slug: "Science" },
-    { label: "প্রযুক্তি", slug: "Technology" },
-    { label: "সেলফ-হেল্প", slug: "Self-Help" },
-    { label: "ব্যবসা", slug: "Business" },
-    { label: "ধর্মীয়", slug: "Religion" },
-    { label: "শিশুতোষ", slug: "Children" },
-];
-
-const tools = TOOLS.slice(0, 4).map((tool) => ({
-    title: tool.title,
-    desc: tool.desc,
-    to: tool.path,
-}));
-
-/* ==========================================================================
-   HELPERS
-   ========================================================================== */
+const container = "mx-auto w-full max-w-6xl px-4 sm:px-6";
+const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2";
+const sectionTitle = "min-w-0 break-words font-display text-3xl font-bold leading-tight text-stone-900 sm:text-4xl";
+const textLink = `inline-flex min-h-11 flex-shrink-0 items-center rounded text-base font-semibold text-stone-900 underline decoration-amber-500 decoration-2 underline-offset-4 hover:decoration-stone-900 ${focus}`;
 
 const PRICE_FORMATTER = new Intl.NumberFormat("en-BD");
-const BN_NUMBER_FORMATTER = new Intl.NumberFormat("bn-BD");
-
 const formatPrice = (price: number) => `৳${PRICE_FORMATTER.format(price)}`;
-
-// "০১", "০২" ... for section and row numbering.
-const bnIndex = (n: number) =>
-    BN_NUMBER_FORMATTER.format(n).padStart(2, "০");
 
 // basePrice is what the buyer pays. discountPrice holds the earlier, higher
 // price and is only worth showing (crossed out) when it really is higher.
@@ -159,640 +85,370 @@ const useNearViewport = <T extends HTMLElement>(rootMargin = "700px") => {
     return { ref, shouldLoad };
 };
 
-/* ==========================================================================
-   SHARED PIECES
-   ========================================================================== */
+/* ── What you study, and what is new for you ─────────────────────────── */
 
-const container = "mx-auto w-full max-w-7xl px-5 sm:px-8 lg:px-12";
-
-// Fade-and-rise on scroll, done in CSS (.gb-reveal in index.css) so the
-// sections are visible in the pre-rendered HTML before any JavaScript runs
-// and the animation library stays out of the first download. Browsers
-// without scroll-driven animations simply show the content.
-const Reveal = ({
-    children,
-    delay = 0,
-    className,
-}: {
-    children: ReactNode;
-    delay?: number;
-    className?: string;
-}) => (
-    <div className={`gb-reveal ${className ?? ""}`} style={delay ? ({ "--gb-reveal-shift": `${Math.round(delay * 100)}px` } as CSSProperties) : undefined}>
-        {children}
-    </div>
+const NoticeLine = ({ notice }: { notice: Notice }) => (
+  <li className="border-t border-stone-200 first:border-t-0">
+    <a href={notice.url} target="_blank" rel="noopener noreferrer" className={`group block rounded py-3 ${focus}`}>
+      <span className="line-clamp-2 break-words text-base font-semibold leading-snug text-stone-900 group-hover:underline">{notice.title}</span>
+      <span className="mt-1 flex flex-wrap gap-x-3 text-sm text-stone-600">
+        <span>{shortDate(notice.noticeDate)}</span>
+        {notice.type !== "other" && <span className="font-semibold text-stone-900">{noticeTypeLabel(notice.type)}</span>}
+        <span>{notice.sourceName}</span>
+      </span>
+    </a>
+  </li>
 );
 
-// The hero is the largest thing on the first screen, so it must be visible
-// in the very first paint: it only slides up a little with CSS (no fade, no
-// waiting for JavaScript), which keeps Largest Contentful Paint early.
-const HeroIn = ({
-    children,
-    delay = 0,
-    className,
-}: {
-    children: ReactNode;
-    delay?: number;
-    className?: string;
-}) => (
-    <div className={`gb-hero-in ${className ?? ""}`} style={{ animationDelay: `${delay}s` }}>
-        {children}
-    </div>
-);
-
-const SectionHeader = ({
-    index,
-    eyebrow,
-    title,
-    action,
-}: {
-    index: number;
-    eyebrow: string;
-    title: ReactNode;
-    action?: ReactNode;
-}) => (
-    <Reveal className="mb-10 flex flex-col gap-6 sm:mb-14 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-            <p className="mb-4 flex items-center gap-3 text-sm text-stone-400">
-                <span className="font-display text-amber-400">{bnIndex(index)}</span>
-                <span className="h-px w-8 bg-white/20" aria-hidden="true" />
-                {eyebrow}
-            </p>
-            <h2 className="max-w-3xl font-display text-3xl font-bold leading-[1.25] text-stone-50 sm:text-4xl lg:text-5xl lg:leading-[1.2]">
-                {title}
-            </h2>
-        </div>
-        {action}
-    </Reveal>
-);
-
-const TextLink = ({ to, children }: { to: string; children: ReactNode }) => (
-    <Link
-        to={to}
-        className="group inline-flex flex-shrink-0 items-center gap-2 border-b border-white/20 pb-1 text-sm font-semibold text-stone-200 transition-colors duration-200 hover:border-amber-400 hover:text-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-    >
-        {children}
-        <ArrowRight
-            size={15}
-            aria-hidden="true"
-            className="transition-transform duration-200 group-hover:translate-x-1"
-        />
+const JobLine = ({ job }: { job: Notice }) => (
+  <li className="border-t border-stone-200 first:border-t-0">
+    <Link to={`/jobs/${job._id}`} className={`group block rounded py-3 ${focus}`}>
+      <span className="line-clamp-2 break-words text-base font-semibold leading-snug text-stone-900 group-hover:underline">{jobHeadline(job)}</span>
+      <span className="mt-1 flex flex-wrap gap-x-3 text-sm text-stone-600">
+        <span>{employerOf(job)}</span>
+        {!!job.posts && <span className="font-semibold text-stone-900">{bnNumber(job.posts)}টি পদ</span>}
+        {job.deadline && <span>{daysLeft(job.deadline) > 0 ? `${bnNumber(daysLeft(job.deadline))} দিন বাকি` : "আজ শেষ দিন"}</span>}
+      </span>
     </Link>
+  </li>
 );
 
-const primaryButton =
-    "inline-flex items-center justify-center gap-2 rounded-full bg-amber-400 px-7 py-3.5 text-sm font-bold text-stone-950 transition duration-200 hover:bg-amber-300 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200 focus-visible:ring-offset-2 focus-visible:ring-offset-stone-950";
+const LINES = 4;
+// Office letters matter to few students, so they only fill what is left.
+const usefulFirst = (list: Notice[]) => [...list.filter((n) => n.type !== "other"), ...list.filter((n) => n.type === "other")].slice(0, LINES);
 
-const ghostButton =
-    "inline-flex items-center justify-center gap-2 rounded-full border border-white/20 px-7 py-3.5 text-sm font-bold text-stone-100 transition duration-200 hover:border-amber-400 hover:text-amber-400 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400";
+const Fresh = ({ group }: { group: Group }) => {
+  const forJobs = group.value === "job";
+  const notices = useGetNoticesQuery(group.notices, { skip: forJobs });
+  const jobs = useGetJobsQuery({ education: "hsc" }, { skip: !forJobs });
+  const { isFetching, isError, refetch } = forJobs ? jobs : notices;
+  // currentData, not data: never show one group's notices under another's name.
+  const lines = forJobs ? (jobs.currentData?.data.data ?? []).slice(0, LINES) : usefulFirst(notices.currentData?.data.data ?? []);
+  const all = forJobs ? "/jobs" : `/notices?${new URLSearchParams({ ...(group.notices.audience && { for: group.notices.audience }), ...(group.notices.type && { type: group.notices.type }) })}`;
 
-/* ==========================================================================
-   HERO
-   ========================================================================== */
-
-// Same search box as the shop: suggestions while typing, in Bangla or English.
-const HeroSearch = () => (
-    <div className="w-full max-w-xl">
-        <SearchBox id="hero-search" variant="hero" placeholder="বই, লেখক বা বিষয় লিখে খুঁজো" />
+  return (
+    <div className="min-w-0">
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="text-xl font-bold text-stone-900">{forJobs ? "এখন আবেদন চলছে" : "নতুন নোটিশ"}</h2>
+        <Link to={all} className={textLink}>
+          সব দেখো
+        </Link>
+      </div>
+      {/* The height is held, so changing the group doesn't make the page jump. */}
+      <div className="min-h-[23.5rem]" aria-busy={isFetching}>
+        {lines.length > 0 ? (
+          <ul>{lines.map((n) => (forJobs ? <JobLine key={n._id} job={n} /> : <NoticeLine key={n._id} notice={n} />))}</ul>
+        ) : isError ? (
+          <p className="py-3 text-base text-stone-600">
+            লোড হলো না।{" "}
+            <button type="button" onClick={() => refetch()} className={textLink}>
+              আবার চেষ্টা করো
+            </button>
+          </p>
+        ) : isFetching ? (
+          <ul aria-label="লোড হচ্ছে">
+            {Array.from({ length: LINES }, (_, i) => (
+              <li key={i} className="border-t border-stone-200 py-4 first:border-t-0">
+                <span className="block h-4 w-5/6 rounded bg-stone-200" />
+                <span className="mt-3 block h-3 w-2/5 rounded bg-stone-200" />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="py-3 text-base text-stone-600">আপাতত নতুন কিছু নেই।</p>
+        )}
+      </div>
     </div>
+  );
+};
+
+const Start = ({ group, onChoose }: { group: Group; onChoose: (g: Group) => void }) => (
+  <section className={`${container} pb-12 pt-8 sm:pb-16 sm:pt-14`}>
+    <div className="grid gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-end">
+      <div className="min-w-0">
+        <h1 className="font-display text-[2.75rem] font-extrabold leading-[1.1] text-stone-900 sm:text-7xl">তুমি কিসে পড়ো?</h1>
+        <p className="mt-4 max-w-xl text-lg leading-relaxed text-stone-600">SSC, HSC, ভার্সিটি নাকি চাকরির প্রস্তুতি? সিলেক্ট করো, তোমার যা যা লাগবে দেখিয়ে দিচ্ছি।</p>
+      </div>
+      <SearchBox id="home-search" placeholder="কোন বই খুঁজছ?" />
+    </div>
+
+    <div role="group" aria-label="তুমি কিসে পড়ো?" className="mt-6 flex flex-wrap gap-2 sm:mt-8">
+      {GROUPS.map((g) => {
+        const on = g.value === group.value;
+        return (
+          <button
+            key={g.value}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChoose(g)}
+            className={`min-h-12 rounded-xl border px-4 text-base font-semibold transition-colors sm:px-5 sm:text-lg ${focus} ${
+              on ? "border-amber-400 bg-amber-400 text-stone-900" : "border-stone-300 bg-white text-stone-900 hover:border-stone-900"
+            }`}
+          >
+            {g.name}
+          </button>
+        );
+      })}
+    </div>
+
+    <div className="mt-5 grid gap-x-12 gap-y-6 rounded-2xl border border-stone-200 bg-white p-4 sm:p-7 lg:grid-cols-2">
+      <div className="min-w-0 lg:order-2">
+        <h2 className="flex min-h-11 items-center text-xl font-bold text-stone-900">{group.title}</h2>
+        <ul>
+          {group.links.map((l) => (
+            <li key={l.to} className="border-t border-stone-200 first:border-t-0">
+              <Link to={l.to} className={`group flex min-h-[4.5rem] items-center gap-3 rounded py-2 ${focus}`}>
+                <l.icon size={22} aria-hidden="true" className="flex-shrink-0 text-stone-600" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-base font-semibold leading-snug text-stone-900 group-hover:underline">{l.name}</span>
+                  <span className="block text-sm leading-snug text-stone-600">{l.text}</span>
+                </span>
+                <ChevronRight size={18} aria-hidden="true" className="flex-shrink-0 text-stone-500" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <Fresh group={group} />
+    </div>
+  </section>
 );
 
-const HeroSection = () => (
-    <section className="relative overflow-hidden">
-        {/* Soft amber glow; purely decorative. */}
-        <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-40 right-[-10%] h-[36rem] w-[36rem] rounded-full bg-amber-500/10 blur-3xl"
-        />
+/* ── Books ───────────────────────────────────────────────────────────── */
 
-        <div className={`${container} relative pb-16 pt-14 sm:pb-24 sm:pt-20 lg:pt-28`}>
-            <HeroIn>
-                <p className="mb-6 flex items-center gap-3 text-sm text-stone-400 sm:mb-8">
-                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400" aria-hidden="true" />
-                    পুরনো বই ও ডিজিটাল নোটের মার্কেটপ্লেস · বাংলাদেশ
-                </p>
-            </HeroIn>
-
-            <HeroIn delay={0.05}>
-                <h1 className="font-display text-[clamp(2.6rem,9.5vw,7.5rem)] font-extrabold leading-[1.12] tracking-tight text-stone-50">
-                    কম দামে বই কিনো।
-                    <br />
-                    পড়া শেষে{" "}
-                    <span className="text-amber-400">বেচে দাও।</span>
-                </h1>
-            </HeroIn>
-
-            <div className="mt-10 grid gap-10 lg:mt-14 lg:grid-cols-12 lg:gap-12">
-                <HeroIn delay={0.12} className="lg:col-span-6">
-                    <p className="max-w-xl text-base leading-relaxed text-stone-400 sm:text-lg">
-                        গ্রন্থবিলাসে শিক্ষার্থীরা একে অপরের কাছ থেকে পুরনো বই ও নোট
-                        কেনে-বেচে। নতুন বইয়ের খরচ কমাও, আর পড়ে শেষ করা বই থেকে টাকা
-                        ফেরত আনো।
-                    </p>
-                </HeroIn>
-
-                <HeroIn delay={0.18} className="flex flex-col gap-8 lg:col-span-6">
-                    <HeroSearch />
-                    <div className="flex flex-col gap-3 sm:flex-row">
-                        <Link to="/books" className={primaryButton}>
-                            সব বই দেখো
-                            <ArrowRight size={16} aria-hidden="true" />
-                        </Link>
-                        <Link to="/user/add-product" className={ghostButton}>
-                            বই বিক্রি করো
-                        </Link>
-                    </div>
-                </HeroIn>
-            </div>
-
-            <HeroIn delay={0.24}>
-                {/* 1px gaps over a tinted background draw the hairlines, so the
-                    dividers stay correct at every column count. */}
-                <dl className="mt-16 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 sm:mt-24 lg:grid-cols-4">
-                    {heroFacts.map((fact) => (
-                        <div
-                            key={fact.label}
-                            className="flex flex-col-reverse justify-end gap-1 bg-stone-950 p-5 sm:p-7"
-                        >
-                            <dt className="text-sm leading-snug text-stone-500">{fact.label}</dt>
-                            <dd className="font-display text-xl font-bold text-stone-50 sm:text-2xl">
-                                {fact.value}
-                            </dd>
-                        </div>
-                    ))}
-                </dl>
-            </HeroIn>
-        </div>
-    </section>
-);
-
-/* ==========================================================================
-   CATEGORY TICKER
-   ========================================================================== */
-
-/* ==========================================================================
-   STUDENT HUB: one tap to each kind of help
-   ========================================================================== */
-
-const hubLinks = [
-    { to: "/courses", title: "সিলেবাস ও কোর্স", desc: "জাতীয় বিশ্ববিদ্যালয় অনার্সের সব বিভাগের বর্ষভিত্তিক কোর্স ও সিলেবাস।", icon: GraduationCap },
-    { to: "/booklists", title: "কোন বই লাগবে?", desc: "ক্লাস বা বর্ষ বেছে নাও, পুরো বইয়ের তালিকা আর দাম দেখো।", icon: ListChecks },
-    { to: "/questions", title: "প্রশ্ন ব্যাংক", desc: "বোর্ড, বিশ্ববিদ্যালয় ও চাকরির পরীক্ষার বিগত সালের প্রশ্ন।", icon: FileQuestion },
-    { to: "/suggestions", title: "পরীক্ষার সাজেশন", desc: "বিষয়ভিত্তিক সাজেশন, নোট আর PDF, সব ফ্রি।", icon: Lightbulb },
-    { to: "/tools", title: "হিসাবের টুলস", desc: "GPA, CGPA, নম্বর থেকে গ্রেড, চাকরির বয়স হিসাব।", icon: Calculator },
+const categories = [
+  { label: "একাডেমিক", slug: "Academic" },
+  { label: "কল্পকাহিনী", slug: "Fiction" },
+  { label: "বিজ্ঞান", slug: "Science" },
+  { label: "প্রযুক্তি", slug: "Technology" },
+  { label: "সেলফ-হেল্প", slug: "Self-Help" },
+  { label: "ব্যবসা", slug: "Business" },
+  { label: "ধর্মীয়", slug: "Religion" },
+  { label: "শিশুতোষ", slug: "Children" },
 ];
 
-const StudentHubSection = () => (
-    <section aria-labelledby="hub-heading" className="gb-cv border-t border-white/10">
-        <div className={`${container} py-14 sm:py-20`}>
-            <h2 id="hub-heading" className="mb-6 font-display text-2xl font-bold text-stone-50 sm:mb-8 sm:text-3xl">
-                তুমি কী খুঁজছ?
-            </h2>
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                {hubLinks.map(({ to, title, desc, icon: Icon }) => (
-                    <li key={to}>
-                        <Link
-                            to={to}
-                            className="group flex h-full items-start gap-4 rounded-2xl border border-white/10 bg-stone-900/60 p-5 transition-colors duration-200 hover:border-amber-400/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-                        >
-                            <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-amber-400/15 text-amber-400">
-                                <Icon size={24} aria-hidden="true" />
-                            </span>
-                            <span className="min-w-0">
-                                <span className="flex items-center gap-1 font-display text-lg font-bold text-stone-50">
-                                    {title}
-                                    <ArrowUpRight size={16} aria-hidden="true" className="text-stone-500 transition group-hover:text-amber-400" />
-                                </span>
-                                <span className="mt-1 block text-sm leading-relaxed text-stone-400">{desc}</span>
-                            </span>
-                        </Link>
-                    </li>
-                ))}
-            </ul>
-        </div>
-    </section>
-);
+const Book = memo(({ product }: { product: IProduct }) => {
+  const image = product.images?.[0] || "";
+  const original = getOriginalPrice(product);
+  // Some listings point at pictures that are gone; the title stands in.
+  const [failed, setFailed] = useState(false);
 
-const CategoryTicker = () => {
-    // Rendered twice so the CSS loop is seamless; the copy is hidden from
-    // assistive tech.
-    const row = (hidden: boolean) => (
-        <ul
-            aria-hidden={hidden || undefined}
-            className="gb-marquee__track flex flex-shrink-0 items-center"
-        >
-            {categories.map((category) => (
-                <li key={category.slug} className="flex items-center">
-                    <Link
-                        to={`/books?category=${encodeURIComponent(category.slug)}`}
-                        tabIndex={hidden ? -1 : undefined}
-                        className="px-6 font-display text-3xl font-bold text-stone-700 transition-colors duration-200 hover:text-amber-400 sm:px-10 sm:text-5xl"
-                    >
-                        {category.label}
-                    </Link>
-                    <span className="h-2 w-2 rounded-full bg-amber-400/70" aria-hidden="true" />
-                </li>
-            ))}
-        </ul>
-    );
-
-    return (
-        <div className="gb-marquee flex overflow-hidden border-y border-white/10 py-6 sm:py-8">
-            {row(false)}
-            {row(true)}
-        </div>
-    );
-};
-
-/* ==========================================================================
-   RECENT LISTINGS
-   ========================================================================== */
-
-const ProductCard = memo(({ product }: { product: IProduct }) => {
-    const image = product.images?.[0] || "";
-    const originalPrice = getOriginalPrice(product);
-    const outOfStock = isOutOfStock(product);
-    // Some listings point at images that no longer exist; show the plain
-    // tile instead of the browser's broken-image icon.
-    const [imageFailed, setImageFailed] = useState(false);
-
-    return (
-        <article>
-            <Link
-                to={`/products/${product.slug}`}
-                className="group block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-4 focus-visible:ring-offset-stone-950"
-            >
-                <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-stone-900">
-                    {image && !imageFailed && (
-                        <img
-                            onError={() => setImageFailed(true)}
-                            src={optimizeCloudinaryImage(image, 360)}
-                            srcSet={getProductImageSrcSet(image)}
-                            sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 200px"
-                            width={360}
-                            height={480}
-                            loading="lazy"
-                            decoding="async"
-                            alt={product.title}
-                            className={`h-full w-full object-cover transition duration-500 ease-out group-hover:scale-[1.04] ${
-                                outOfStock ? "opacity-40 grayscale" : ""
-                            }`}
-                        />
-                    )}
-
-                    <span className="absolute left-3 top-3 rounded-full bg-stone-950/80 px-2.5 py-1 text-[11px] font-semibold text-stone-200 backdrop-blur">
-                        {outOfStock
-                            ? "স্টক শেষ"
-                            : product.productType === "Digital"
-                              ? "ডিজিটাল"
-                              : product.condition}
-                    </span>
-                </div>
-
-                <h3 className="mt-4 line-clamp-2 text-sm font-semibold leading-snug text-stone-100 transition-colors duration-200 group-hover:text-amber-400">
-                    {product.title}
-                </h3>
-
-                {product.bookMetadata?.author && (
-                    <p className="mt-1 line-clamp-1 text-xs text-stone-500">
-                        {product.bookMetadata.author}
-                    </p>
-                )}
-
-                <p className="mt-2 flex items-baseline gap-2 font-display text-base font-bold text-stone-50">
-                    {formatPrice(product.price.basePrice)}
-                    {originalPrice !== null && (
-                        <span className="text-xs font-normal text-stone-500 line-through">
-                            {formatPrice(originalPrice)}
-                        </span>
-                    )}
-                </p>
-            </Link>
-        </article>
-    );
+  return (
+    <li className="min-w-0">
+      <Link to={`/products/${product.slug}`} className={`group block rounded-xl ${focus}`}>
+        <span className="flex aspect-[3/4] items-center justify-center overflow-hidden rounded-xl bg-stone-200">
+          {image && !failed ? (
+            <img
+              onError={() => setFailed(true)}
+              src={optimizeCloudinaryImage(image, 360)}
+              srcSet={getProductImageSrcSet(image)}
+              sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 180px"
+              width={360}
+              height={480}
+              loading="lazy"
+              decoding="async"
+              alt=""
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <span className="line-clamp-4 p-4 text-center font-display text-lg font-bold leading-snug text-stone-700">{product.title}</span>
+          )}
+        </span>
+        <span className="mt-3 line-clamp-2 break-words text-base font-semibold leading-snug text-stone-900 group-hover:underline">{product.title}</span>
+        <span className="mt-1 flex items-baseline gap-2 font-display text-xl font-bold text-stone-900">
+          {formatPrice(product.price.basePrice)}
+          {original !== null && <s className="text-sm font-normal text-stone-600">{formatPrice(original)}</s>}
+        </span>
+        {isOutOfStock(product) && <span className="text-sm text-stone-600">স্টক শেষ</span>}
+      </Link>
+    </li>
+  );
 });
+Book.displayName = "Book";
 
-ProductCard.displayName = "ProductCard";
+const booksGrid = "mt-6 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-6";
 
-const listingsGrid = "grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-6";
+const Books = () => {
+  const { ref, shouldLoad } = useNearViewport<HTMLElement>();
+  const { data, isLoading, isError, refetch } = useGetProductsQuery({ limit: 6, sortBy: "createdAt", sortOrder: "desc" }, { skip: !shouldLoad });
+  const books: IProduct[] = data?.data?.data ?? [];
+  const total: number = data?.data?.meta?.total ?? 0;
 
-const RecentListingsSection = () => {
-    const { ref, shouldLoad } = useNearViewport<HTMLElement>();
-
-    const { data: productsRes, isLoading, isFetching, isError, refetch } =
-        useGetProductsQuery(
-            { limit: 6, sortBy: "createdAt", sortOrder: "desc" },
-            { skip: !shouldLoad }
-        );
-
-    const recentProducts: IProduct[] = productsRes?.data?.data ?? [];
-    const total: number | undefined = productsRes?.data?.meta?.total;
-
-    const showSkeletons =
-        !shouldLoad || isLoading || (isFetching && recentProducts.length === 0);
-
-    return (
-        <section ref={ref} className={`gb-cv ${container} py-20 sm:py-28`}>
-            <SectionHeader
-                index={3}
-                eyebrow="নতুন সংযোজন"
-                title={
-                    total && total > 6 ? (
-                        <>
-                            এখন তালিকায় আছে{" "}
-                            <span className="text-amber-400">
-                                {BN_NUMBER_FORMATTER.format(total)}টি
-                            </span>{" "}
-                            বই
-                        </>
-                    ) : (
-                        "সদ্য তালিকাভুক্ত বই"
-                    )
-                }
-                action={<TextLink to="/books">সব বই দেখো</TextLink>}
-            />
-
-            {isError ? (
-                <div className="rounded-3xl border border-white/10 px-6 py-12 text-center">
-                    <p className="mb-5 text-stone-400">
-                        নতুন বইগুলো এখন লোড করা যাচ্ছে না।
-                    </p>
-                    <button type="button" onClick={() => refetch()} className={ghostButton}>
-                        আবার চেষ্টা করো
-                    </button>
-                </div>
-            ) : showSkeletons ? (
-                <div aria-label="বই লোড হচ্ছে" className={listingsGrid}>
-                    {Array.from({ length: 6 }).map((_, index) => (
-                        <div key={index} aria-hidden="true">
-                            <div className="aspect-[3/4] animate-pulse rounded-2xl bg-stone-900" />
-                            <div className="mt-4 h-3 w-4/5 rounded bg-stone-900" />
-                            <div className="mt-2 h-3 w-1/3 rounded bg-stone-900" />
-                        </div>
-                    ))}
-                </div>
-            ) : recentProducts.length > 0 ? (
-                <div className={listingsGrid}>
-                    {recentProducts.map((product, i) => (
-                        <Reveal key={product._id} delay={i * 0.05}>
-                            <ProductCard product={product} />
-                        </Reveal>
-                    ))}
-                </div>
-            ) : (
-                <div className="rounded-3xl border border-white/10 px-6 py-12 text-center">
-                    <p className="mb-5 text-stone-400">
-                        এখনো কোনো বই তালিকাভুক্ত হয়নি। প্রথম বইটা তুমিই লিস্ট করো।
-                    </p>
-                    <Link to="/user/add-product" className={primaryButton}>
-                        বই লিস্ট করো
-                    </Link>
-                </div>
-            )}
-        </section>
-    );
+  return (
+    <section ref={ref} className="border-t border-stone-200 bg-white">
+      <div className={`${container} py-14 sm:py-20`}>
+        <h2 className={sectionTitle}>কম দামে বই কিনো, পড়া শেষে বেচে দাও</h2>
+        {isError ? (
+          <p className="mt-6 text-base text-stone-600">
+            বইগুলো লোড হলো না।{" "}
+            <button type="button" onClick={() => refetch()} className={textLink}>
+              আবার চেষ্টা করো
+            </button>
+          </p>
+        ) : !shouldLoad || isLoading ? (
+          <ul aria-label="বই লোড হচ্ছে" className={booksGrid}>
+            {Array.from({ length: 6 }, (_, i) => (
+              <li key={i}>
+                <span className="block aspect-[3/4] rounded-xl bg-stone-200" />
+                <span className="mt-3 block h-4 w-4/5 rounded bg-stone-200" />
+                <span className="mt-3 block h-4 w-1/3 rounded bg-stone-200" />
+              </li>
+            ))}
+          </ul>
+        ) : books.length ? (
+          <ul className={booksGrid}>
+            {books.map((b) => (
+              <Book key={b._id} product={b} />
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-6 text-base text-stone-600">এখনো কোনো বই নেই। প্রথম বইটা তুমিই দাও!</p>
+        )}
+        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <Link to="/books" className={`${primary} px-6`}>
+            {total > 6 ? `সব বই দেখো (${bnNumber(total)}টা)` : "সব বই দেখো"}
+          </Link>
+          <ul className="flex flex-wrap gap-x-5">
+            {categories.map((c) => (
+              <li key={c.slug}>
+                <Link to={`/books?category=${encodeURIComponent(c.slug)}`} className={`inline-flex min-h-11 items-center rounded text-base text-stone-700 hover:text-stone-900 hover:underline ${focus}`}>
+                  {c.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
 };
 
-/* ==========================================================================
-   BENEFITS
-   ========================================================================== */
+/* ── Selling ─────────────────────────────────────────────────────────── */
 
-const BenefitsSection = () => (
-    <section className={`gb-cv ${container} py-20 sm:py-28`}>
-        <SectionHeader
-            index={1}
-            eyebrow="কেন গ্রন্থবিলাস"
-            title={
-                <>
-                    বই কেনাবেচায় তোমার{" "}
-                    <span className="text-amber-400">চারটা সুবিধা</span>
-                </>
-            }
-        />
+const steps = [
+  { title: "অ্যাকাউন্ট খোলো", text: "ইমেইল দিয়ে, একদম ফ্রি।" },
+  { title: "ছবি তুলে পোস্ট করো", text: "বইয়ের ছবি, কন্ডিশন আর দাম দিলেই হলো।" },
+  { title: "টাকা বুঝে নাও", text: "অর্ডার এলে ডেলিভারি আর পেমেন্টের ঝামেলা আমাদের।" },
+];
 
-        <div className="grid border-t border-white/10 md:grid-cols-2">
-            {benefits.map((benefit, i) => (
-                <Reveal
-                    key={benefit.title}
-                    delay={(i % 2) * 0.08}
-                    className={`group border-b border-white/10 py-9 sm:py-12 ${
-                        i % 2 === 0 ? "md:border-r md:pr-12" : "md:pl-12"
-                    }`}
-                >
-                    <span className="font-display text-sm text-stone-600 transition-colors duration-300 group-hover:text-amber-400">
-                        {bnIndex(i + 1)}
-                    </span>
-                    <h3 className="mt-4 font-display text-2xl font-bold leading-snug text-stone-50 sm:text-3xl">
-                        {benefit.title}
-                    </h3>
-                    <p className="mt-3 max-w-md leading-relaxed text-stone-400">
-                        {benefit.desc}
-                    </p>
-                </Reveal>
-            ))}
-        </div>
-    </section>
-);
-
-/* ==========================================================================
-   HOW IT WORKS
-   ========================================================================== */
-
-const HowItWorksSection = () => (
-    <section className="gb-cv border-y border-white/10 bg-stone-900/40">
-        <div className={`${container} py-20 sm:py-28`}>
-            <SectionHeader
-                index={2}
-                eyebrow="কীভাবে কাজ করে"
-                title="তিন ধাপে কেনা, তিন ধাপে বেচা"
-            />
-
-            <div className="grid gap-6 lg:grid-cols-2">
-                {journeys.map((journey, j) => (
-                    <Reveal
-                        key={journey.label}
-                        delay={j * 0.1}
-                        className="flex flex-col rounded-3xl border border-white/10 bg-stone-950 p-7 sm:p-10"
-                    >
-                        <p className="mb-8 inline-flex w-fit items-center rounded-full border border-amber-400/30 px-4 py-1.5 text-sm font-semibold text-amber-400">
-                            {journey.label}
-                        </p>
-
-                        <ol className="flex-1">
-                            {journey.steps.map((step, i) => (
-                                <li
-                                    key={step.title}
-                                    className="flex gap-5 border-t border-white/10 py-6 first:border-t-0 first:pt-0"
-                                >
-                                    <span className="font-display text-sm text-stone-600">
-                                        {bnIndex(i + 1)}
-                                    </span>
-                                    <div>
-                                        <h3 className="font-display text-xl font-bold text-stone-50">
-                                            {step.title}
-                                        </h3>
-                                        <p className="mt-1.5 leading-relaxed text-stone-400">
-                                            {step.desc}
-                                        </p>
-                                    </div>
-                                </li>
-                            ))}
-                        </ol>
-
-                        <div className="mt-4">
-                            <TextLink to={journey.cta.to}>{journey.cta.text}</TextLink>
-                        </div>
-                    </Reveal>
-                ))}
+const Sell = () => (
+  <section className="scheme-fixed bg-stone-900">
+    <div className={`${container} grid gap-x-16 gap-y-10 py-14 sm:py-20 lg:grid-cols-2`}>
+      <div className="min-w-0">
+        <h2 className="break-words font-display text-4xl font-bold leading-snug text-white sm:text-5xl">পুরনো বই বাসায় পড়ে আছে? বেচে দাও!</h2>
+        <p className="mt-4 max-w-md text-lg leading-relaxed text-stone-300">বই পোস্ট করতে কোনো টাকা লাগে না। পেমেন্ট ক্যাশ অন ডেলিভারি বা বিকাশে, ডেলিভারি চার্জ ৳৭০ থেকে।</p>
+        <Link to="/user/add-product" className="mt-7 inline-flex min-h-12 items-center rounded-xl bg-amber-400 px-6 text-base font-semibold text-stone-900 transition-colors hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+          ফ্রিতে বই পোস্ট করো
+        </Link>
+      </div>
+      <ol className="min-w-0">
+        {steps.map((s, i) => (
+          <li key={s.title} className="flex gap-5 border-t border-stone-700 py-5 first:border-t-0 first:pt-0">
+            <span aria-hidden="true" className="w-8 flex-shrink-0 font-display text-4xl font-bold leading-none text-amber-400">{bnNumber(i + 1)}</span>
+            <div>
+              <h3 className="text-xl font-bold leading-snug text-white">{s.title}</h3>
+              <p className="mt-1 text-base leading-relaxed text-stone-300">{s.text}</p>
             </div>
-        </div>
-    </section>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
 );
 
+/* ── Jobs ────────────────────────────────────────────────────────────── */
 
+const JOBS_LINK = "/jobs?sector=govt&education=hsc";
 
-/* ==========================================================================
-   CATEGORIES
-   ========================================================================== */
+const Jobs = () => {
+  const { ref, shouldLoad } = useNearViewport<HTMLElement>();
+  const { data, isError } = useGetJobsQuery({ sector: "govt", education: "hsc" }, { skip: !shouldLoad });
+  const jobs = (data?.data.data ?? []).slice(0, 3);
+  // Nothing open, or the list didn't load: the board above still links to jobs.
+  if (isError || (data && !jobs.length)) return null;
 
-const CategoriesSection = () => (
-    <section className="gb-cv border-t border-white/10">
-        <div className={`${container} py-20 sm:py-28`}>
-            <SectionHeader
-                index={4}
-                eyebrow="অন্বেষণ করো"
-                title="যে ধরনের বই খুঁজছ"
-            />
-
-            <ul className="grid border-t border-white/10 md:grid-cols-2 md:gap-x-12">
-                {categories.map((category, i) => (
-                    <li key={category.slug}>
-                        <Link
-                            to={`/books?category=${encodeURIComponent(category.slug)}`}
-                            className="group flex items-center gap-5 border-b border-white/10 py-5 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 sm:py-6"
-                        >
-                            <span className="font-display text-sm text-stone-600">
-                                {bnIndex(i + 1)}
-                            </span>
-                            <span className="flex-1 font-display text-2xl font-bold text-stone-200 transition duration-300 ease-out group-hover:translate-x-2 group-hover:text-amber-400 sm:text-3xl">
-                                {category.label}
-                            </span>
-                            <ArrowUpRight
-                                size={22}
-                                aria-hidden="true"
-                                className="text-stone-600 transition duration-300 group-hover:rotate-45 group-hover:text-amber-400"
-                            />
-                        </Link>
-                    </li>
-                ))}
-            </ul>
-        </div>
+  return (
+    <section ref={ref} className={`${container} py-14 sm:py-20`}>
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <h2 className={sectionTitle}>HSC পাসেই সরকারি চাকরি</h2>
+        <Link to={JOBS_LINK} className={textLink}>
+          সব সার্কুলার দেখো
+        </Link>
+      </div>
+      {jobs.length ? (
+        <ul className="mt-6 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {jobs.map((j) => (
+            <JobCard key={j._id} job={j} />
+          ))}
+        </ul>
+      ) : (
+        <div className="mt-6 min-h-[24rem]" aria-busy="true" />
+      )}
     </section>
+  );
+};
+
+/* ── Tuition and tools ───────────────────────────────────────────────── */
+
+const Tuition = () => (
+  <section className="border-t border-stone-200 bg-white">
+    <div className={`${container} flex flex-col gap-6 py-12 sm:py-14 lg:flex-row lg:items-center lg:justify-between`}>
+      <div className="min-w-0">
+        <h2 className={sectionTitle}>টিউশনি লাগবে? নাকি টিউটর?</h2>
+        <p className="mt-2 text-lg leading-relaxed text-stone-600">বাসার কাছের টিউশনি দেখো। টিউটর লাগলে ফ্রিতে পোস্ট করো।</p>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <Link to="/tuitions" className={`${primary} px-6`}>
+          টিউশনি দেখো
+        </Link>
+        <Link to="/tuitions/new" className={`${secondary} px-6`}>
+          টিউটর লাগবে
+        </Link>
+      </div>
+    </div>
+  </section>
 );
 
-/* ==========================================================================
-   FREE TOOLS
-   ========================================================================== */
-
-const ToolsSection = () => (
-    <section className="gb-cv border-t border-white/10 bg-stone-900/40">
-        <div className={`${container} py-20 sm:py-28`}>
-            <SectionHeader
-                index={5}
-                eyebrow="ফ্রি টুলস"
-                title="শুধু বই না, পড়াশোনার কাজের জিনিসও"
-                action={<TextLink to="/tools">সব টুলস দেখো</TextLink>}
-            />
-
-            <div className="grid gap-6 md:grid-cols-2">
-                {tools.map((tool, i) => (
-                    <Reveal key={tool.to} delay={(i % 2) * 0.1}>
-                        <Link
-                            to={tool.to}
-                            className="group flex h-full flex-col justify-between gap-10 rounded-3xl border border-white/10 bg-stone-950 p-7 transition-colors duration-300 hover:border-amber-400/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 sm:p-10"
-                        >
-                            <div>
-                                <h3 className="font-display text-2xl font-bold text-stone-50 sm:text-3xl">
-                                    {tool.title}
-                                </h3>
-                                <p className="mt-3 max-w-md leading-relaxed text-stone-400">
-                                    {tool.desc}
-                                </p>
-                            </div>
-                            <span className="inline-flex items-center gap-2 text-sm font-semibold text-stone-300 transition-colors duration-200 group-hover:text-amber-400">
-                                খুলে দেখো
-                                <ArrowUpRight
-                                    size={16}
-                                    aria-hidden="true"
-                                    className="transition-transform duration-300 group-hover:rotate-45"
-                                />
-                            </span>
-                        </Link>
-                    </Reveal>
-                ))}
-            </div>
-        </div>
-    </section>
+const Tools = () => (
+  <section className="border-t border-stone-200">
+    <div className={`${container} py-14 sm:py-20`}>
+      <h2 className={sectionTitle}>
+        <Link to="/tools" className={`inline-block rounded py-1.5 hover:underline ${focus}`}>
+          দরকারি টুলস
+        </Link>
+      </h2>
+      <ul className="mt-4 grid gap-x-12 sm:grid-cols-2">
+        {TOOLS.map((t) => (
+          <li key={t.path} className="border-b border-stone-200">
+            <Link to={t.path} className={`group flex min-h-14 items-center gap-4 rounded py-3 ${focus}`}>
+              <t.icon size={22} aria-hidden="true" className="flex-shrink-0 text-stone-600" />
+              <span className="min-w-0 flex-1 text-lg font-semibold leading-snug text-stone-900 group-hover:underline">{t.title}</span>
+              <ChevronRight size={18} aria-hidden="true" className="flex-shrink-0 text-stone-500" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
 );
 
-/* ==========================================================================
-   CLOSING CTA
-   ========================================================================== */
+const Home = () => {
+  const [group, setGroup] = useState<Group>(readGroup);
+  const choose = (g: Group) => {
+    saveGroup(g);
+    setGroup(g);
+  };
 
-const ClosingSection = () => (
-    <section className="gb-cv relative overflow-hidden border-t border-white/10">
-        <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-48 left-1/2 h-[30rem] w-[50rem] max-w-none -translate-x-1/2 rounded-full bg-amber-500/10 blur-3xl"
-        />
-
-        <div className={`${container} relative py-24 text-center sm:py-36`}>
-            <Reveal>
-                <h2 className="mx-auto max-w-5xl font-display text-[clamp(2rem,6.5vw,5rem)] font-extrabold leading-[1.2] tracking-tight text-stone-50">
-                    তোমার পড়া শেষ বইটা,
-                    <br />
-                    <span className="text-amber-400">কারও পরের সেমিস্টার।</span>
-                </h2>
-            </Reveal>
-
-            <Reveal delay={0.1}>
-                <p className="mx-auto mt-6 max-w-xl leading-relaxed text-stone-400 sm:text-lg">
-                    ফ্রি অ্যাকাউন্ট খুলে আজই প্রথম বইটা লিস্ট করো, অথবা দরকারি বইটা
-                    কম দামে খুঁজে নাও।
-                </p>
-            </Reveal>
-
-            <Reveal delay={0.16} className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
-                <Link to="/user/add-product" className={primaryButton}>
-                    ফ্রিতে বিক্রি শুরু করো
-                    <ArrowRight size={16} aria-hidden="true" />
-                </Link>
-                <Link to="/books" className={ghostButton}>
-                    বই দেখো
-                </Link>
-            </Reveal>
-        </div>
-    </section>
-);
-
-/* ==========================================================================
-   HOME
-   ========================================================================== */
-
-const Home = () => (
-    // scheme-flip: this page is designed dark, so it shows as designed at
-    // night and in its light mirror by day.
-    <main className="scheme-flip bg-stone-950 font-sans text-stone-100 antialiased">
-        <HeroSection />
-        <StudentHubSection />
-        <RecentListingsSection />
-        <CategoryTicker />
-        <BenefitsSection />
-        <HowItWorksSection />
-        <CategoriesSection />
-        <ToolsSection />
-        <ClosingSection />
+  return (
+    <main className="bg-stone-50 font-sans text-stone-900 antialiased">
+      <Start group={group} onChoose={choose} />
+      <Books />
+      <Sell />
+      <Jobs />
+      <Tuition />
+      <Tools />
     </main>
-);
+  );
+};
 
 export default Home;

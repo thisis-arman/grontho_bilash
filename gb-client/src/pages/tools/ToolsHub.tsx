@@ -8,13 +8,12 @@ const ToolsHub = () => {
   return (
   <>
     <header className="mb-10">
-      <p className="mb-3 text-sm font-semibold text-amber-600">ফ্রি স্টুডেন্ট টুলস</p>
+      <p className="mb-3 text-sm font-semibold text-amber-600">একদম ফ্রি</p>
       <h1 className="font-display text-3xl font-bold text-stone-900 sm:text-5xl">
-        পড়াশোনার কাজের টুলস
+        দরকারি টুলস
       </h1>
       <p className="mt-3 max-w-2xl leading-relaxed text-stone-600">
-        সবগুলো টুল ফ্রি, অ্যাকাউন্ট লাগে না। তোমার দেওয়া তথ্য শুধু তোমার
-        ব্রাউজারেই থাকে।
+        সব ফ্রি, অ্যাকাউন্ট খোলার ঝামেলা নেই। তুমি যা লিখবে তা তোমার ডিভাইসেই থাকবে, আমরা দেখি না।
       </p>
     </header>
 
