@@ -10,19 +10,19 @@ const options = <T extends string>(...rows: [T, string, string][]): Option<T>[] 
 
 // Keep the values in sync with gb-server/src/app/modules/tuition/tuition.model.ts.
 export const TUITION_CLASSES = options(
-  ["primary", "প্রাথমিক", "Primary"],
-  ["6", "৬ষ্ঠ শ্রেণি", "Class 6"],
-  ["7", "৭ম শ্রেণি", "Class 7"],
-  ["8", "৮ম শ্রেণি", "Class 8"],
-  ["9", "৯ম শ্রেণি", "Class 9"],
-  ["10", "১০ম শ্রেণি", "Class 10"],
+  ["primary", "প্রাইমারি", "Primary"],
+  ["6", "ক্লাস ৬", "Class 6"],
+  ["7", "ক্লাস ৭", "Class 7"],
+  ["8", "ক্লাস ৮", "Class 8"],
+  ["9", "ক্লাস ৯", "Class 9"],
+  ["10", "ক্লাস ১০", "Class 10"],
   ["hsc", "HSC", "HSC"],
-  ["admission", "ভর্তি পরীক্ষা", "Admission test"],
-  ["university", "বিশ্ববিদ্যালয়", "University"],
+  ["admission", "অ্যাডমিশন", "Admission test"],
+  ["university", "ভার্সিটি", "University"],
   ["other", "অন্যান্য", "Other"]
 );
 export const TUITION_SUBJECTS = options(
-  ["all", "সব বিষয়", "All subjects"],
+  ["all", "সব সাবজেক্ট", "All subjects"],
   ["bangla", "বাংলা", "Bangla"],
   ["english", "ইংরেজি", "English"],
   ["math", "গণিত", "Math"],
@@ -42,7 +42,7 @@ export const TUITION_SUBJECTS = options(
 );
 export const TUITION_MODES = options(
   ["student-home", "শিক্ষার্থীর বাসায়", "Student's home"],
-  ["tutor-place", "টিউটরের কাছে", "Tutor's place"],
+  ["tutor-place", "টিউটরের বাসায়", "Tutor's place"],
   ["online", "অনলাইন", "Online"]
 );
 export const TUITION_TIMES = options(
@@ -51,12 +51,12 @@ export const TUITION_TIMES = options(
   ["afternoon", "বিকেল", "Afternoon"],
   ["evening", "সন্ধ্যা", "Evening"]
 );
-export const TUTOR_PREFERENCES = options(["any", "যেকোনো", "Any"], ["female", "নারী", "Female"], ["male", "পুরুষ", "Male"]);
+export const TUTOR_PREFERENCES = options(["any", "যে কেউ", "Any"], ["female", "নারী", "Female"], ["male", "পুরুষ", "Male"]);
 export const CLASS_GROUPS = options(
-  ["primary", "প্রাথমিক", "Primary"],
-  ["6-10", "৬ষ্ঠ–১০ম", "6 to 10"],
+  ["primary", "প্রাইমারি", "Primary"],
+  ["6-10", "ক্লাস ৬-১০", "6 to 10"],
   ["hsc", "HSC", "HSC"],
-  ["higher", "ভর্তি ও বিশ্ববিদ্যালয়", "Admission & university"]
+  ["higher", "অ্যাডমিশন / ভার্সিটি", "Admission & university"]
 );
 export const REPORT_REASONS = options(
   ["asks-money", "টাকা চাইছে", "Asks for money"],

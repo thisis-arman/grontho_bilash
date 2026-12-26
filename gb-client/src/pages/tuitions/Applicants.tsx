@@ -40,7 +40,7 @@ const Applicants = () => {
         ) : isError ? (
           <ErrorState onRetry={refetch} />
         ) : !list.length ? (
-          <EmptyState icon={Users} title="এখনো কেউ আবেদন করেনি" desc="“টিউটর খুঁজো” তালিকা থেকে পছন্দের টিউটরকে ডাকতে পারো।" action={<Link to="/tuitions?view=tutors" className={btn.primary}>টিউটর খুঁজো</Link>} />
+          <EmptyState icon={Users} title="এখনো কেউ আবেদন করেনি" desc="লিস্ট থেকে পছন্দের টিউটরকে ডাকতে পারো।" action={<Link to="/tuitions?view=tutors" className={btn.primary}>টিউটর খুঁজো</Link>} />
         ) : (
           <ul className="divide-y divide-stone-100">
             {list.map((a) => (
@@ -56,7 +56,7 @@ const Applicants = () => {
                     {a.contactNo && (
                       <p className="rounded-xl bg-emerald-50 px-4 py-3 text-stone-800">
                         দুজনেই এখন একে অপরের নম্বর দেখতে পাচ্ছ: <a href={`tel:${a.contactNo}`} className="font-bold text-emerald-800 underline">{a.contactNo}</a>
-                        <span className="mt-1 block text-sm">প্রথম দেখা পরিবারের কারও সামনে বা খোলা জায়গায় করো।</span>
+                        <span className="mt-1 block text-sm">প্রথম দিন বাসার কাউকে সাথে রেখো।</span>
                       </p>
                     )}
                     {live && (

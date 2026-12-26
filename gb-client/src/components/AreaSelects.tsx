@@ -1,7 +1,7 @@
 import { Area, DISTRICT_OPTIONS, divisionOf, upazilasOf } from "../utils/area";
 
 const base =
-  "block h-11 w-full cursor-pointer rounded-xl border bg-white px-3 text-sm text-stone-900 transition focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-200 disabled:cursor-not-allowed disabled:opacity-60";
+  "block h-11 w-full cursor-pointer rounded-xl border bg-white px-3 text-base text-stone-900 transition focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-200 disabled:cursor-not-allowed disabled:opacity-60";
 
 // District, then upazila. The division follows from the district, so nobody
 // has to pick it.
@@ -20,7 +20,7 @@ const AreaSelects = ({
 }) => (
   <div className="grid grid-cols-2 gap-3">
     <div>
-      <label htmlFor={`${id}-district`} className="mb-1.5 block text-sm font-semibold text-stone-700">জেলা</label>
+      <label htmlFor={`${id}-district`} className="mb-1.5 block text-base font-semibold text-stone-700">জেলা</label>
       <select
         id={`${id}-district`}
         value={value?.district ?? ""}
@@ -37,7 +37,7 @@ const AreaSelects = ({
       </select>
     </div>
     <div>
-      <label htmlFor={`${id}-upazila`} className="mb-1.5 block text-sm font-semibold text-stone-700">
+      <label htmlFor={`${id}-upazila`} className="mb-1.5 block text-base font-semibold text-stone-700">
         উপজেলা
       </label>
       <select

@@ -44,11 +44,11 @@ export const GROUPS: Group[] = [
       attendance,
     ],
   },
-  { value: "madrasa", name: "মাদ্রাসা", title: "মাদ্রাসার স্টুডেন্টদের জন্য", notices: { audience: "madrasa" }, links: [books, attendance, eligibility, tuition] },
+  { value: "madrasa", name: "মাদ্রাসা", title: "মাদ্রাসায় যা যা লাগবে", notices: { audience: "madrasa" }, links: [books, attendance, eligibility, tuition] },
   {
     value: "technical",
     name: "কারিগরি",
-    title: "কারিগরির স্টুডেন্টদের জন্য",
+    title: "কারিগরিতে যা যা লাগবে",
     notices: { audience: "technical" },
     links: [{ to: "/jobs?education=diploma", name: "ডিপ্লোমা পাসে চাকরি", text: "যেটার সময় আগে শেষ, সেটা আগে", icon: BriefcaseBusiness }, books, attendance, tuition],
   },

@@ -13,7 +13,7 @@ import {
   useSaveTutorProfileMutation,
 } from "../../redux/features/tuition/tuitionApi";
 import { getMyArea } from "../../utils/area";
-import { Agree, control, Group, ManyChoices, OneChoice, primary, toNumber } from "./parts";
+import { Agree, control, Group, ManyChoices, OneChoice, phoneProblem, primary, Problem, showFirstProblem, toNumber } from "./parts";
 
 const GENDERS = [
   { value: "female", bn: "নারী" },
@@ -40,20 +40,31 @@ const Form = ({ start }: { start: MyTutorProfile | null }) => {
     listed: start?.listed ?? false,
     adult: false,
   });
+  const [tried, setTried] = useState(false);
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
+
+  const need = (value: string) => (value.trim() ? "" : "এটা লেখো।");
+  const problems = {
+    gender: form.gender ? "" : "একটা বেছে নাও।",
+    institution: need(form.institution),
+    department: need(form.department),
+    level: need(form.level),
+    classes: form.classes.length ? "" : "অন্তত একটা ক্লাস লাগবে।",
+    subjects: form.subjects.length ? "" : "অন্তত একটা সাবজেক্ট লাগবে।",
+    modes: form.modes.length ? "" : "কোথায় পড়াবে, বলো।",
+    area: form.area ? "" : "কোন জেলা, বলো।",
+    contactNo: phoneProblem(form.contactNo),
+    adult: form.adult ? "" : "এখানে টিক দাও।",
+  };
+  const error = (key: keyof typeof problems) => (tried ? problems[key] : "");
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const problem = !form.gender
-      ? "নারী না পুরুষ, বেছে নাও।"
-      : !form.classes.length || !form.subjects.length || !form.modes.length
-        ? "শ্রেণি, বিষয় আর কোথায় পড়াবে, তিনটাই বেছে নাও।"
-        : !form.area
-          ? "জেলা বেছে নাও।"
-          : !form.adult
-            ? "বয়সের ঘরে টিক দাও।"
-            : "";
-    if (problem) return void toast.error(problem);
+    if (Object.values(problems).some(Boolean)) {
+      setTried(true);
+      showFirstProblem();
+      return;
+    }
     try {
       await save({ ...form, about: form.about.trim(), experienceYears: toNumber(form.experienceYears) || 0 } as ProfileInput).unwrap();
       toast.success("প্রোফাইল সেভ হয়েছে।");
@@ -64,46 +75,54 @@ const Form = ({ start }: { start: MyTutorProfile | null }) => {
   };
 
   const text = (key: "institution" | "department" | "level", label: string, placeholder: string, max: number) => (
-    <label className="block text-base font-semibold text-stone-800">
+    <label className="block text-lg font-semibold text-stone-900">
       {label}
-      <input required maxLength={max} value={form[key]} onChange={(e) => set({ [key]: e.target.value })} placeholder={placeholder} className={`${control} mt-2 font-normal`} />
+      <input maxLength={max} value={form[key]} onChange={(e) => set({ [key]: e.target.value })} placeholder={placeholder} aria-invalid={!!error(key)} className={`${control} mt-2 font-normal`} />
+      <Problem text={error(key)} />
     </label>
   );
 
   return (
-    <form onSubmit={submit} className="max-w-2xl space-y-7">
+    <form onSubmit={submit} noValidate className="max-w-2xl space-y-7">
       {start?.status === "rejected" && start.listed && (
-        <p className="rounded-xl bg-red-50 px-4 py-3 text-red-800">প্রোফাইল তালিকায় ওঠেনি{start.rejectReason ? `: ${start.rejectReason}` : "।"} ঠিক করে আবার সেভ করো।</p>
+        <p className="rounded-xl bg-red-50 px-4 py-3 text-red-800">প্রোফাইল লিস্টে ওঠেনি{start.rejectReason ? `: ${start.rejectReason}` : "।"} ঠিক করে আবার সেভ করো।</p>
       )}
-      <Group label="তুমি" hint="কিছু পোস্টে নারী বা পুরুষ টিউটর চাওয়া হয়। না বললে সেগুলোতে আবেদন করা যাবে না।">
+      <Group label="তুমি নারী না পুরুষ?" error={error("gender")} hint="কেউ কেউ শুধু নারী বা শুধু পুরুষ টিউটর চায়। না বললে ওগুলোতে আবেদন করতে পারবে না।">
         <OneChoice options={GENDERS} value={form.gender} onChange={(gender) => set({ gender })} />
       </Group>
       <div className="grid gap-4 sm:grid-cols-2">
-        {text("institution", "প্রতিষ্ঠান", "যেমন: চট্টগ্রাম কলেজ", 100)}
-        {text("department", "বিভাগ", "যেমন: গণিত", 80)}
-        {text("level", "কোন বর্ষে বা কী পাস", "যেমন: অনার্স ৩য় বর্ষ", 60)}
-        <label className="block text-base font-semibold text-stone-800">
-          কত বছর পড়াচ্ছ
+        {text("institution", "কোথায় পড়ো বা পড়েছ?", "যেমন: চট্টগ্রাম কলেজ", 100)}
+        {text("department", "কোন ডিপার্টমেন্ট?", "যেমন: গণিত", 80)}
+        {text("level", "কোন ইয়ারে, বা কী পাস?", "যেমন: অনার্স ৩য় বর্ষ", 60)}
+        <label className="block text-lg font-semibold text-stone-900">
+          কত বছর ধরে পড়াচ্ছ?
           <input inputMode="numeric" value={form.experienceYears} onChange={(e) => set({ experienceYears: e.target.value })} placeholder="নতুন হলে ০" className={`${control} mt-2 font-normal`} />
         </label>
       </div>
-      <Group label="কোন শ্রেণি পড়াবে"><ManyChoices options={TUITION_CLASSES} value={form.classes} onChange={(classes) => set({ classes })} /></Group>
-      <Group label="কোন বিষয় পড়াবে"><ManyChoices options={TUITION_SUBJECTS} value={form.subjects} onChange={(subjects) => set({ subjects })} /></Group>
-      <Group label="কোথায় পড়াবে"><ManyChoices options={TUITION_MODES} value={form.modes} onChange={(modes) => set({ modes })} /></Group>
-      <AreaSelects id="tutor-area" value={form.area} onChange={(area) => set({ area })} />
-      <label className="block text-base font-semibold text-stone-800">
-        নিজের কথা (ইচ্ছা হলে)
+      <Group label="কোন কোন ক্লাস পড়াবে?" error={error("classes")}><ManyChoices options={TUITION_CLASSES} value={form.classes} onChange={(classes) => set({ classes })} /></Group>
+      <Group label="কোন কোন সাবজেক্ট?" error={error("subjects")}><ManyChoices options={TUITION_SUBJECTS} value={form.subjects} onChange={(subjects) => set({ subjects })} /></Group>
+      <Group label="কোথায় পড়াবে?" error={error("modes")}><ManyChoices options={TUITION_MODES} value={form.modes} onChange={(modes) => set({ modes })} /></Group>
+      <div>
+        <AreaSelects id="tutor-area" value={form.area} onChange={(area) => set({ area })} />
+        <Problem text={error("area")} />
+      </div>
+      <label className="block text-lg font-semibold text-stone-900">
+        নিজের সম্পর্কে কিছু বলবে? (না লিখলেও চলবে)
         <textarea rows={3} maxLength={400} value={form.about} onChange={(e) => set({ about: e.target.value })} className={`${control} mt-2 !h-auto py-2 font-normal`} />
       </label>
-      <label className="block text-base font-semibold text-stone-800">
+      <label className="block text-lg font-semibold text-stone-900">
         মোবাইল নম্বর
-        <input required type="tel" autoComplete="tel" value={form.contactNo} onChange={(e) => set({ contactNo: e.target.value })} placeholder="01XXXXXXXXX" className={`${control} mt-2 font-normal`} />
-        <span className="mt-1.5 block text-sm font-normal text-stone-600">যে তোমাকে বেছে নেবে সে দেখবে। প্রোফাইল যাচাই করতে আমরাও দেখব।</span>
+        <input type="tel" autoComplete="tel" value={form.contactNo} onChange={(e) => set({ contactNo: e.target.value })} placeholder="01XXXXXXXXX" aria-invalid={!!error("contactNo")} className={`${control} mt-2 font-normal`} />
+        <Problem text={error("contactNo")} />
+        <span className="mt-2 block text-base font-normal text-stone-600">সবাই দেখবে না। শুধু যে তোমাকে বেছে নেবে সে দেখবে, আর প্রোফাইল দেখার সময় আমরা।</span>
       </label>
       <Agree checked={form.listed} onChange={(listed) => set({ listed })}>
-        “টিউটর খুঁজো” তালিকায় আমাকে দেখাও। সবাই আমার নাম, প্রতিষ্ঠান আর এলাকা দেখতে পাবে, নম্বর নয়।
+        টিউটরদের লিস্টে আমাকে দেখাও। সবাই আমার নাম, কোথায় পড়ি আর এলাকা দেখবে, নম্বর দেখবে না।
       </Agree>
-      <Agree checked={form.adult} onChange={(adult) => set({ adult })}>আমার বয়স ১৮ বা তার বেশি।</Agree>
+      <div>
+        <Agree checked={form.adult} onChange={(adult) => set({ adult })}>আমার বয়স ১৮ বা তার বেশি।</Agree>
+        <Problem text={error("adult")} />
+      </div>
       <button type="submit" disabled={isLoading} className={primary}>{isLoading ? "সেভ হচ্ছে..." : "প্রোফাইল সেভ করো"}</button>
     </form>
   );
@@ -113,7 +132,7 @@ const TutorProfileForm = () => {
   const { data, isLoading, isError, refetch } = useGetMyTutorProfileQuery(undefined, { refetchOnMountOrArgChange: true });
   return (
     <div>
-      <PageHeader title="টিউটর প্রোফাইল" desc="টিউশনিতে আবেদন করলে এই প্রোফাইলটা যাবে।" />
+      <PageHeader title="টিউটর প্রোফাইল" desc="আবেদন করলে এটাই ওরা দেখবে।" />
       <Panel>{isLoading ? <LoadingRows rows={4} /> : isError ? <ErrorState onRetry={refetch} /> : <Form start={data?.data ?? null} />}</Panel>
     </div>
   );

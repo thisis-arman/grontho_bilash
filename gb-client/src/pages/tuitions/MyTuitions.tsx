@@ -22,7 +22,7 @@ const postState = (p: MyPost): { tone: "green" | "amber" | "red" | "stone"; labe
   return p.open ? { tone: "green", label: "চালু" } : { tone: "stone", label: "সময় শেষ" };
 };
 const APPLICATION_STATE: Record<MyApplication["state"], { tone: "green" | "amber" | "stone"; label: string }> = {
-  waiting: { tone: "amber", label: "উত্তরের অপেক্ষায়" },
+  waiting: { tone: "amber", label: "এখনো জানায়নি" },
   chosen: { tone: "green", label: "তোমাকে বেছে নিয়েছে" },
   closed: { tone: "stone", label: "আর চালু নেই" },
 };
@@ -52,17 +52,17 @@ const MyTuitions = () => {
     <div className="space-y-6">
       <PageHeader
         title="আমার টিউশনি"
-        desc="তোমার পোস্ট আর তোমার আবেদন, দুটোই এখানে।"
+        desc="তোমার পোস্ট আর আবেদন, সব এখানে।"
         action={
           <>
             <Link to="/user/tutor-profile" className={btn.secondary}>টিউটর প্রোফাইল</Link>
-            <Link to="/tuitions/new" className={btn.primary}>টিউটর চেয়ে পোস্ট</Link>
+            <Link to="/tuitions/new" className={btn.primary}>টিউটর চেয়ে পোস্ট দাও</Link>
           </>
         }
       />
 
       {invites.length > 0 && (
-        <Panel title="তোমাকে আবেদন করতে বলেছে" flush>
+        <Panel title="তোমাকে ডেকেছে" flush>
           <ul className="divide-y divide-stone-100">
             {invites.map((p) => (
               <li key={p._id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
@@ -96,7 +96,7 @@ const MyTuitions = () => {
                 {a.poster && (
                   <p className="mt-3 rounded-xl bg-emerald-50 px-4 py-3 text-stone-800">
                     {a.poster.name}: <a href={`tel:${a.poster.contactNo}`} className="font-bold text-emerald-800 underline">{a.poster.contactNo}</a>
-                    <span className="mt-1 block text-sm">প্রথম দেখা পরিবারের কারও সামনে বা খোলা জায়গায় করো। আগে টাকা দিও না।</span>
+                    <span className="mt-1 block text-sm">প্রথম দিন কাউকে সাথে রেখো, বা খোলা জায়গায় দেখা করো। আগে টাকা দিও না।</span>
                   </p>
                 )}
                 <button type="button" onClick={() => setConfirm({ kind: "withdraw", id: a.post._id })} className={`${btn.secondary} mt-3`}>আবেদন তুলে নাও</button>
@@ -112,7 +112,7 @@ const MyTuitions = () => {
         ) : posts.isError ? (
           <ErrorState onRetry={posts.refetch} />
         ) : !mine.length ? (
-          <EmptyState icon={Presentation} title="কোনো পোস্ট নেই" desc="টিউটর লাগলে পোস্ট দাও। কোনো ফি নেই।" />
+          <EmptyState icon={Presentation} title="কোনো পোস্ট নেই" desc="টিউটর লাগলে পোস্ট দাও। কোনো টাকা লাগে না।" />
         ) : (
           <ul className="divide-y divide-stone-100">
             {mine.map((p) => {
@@ -127,7 +127,7 @@ const MyTuitions = () => {
                   {p.status === "rejected" && <p className="mt-2 text-sm text-red-700">{p.rejectReason || "তথ্য ঠিক করে আবার জমা দাও।"}</p>}
                   <div className="mt-3 flex flex-wrap gap-2">
                     {(p.applicants > 0 || p.status === "published") && (
-                      <Link to={`/user/tuitions/${p._id}`} className={p.applicants ? btn.primary : btn.secondary}>{p.applicants ? `${bnNumber(p.applicants)}টি আবেদন দেখো` : "টিউটর ডাকো"}</Link>
+                      <Link to={`/user/tuitions/${p._id}`} className={p.applicants ? btn.primary : btn.secondary}>{p.applicants ? `${bnNumber(p.applicants)}টা আবেদন দেখো` : "টিউটর ডাকো"}</Link>
                     )}
                     {!p.chosen && (
                       <Link to={`/tuitions/${p._id}/edit`} className={btn.secondary}>{p.status === "closed" || (p.status === "published" && !p.open) ? "আবার চালু করো" : "বদলাও"}</Link>

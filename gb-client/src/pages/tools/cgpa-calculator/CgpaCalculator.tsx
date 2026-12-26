@@ -69,7 +69,7 @@ const loadState = (): SavedState => {
 
 const studentFields: { key: keyof StudentInfo; label: string; placeholder: string; required?: boolean }[] = [
   { key: 'name', label: 'তোমার নাম', placeholder: 'যেমন Arman Hossain', required: true },
-  { key: 'studentId', label: 'স্টুডেন্ট আইডি / রোল', placeholder: 'ঐচ্ছিক' },
+  { key: 'studentId', label: 'শিক্ষার্থী আইডি / রোল', placeholder: 'ঐচ্ছিক' },
   { key: 'institution', label: 'শিক্ষাপ্রতিষ্ঠান', placeholder: 'ঐচ্ছিক' },
   { key: 'program', label: 'বিভাগ / প্রোগ্রাম', placeholder: 'যেমন BBA in Accounting' },
   { key: 'session', label: 'সেশন', placeholder: 'যেমন 2020-2021' },
