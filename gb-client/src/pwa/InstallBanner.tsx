@@ -49,7 +49,7 @@ const InstallBanner = () => {
     <div
       role="dialog"
       aria-label="গ্রন্থবিলাস অ্যাপ ইনস্টল করো"
-      className="scheme-fixed fixed inset-x-3 bottom-3 z-50 mx-auto max-w-md rounded-2xl border border-white/10 bg-stone-900 p-4 text-white shadow-2xl sm:inset-x-auto sm:right-5 sm:bottom-5"
+      className="scheme-fixed fixed inset-x-3 bottom-[4.75rem] z-50 mx-auto max-w-md rounded-2xl border border-white/10 bg-stone-900 p-4 text-white shadow-2xl sm:inset-x-auto sm:right-5 lg:bottom-5"
       style={{ marginBottom: "env(safe-area-inset-bottom)" }}
     >
       <div className="flex items-start gap-3">

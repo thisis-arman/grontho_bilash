@@ -2,37 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import {
-  ShoppingCart,
-  LogOut,
-  LogIn,
-  Home,
-  BookOpen,
-  Lightbulb,
-  Newspaper,
-  Calculator,
-  LayoutDashboard,
-  User,
-  ListChecks,
-  FileQuestion,
-  GraduationCap,
-  Grid3x3,
-  Languages,
-  BellRing,
-  BriefcaseBusiness,
-  Presentation,
-} from "lucide-react";
+import { ShoppingCart, LogOut, LogIn, User } from "lucide-react";
 
-import {
-  Navbar,
-  NavBody,
-  NavItems,
-  MobileNav,
-  NavbarButton,
-  MobileNavHeader,
-  MobileNavToggle,
-  MobileNavMenu,
-} from "../components/ui/resizable-navbar";
+import { Navbar, NavBody, NavItems, NavbarButton } from "../components/ui/resizable-navbar";
+import { MobileNav } from "./MobileNav";
+import { BOOKS, JOBS, STUDY, TUITIONS, type MenuLink } from "./menu";
 
 import { signOut, selectCurrentUser, TUser } from "../redux/features/auth/authSlice";
 import { useAppDispatch, useAppSelector } from "../redux/hooks";
@@ -42,36 +16,19 @@ import ThemeToggle from "../theme/ThemeToggle";
 
 const toggleClass = "text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800";
 
+const withIcon = ({ name, link, icon: Icon }: MenuLink) => ({ name, link, icon: <Icon size={16} /> });
+
 // ─── Public nav links (rendered via the resizable-navbar's NavItems) ───────
+const [notices, ...otherStudy] = STUDY;
 const publicNav = [
-  { name: "হোম", link: "/", icon: <Home size={18} /> },
-  { name: "বই", link: "/books", icon: <BookOpen size={18} /> },
-  { name: "টিউশনি", link: "/tuitions", icon: <Presentation size={18} /> },
-  {
-    name: "পড়াশোনা",
-    link: "/booklists",
-    icon: <Lightbulb size={18} />,
-    children: [
-      { name: "নোটিশ", link: "/notices", icon: <BellRing size={16} /> },
-      { name: "চাকরির সার্কুলার", link: "/jobs", icon: <BriefcaseBusiness size={16} /> },
-      { name: "সিলেবাস ও কোর্স", link: "/courses", icon: <GraduationCap size={16} /> },
-      { name: "কোন বই লাগবে?", link: "/booklists", icon: <ListChecks size={16} /> },
-      { name: "প্রশ্ন ব্যাংক", link: "/questions", icon: <FileQuestion size={16} /> },
-      { name: "পরীক্ষার সাজেশন", link: "/suggestions", icon: <Lightbulb size={16} /> },
-      { name: "HSC ICT: কোন অধ্যায় আগে", link: "/chapters/hsc-ict", icon: <Grid3x3 size={16} /> },
-      { name: "IELTS প্রস্তুতি", link: "/blogs?category=IELTS", icon: <Languages size={16} /> },
-      { name: "ব্লগ ও বই রিভিউ", link: "/blogs", icon: <Newspaper size={16} /> },
-    ],
-  },
+  { name: "হোম", link: "/" },
+  { name: BOOKS.name, link: BOOKS.link },
+  { name: TUITIONS.name, link: TUITIONS.link },
+  { name: "পড়াশোনা", link: "/booklists", children: [notices, JOBS, ...otherStudy].map(withIcon) },
   {
     name: "টুলস",
     link: "/tools",
-    icon: <Calculator size={18} />,
-    children: TOOLS.map((tool) => ({
-      name: tool.title,
-      link: tool.path,
-      icon: <tool.icon size={16} />,
-    })),
+    children: TOOLS.map((tool) => ({ name: tool.title, link: tool.path, icon: <tool.icon size={16} /> })),
   },
 ];
 
@@ -79,25 +36,12 @@ export function Nav() {
   const user = useAppSelector(selectCurrentUser) as TUser;
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
-  const location = useLocation();
 
   const bagCount = useAppSelector(cartCount);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-
-  // Close mobile menu on route change
-  useEffect(() => {
-    setIsMobileMenuOpen(false);
-  }, [location.pathname]);
 
   const handleLogout = () => {
     dispatch(signOut());
-    setIsMobileMenuOpen(false);
     navigate("/");
-  };
-
-  const isActive = (path: string) => {
-    if (path === "/" && location.pathname !== "/") return false;
-    return location.pathname.startsWith(path);
   };
 
   // Account menu items (desktop only).
@@ -161,111 +105,14 @@ export function Nav() {
             )}
           </div>
         </NavBody>
-
-        {/* ── Mobile ── */}
-        <MobileNav>
-          <MobileNavHeader>
-            <a href="/" className="flex items-center gap-2 cursor-pointer">
-              <img
-                src="/logo-96.png"
-              width={32}
-              height={32}
-                alt="Grontho Bilash"
-                className="h-7 w-auto object-contain"
-              />
-              <span className="font-bold text-lg text-neutral-900 dark:text-neutral-50 tracking-tight">
-                Grontho<span className="text-yellow-500">Bilash</span>
-              </span>
-            </a>
-            <div className="flex items-center gap-2">
-              <ThemeToggle className={toggleClass} />
-              <CartIcon />
-              <MobileNavToggle isOpen={isMobileMenuOpen} onClick={() => setIsMobileMenuOpen((v) => !v)} />
-            </div>
-          </MobileNavHeader>
-
-          <MobileNavMenu isOpen={isMobileMenuOpen} onClose={() => setIsMobileMenuOpen(false)}>
-            {publicNav.map((item) => (
-              <div key={item.link} className="w-full">
-                <Link
-                  to={item.link}
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className={`flex items-center gap-3 w-full px-2 py-2 rounded-xl text-base font-semibold transition-colors ${isActive(item.link)
-                    ? "text-yellow-600 bg-yellow-50 dark:bg-yellow-500/10"
-                    : "text-neutral-700 dark:text-neutral-300"
-                    }`}
-                >
-                  {item.icon}
-                  {item.name}
-                </Link>
-
-                {/* Sub-links (the individual tools), indented under the parent. */}
-                {"children" in item && item.children && (
-                  <div className="mt-1 ml-4 border-l border-neutral-200 pl-3 dark:border-neutral-800">
-                    {item.children.map((child) => (
-                      <Link
-                        key={child.link}
-                        to={child.link}
-                        onClick={() => setIsMobileMenuOpen(false)}
-                        className={`flex items-center gap-2.5 w-full px-2 py-2 rounded-lg text-sm font-medium transition-colors ${location.pathname === child.link
-                          ? "text-yellow-600"
-                          : "text-neutral-600 dark:text-neutral-400"
-                          }`}
-                      >
-                        {child.icon}
-                        {child.name}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-
-            {user && (
-              <Link
-                to={dashboardHome}
-                onClick={() => setIsMobileMenuOpen(false)}
-                className={`flex items-center gap-3 w-full px-2 py-2 rounded-xl text-base font-semibold transition-colors ${(location.pathname.startsWith('/user') || location.pathname.startsWith('/admin'))
-                  ? "text-yellow-600 bg-yellow-50 dark:bg-yellow-500/10"
-                  : "text-neutral-700 dark:text-neutral-300"
-                  }`}
-              >
-                <LayoutDashboard size={18} />
-                ড্যাশবোর্ড
-              </Link>
-            )}
-
-            <div className="flex w-full flex-col gap-3 pt-3 mt-1 border-t border-neutral-100 dark:border-neutral-800">
-              {user ? (
-                <>
-                  <NavbarButton
-                    href="/user/add-product"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    variant="primary"
-                    className="w-full"
-                  >
-                    বিক্রি করো
-                  </NavbarButton>
-                  <NavbarButton onClick={handleLogout} variant="secondary" className="w-full flex items-center justify-center gap-2">
-                    <LogOut size={16} />
-                    লগ আউট
-                  </NavbarButton>
-                </>
-              ) : (
-                <NavbarButton
-                  href="/login"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  variant="primary"
-                  className="w-full flex items-center justify-center gap-2"
-                >
-                  <LogIn size={16} />
-                  সাইন ইন
-                </NavbarButton>
-              )}
-            </div>
-          </MobileNavMenu>
-        </MobileNav>
       </Navbar>
+      <MobileNav
+        signedIn={!!user}
+        dashboard={dashboardHome}
+        profile={profilePath}
+        bagCount={bagCount}
+        onLogout={handleLogout}
+      />
     </div>
   );
 }
