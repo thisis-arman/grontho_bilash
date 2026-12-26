@@ -2,7 +2,7 @@ import httpStatus from "http-status";
 import { Types } from "mongoose";
 import AppError from "../../errors/AppError";
 import { escapeRegex, pageMeta, pageParams, readingMinutes, uniqueSlug } from "../../utils/content";
-import { BlogModel, TBlog } from "./blog.model";
+import { BLOG_CATEGORIES, BlogModel, TBlog } from "./blog.model";
 import { GB_GUIDES } from "./data/guides";
 
 type BlogInput = Partial<Omit<TBlog, "author" | "views" | "isDeleted" | "readingTime" | "publishedAt">>;
@@ -104,7 +104,8 @@ const getPublishedBySlug = async (slug: string) => {
   const blog = await BlogModel.findOneAndUpdate(
     { slug, status: "published", isDeleted: false },
     { $inc: { views: 1 } },
-    { new: true }
+    // A visit is not an edit: leave updatedAt alone.
+    { new: true, timestamps: false }
   ).populate("author", AUTHOR_FIELDS);
 
   if (!blog) throw new AppError(httpStatus.NOT_FOUND, "Post not found");
@@ -171,7 +172,14 @@ const importGuides = async (authorId: string) => {
 const getPublishedPage = (slug: string) =>
   BlogModel.findOne({ slug, status: "published", isDeleted: false }).populate<{ author: { name?: string } | null }>("author", AUTHOR_FIELDS).lean();
 
+// Categories that have at least one published post, for the reader's filter.
+const usedCategories = async () => {
+  const used = new Set<string>(await BlogModel.distinct("category", { status: "published", isDeleted: false }));
+  return BLOG_CATEGORIES.filter((name) => used.has(name));
+};
+
 export const blogService = {
+  usedCategories,
   importGuides,
   getPublishedPage,
   createBlog,

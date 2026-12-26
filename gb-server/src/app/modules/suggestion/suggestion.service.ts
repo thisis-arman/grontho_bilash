@@ -132,7 +132,7 @@ const getPublishedBySlug = async (slug: string, kind?: unknown) => {
   const item = await SuggestionModel.findOneAndUpdate(
     { ...PUBLIC_FILTER, ...kindFilter(kind), slug },
     { $inc: { views: 1 } },
-    { new: true }
+    { new: true, timestamps: false }
   );
   if (!item) throw new AppError(httpStatus.NOT_FOUND, "Suggestion not found");
 

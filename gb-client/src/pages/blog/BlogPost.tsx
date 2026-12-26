@@ -1,16 +1,16 @@
 import { useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Clock, Eye, Link2, Star } from "lucide-react";
+import { ChevronDown, ChevronLeft, Link2, Star } from "lucide-react";
 import { toast } from "sonner";
-import Markdown from "../../components/content/Markdown";
+import Markdown, { headingId } from "../../components/content/Markdown";
+import { backLink, container, focus, sectionTitle, textLink } from "../../components/ui/page";
 import { useGetBlogPostQuery } from "../../redux/features/content/contentApi";
 import { usePageMeta } from "../../utils/usePageMeta";
 import { articleJsonLd, faqFromMarkdown, faqJsonLd } from "../../utils/structuredData";
-import { authorName, formatPostDate, PostCard } from "./BlogList";
-import { bnNumber } from "../../i18n/labels";
+import { authorName, formatPostDate, PostRow } from "./BlogList";
+import { blogCategoryLabel, bnNumber } from "../../i18n/labels";
 
-const shareClass =
-  "inline-flex h-10 items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-sm font-semibold text-stone-700 transition hover:border-stone-400";
+const shareClass = `inline-flex min-h-12 items-center gap-2 rounded-xl border border-stone-300 bg-white px-4 text-base font-semibold text-stone-800 transition-colors hover:border-stone-900 ${focus}`;
 
 const ShareButtons = ({ title }: { title: string }) => {
   const url = window.location.href;
@@ -34,28 +34,40 @@ const ShareButtons = ({ title }: { title: string }) => {
             .catch(() => toast.error("লিংক কপি করা যায়নি"))
         }
       >
-        <Link2 size={15} aria-hidden="true" /> লিংক কপি করো
+        <Link2 size={18} aria-hidden="true" /> লিংক কপি করো
       </button>
     </div>
   );
 };
 
-const CATEGORY_BN: Record<string, string> = {
-  "Book Review": "বই রিভিউ",
-  "Study Tips": "পড়াশোনার টিপস",
-  "Exam Preparation": "পরীক্ষার প্রস্তুতি",
-  Career: "ক্যারিয়ার",
-  "Student Life": "শিক্ষার্থী জীবন",
-  Guides: "গাইড",
-  "Platform News": "গ্রন্থবিলাসের খবর",
-  IELTS: "IELTS",
+// The "## " headings of a post, for its contents list.
+const contentsOf = (source = "") => {
+  let inCode = false;
+  return source.split("\n").flatMap((line) => {
+    if (line.startsWith("```")) inCode = !inCode;
+    const title = !inCode && /^##\s+(.+)$/.exec(line.trim())?.[1];
+    return title ? [title.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[*_`]/g, "").trim()] : [];
+  });
 };
+
+const Contents = ({ items }: { items: string[] }) => (
+  <ul>
+    {items.map((title) => (
+      <li key={title}>
+        <a href={`#${headingId(title)}`} className={`flex min-h-11 items-center rounded py-1.5 text-base leading-snug text-stone-700 hover:text-stone-950 hover:underline ${focus}`}>
+          {title}
+        </a>
+      </li>
+    ))}
+  </ul>
+);
 
 const BlogPost = () => {
   const { slug = "" } = useParams();
   const { data, isLoading, isError, error } = useGetBlogPostQuery(slug);
   const post = data?.data.post;
   const related = data?.data.related ?? [];
+  const contents = contentsOf(post?.content);
   const faq = post ? faqFromMarkdown(post.content) : [];
 
   // The page may have arrived server-rendered (gb-server blog.page.ts); tell
@@ -90,10 +102,11 @@ const BlogPost = () => {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-16" aria-busy="true">
-        <div className="h-4 w-32 animate-pulse rounded bg-stone-200" />
-        <div className="mt-4 h-10 w-full animate-pulse rounded bg-stone-200" />
-        <div className="mt-8 aspect-[16/9] animate-pulse rounded-3xl bg-stone-200" />
+      <div className="min-h-screen bg-stone-50">
+        <div className={`${container} pt-12`} aria-busy="true">
+          <div className="h-10 w-4/5 animate-pulse rounded bg-stone-200 motion-reduce:animate-none" />
+          <div className="mt-4 h-5 w-3/5 animate-pulse rounded bg-stone-200 motion-reduce:animate-none" />
+        </div>
       </div>
     );
   }
@@ -101,14 +114,14 @@ const BlogPost = () => {
   if (isError || !post) {
     const notFound = (error as { status?: number })?.status === 404;
     return (
-      <div className="mx-auto max-w-xl px-4 py-24 text-center">
-        <h1 className="font-display text-3xl font-bold text-stone-900">{notFound ? "পোস্টটা পাওয়া যায়নি" : "কিছু একটা সমস্যা হয়েছে"}</h1>
-        <p className="mt-2 text-stone-600">
-          {notFound ? "পোস্টটা হয়তো সরানো হয়েছে বা আর প্রকাশিত নেই।" : "পোস্টটা লোড করা যায়নি। আবার চেষ্টা করো।"}
-        </p>
-        <Link to="/blogs" className="mt-6 inline-flex rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-semibold text-white">
-          ব্লগে ফিরে যাও
-        </Link>
+      <div className="min-h-screen bg-stone-50 font-sans">
+        <div className={`${container} py-16`}>
+          <h1 className={sectionTitle}>{notFound ? "লেখাটা পাওয়া যায়নি" : "লেখাটা আসেনি"}</h1>
+          <p className="mb-3 mt-2 text-lg text-stone-600">{notFound ? "হয়তো সরানো হয়েছে, বা লিংকে ভুল আছে।" : "নেট ঠিক আছে কিনা দেখে পেজটা আবার খোলো।"}</p>
+          <Link to="/blogs" className={textLink}>
+            সব লেখা দেখো
+          </Link>
+        </div>
       </div>
     );
   }
@@ -116,106 +129,90 @@ const BlogPost = () => {
   const review = post.category === "Book Review" ? post.bookReview : undefined;
   const rating = review?.rating ?? 0;
 
+  const showContents = contents.length > 2;
+
   return (
-    <article className="bg-white font-sans">
-      <header className="mx-auto max-w-3xl px-4 pt-10 sm:px-6 lg:pt-14">
-        <Link to="/blogs" className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-500 hover:text-stone-900">
-          <ArrowLeft size={16} aria-hidden="true" /> সব পোস্ট
-        </Link>
-        <p className="mt-6 text-sm font-semibold text-amber-700">
-          <Link to={`/blogs?category=${encodeURIComponent(post.category)}`} className="hover:underline">
-            {CATEGORY_BN[post.category] ?? post.category}
+    <div className="min-h-screen bg-stone-50 font-sans">
+      <article className={`${container} pb-16 pt-6 sm:pt-8 lg:grid lg:grid-cols-[minmax(0,46rem)_minmax(0,1fr)] lg:gap-x-16`}>
+        <header className="lg:col-span-2">
+          <Link to="/blogs" className={backLink}>
+            <ChevronLeft size={18} aria-hidden="true" /> সব লেখা
           </Link>
-        </p>
-        <h1 className="mt-2 font-display text-3xl font-bold leading-tight text-stone-900 sm:text-5xl sm:leading-[1.15]">{post.title}</h1>
-        {post.excerpt && <p className="mt-4 text-lg leading-relaxed text-stone-600 sm:text-xl">{post.excerpt}</p>}
-        <p className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-stone-500">
-          {authorName(post) && <span className="font-semibold text-stone-900">{authorName(post)}</span>}
-          <span>{formatPostDate(post.publishedAt)}</span>
-          {post.updatedAt && formatPostDate(post.updatedAt) !== formatPostDate(post.publishedAt) && (
-            <span>হালনাগাদ: {formatPostDate(post.updatedAt)}</span>
+          <h1 className="mt-1 max-w-4xl break-words font-display text-3xl font-extrabold leading-tight text-stone-900 sm:text-5xl">{post.title}</h1>
+          {post.excerpt && <p className="mt-3 max-w-3xl text-lg leading-relaxed text-stone-600">{post.excerpt}</p>}
+          <p className="mt-3 flex flex-wrap items-center gap-x-4 text-base text-stone-600">
+            <Link to={`/blogs?category=${encodeURIComponent(post.category)}`} className={textLink}>
+              {blogCategoryLabel(post.category)}
+            </Link>
+            {authorName(post) && <span>{authorName(post)}</span>}
+            <span>{formatPostDate(post.publishedAt)}</span>
+            <span>পড়তে {bnNumber(post.readingTime)} মিনিট</span>
+          </p>
+        </header>
+
+        <div className="min-w-0">
+          {post.coverImage && <img src={post.coverImage} alt="" className="mt-6 h-auto w-full rounded-2xl border border-stone-200 bg-stone-100" />}
+
+          {showContents && (
+            <details className="group mt-6 border-y border-stone-200 lg:hidden">
+              <summary className={`flex min-h-12 cursor-pointer list-none items-center justify-between rounded text-base font-bold text-stone-900 [&::-webkit-details-marker]:hidden ${focus}`}>
+                এই লেখায় কী কী আছে
+                <ChevronDown size={20} aria-hidden="true" className="group-open:rotate-180" />
+              </summary>
+              <nav aria-label="এই লেখায় কী কী আছে" className="pb-3">
+                <Contents items={contents} />
+              </nav>
+            </details>
           )}
-          <span className="flex items-center gap-1">
-            <Clock size={14} aria-hidden="true" /> {bnNumber(post.readingTime)} মিনিটে পড়া
-          </span>
-          <span className="flex items-center gap-1">
-            <Eye size={14} aria-hidden="true" /> {bnNumber(post.views.toLocaleString("en-IN"))}
-          </span>
-        </p>
-      </header>
 
-      {post.coverImage && (
-        <div className="mx-auto mt-8 max-w-5xl px-4 sm:px-6">
-          <img src={post.coverImage} alt="" className="aspect-[16/9] w-full rounded-3xl bg-stone-100 object-cover" />
-        </div>
-      )}
-
-      <div className="mx-auto max-w-3xl px-4 pb-16 sm:px-6">
-        {review && (review.bookTitle || rating > 0) && (
-          <aside className="mt-10 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-amber-800">যে বইয়ের রিভিউ</p>
-              {review.bookTitle && <p className="mt-1 font-display text-lg font-bold text-stone-900">{review.bookTitle}</p>}
-              {review.bookAuthor && <p className="text-sm text-stone-600">লেখক: {review.bookAuthor}</p>}
-            </div>
-            <div className="flex flex-col items-start gap-2 sm:items-end">
+          {review && (review.bookTitle || rating > 0) && (
+            <aside className="mt-6 border-y border-stone-200 py-4">
+              {review.bookTitle && <p className="font-display text-xl font-bold text-stone-900">{review.bookTitle}</p>}
+              {review.bookAuthor && <p className="text-base text-stone-600">লেখক: {review.bookAuthor}</p>}
               {rating > 0 && (
-                <p className="flex items-center gap-0.5" role="img" aria-label={`৫-এর মধ্যে ${bnNumber(rating)} রেটিং`}>
+                <p className="mt-2 flex items-center gap-0.5" role="img" aria-label={`৫-এর মধ্যে ${bnNumber(rating)} রেটিং`}>
                   {[1, 2, 3, 4, 5].map((n) => (
-                    <Star
-                      key={n}
-                      size={18}
-                      aria-hidden="true"
-                      className={n <= rating ? "fill-amber-400 text-amber-400" : "text-amber-200"}
-                    />
+                    <Star key={n} size={20} aria-hidden="true" className={n <= rating ? "fill-amber-400 text-amber-500" : "text-stone-300"} />
                   ))}
                 </p>
               )}
               {review.bookTitle && (
-                <Link
-                  to={`/books?search=${encodeURIComponent(review.bookTitle)}`}
-                  className="text-sm font-semibold text-amber-800 underline-offset-4 hover:underline"
-                >
-                  গ্রন্থবিলাসে বইটা খুঁজো →
+                <Link to={`/books?search=${encodeURIComponent(review.bookTitle)}`} className={textLink}>
+                  বইটা এখানে আছে কিনা দেখো
                 </Link>
               )}
-            </div>
-          </aside>
-        )}
+            </aside>
+          )}
 
-        <div className="mt-6">
           <Markdown>{post.content ?? ""}</Markdown>
+
+          <div className="mt-10 border-t border-stone-200 pt-6">
+            <p className="mb-3 text-lg font-bold text-stone-900">কাজে লাগলে বন্ধুদেরও পাঠাও</p>
+            <ShareButtons title={post.title} />
+          </div>
         </div>
 
-        {post.tags.length > 0 && (
-          <ul className="mt-10 flex flex-wrap gap-2">
-            {post.tags.map((tag) => (
-              <li key={tag} className="rounded-full bg-stone-100 px-3 py-1 text-sm text-stone-600">
-                #{tag}
-              </li>
-            ))}
-          </ul>
+        {showContents && (
+          <nav aria-labelledby="post-contents" className="mt-6 hidden max-h-[calc(100vh-7rem)] self-start overflow-y-auto border-l border-stone-200 pl-6 lg:sticky lg:top-24 lg:block">
+            <p id="post-contents" className="mb-1 text-base font-bold text-stone-900">
+              এই লেখায় কী কী আছে
+            </p>
+            <Contents items={contents} />
+          </nav>
         )}
-
-        <div className="mt-10 flex flex-col gap-3 border-t border-stone-200 pt-8 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm font-semibold text-stone-900">পোস্টটা শেয়ার করো</p>
-          <ShareButtons title={post.title} />
-        </div>
-      </div>
+      </article>
 
       {related.length > 0 && (
-        <section className="border-t border-stone-200 bg-stone-50">
-          <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
-            <h2 className="mb-8 font-display text-2xl font-bold text-stone-900">{post.category} থেকে আরও পোস্ট</h2>
-            <div className="grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
-              {related.map((item) => (
-                <PostCard key={item._id} post={item} />
-              ))}
-            </div>
-          </div>
+        <section className={`${container} pb-20`}>
+          <h2 className={sectionTitle}>এগুলোও পড়তে পারো</h2>
+          <ul className="mt-3 border-t border-stone-200">
+            {related.map((item) => (
+              <PostRow key={item._id} post={item} />
+            ))}
+          </ul>
         </section>
       )}
-    </article>
+    </div>
   );
 };
 

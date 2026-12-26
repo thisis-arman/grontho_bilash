@@ -123,3 +123,16 @@ export const PROGRAM_LABELS: Record<string, string> = {
   BBA: "বিবিএ (অনার্স)",
 };
 export const programLabel = (value?: string | null) => pick(PROGRAM_LABELS, value);
+
+// Same names as gb-server blogs/blog.page.ts.
+export const BLOG_CATEGORY_LABELS: Record<string, string> = {
+  "Book Review": "বই রিভিউ",
+  "Study Tips": "পড়ার টিপস",
+  "Exam Preparation": "পরীক্ষার প্রিপারেশন",
+  Career: "ক্যারিয়ার",
+  "Student Life": "ক্যাম্পাস লাইফ",
+  Guides: "গাইড",
+  "Platform News": "গ্রন্থবিলাসের খবর",
+  IELTS: "IELTS",
+};
+export const blogCategoryLabel = (value?: string | null) => pick(BLOG_CATEGORY_LABELS, value);

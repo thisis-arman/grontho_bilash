@@ -82,8 +82,9 @@ export const contentApi = baseApi.injectEndpoints({
       query: (params) => ({ url: "/blogs", params: clean(params ?? {}) }),
       providesTags: ["Blogs"],
     }),
-    getBlogCategories: builder.query<Envelope<string[]>, void>({
-      query: () => "/blogs/categories",
+    // used: only categories that have a published post.
+    getBlogCategories: builder.query<Envelope<string[]>, { used?: boolean } | void>({
+      query: (arg) => ({ url: "/blogs/categories", params: arg?.used ? { used: 1 } : {} }),
     }),
     getBlogPost: builder.query<Envelope<{ post: BlogPost; related: BlogPost[] }>, string>({
       query: (slug) => `/blogs/slug/${encodeURIComponent(slug)}`,

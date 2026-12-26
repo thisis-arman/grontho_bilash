@@ -136,7 +136,7 @@ const availabilityFor = async (slug: string, books: TBookList["books"]) => {
 };
 
 const getPublishedBySlug = async (slug: string) => {
-  const list = await BookListModel.findOneAndUpdate({ ...PUBLIC_FILTER, slug }, { $inc: { views: 1 } }, { new: true })
+  const list = await BookListModel.findOneAndUpdate({ ...PUBLIC_FILTER, slug }, { $inc: { views: 1 } }, { new: true, timestamps: false })
     .select("-author")
     .lean();
   if (!list) throw new AppError(httpStatus.NOT_FOUND, "বইয়ের তালিকাটি পাওয়া যায়নি");

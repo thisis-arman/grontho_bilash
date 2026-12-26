@@ -21,7 +21,11 @@ router.get(
   catchAsync(async (req, res) => ok(res, await blogService.listPublished(req.query), "Posts fetched"))
 );
 
-router.get("/categories", (_req, res) => ok(res, BLOG_CATEGORIES, "Categories fetched"));
+// Every category for the editor; ?used=1 leaves out the empty ones.
+router.get(
+  "/categories",
+  catchAsync(async (req, res) => ok(res, req.query.used ? await blogService.usedCategories() : BLOG_CATEGORIES, "Categories fetched"))
+);
 
 router.get(
   "/slug/:slug",

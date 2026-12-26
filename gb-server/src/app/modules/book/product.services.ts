@@ -417,7 +417,7 @@ const getProductBySlugFromDb = async (slug: string) => {
   const product = await ProductModel.findOneAndUpdate(
     { slug, isDeleted: false, isPublished: true },
     { $inc: { viewCount: 1 } },              // auto-increment views on fetch
-    { new: true }
+    { new: true, timestamps: false }
   );
 
   if (!product) throw new AppError(httpStatus.NOT_FOUND, "Product not found");

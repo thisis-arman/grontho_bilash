@@ -72,14 +72,14 @@ md.use({
         : `<ul class="my-5 list-disc space-y-2 pl-6 text-stone-700 marker:text-amber-500">${items}</ul>`;
     },
     blockquote({ tokens }: Tokens.Blockquote) {
-      return `<blockquote class="my-6 border-l-4 border-amber-400 bg-amber-50/60 py-1 pl-5 pr-3 italic text-stone-700">${this.parser.parse(tokens)}</blockquote>`;
+      return `<blockquote class="my-6 border-l-4 border-amber-400 bg-amber-50/60 py-1 pl-5 pr-3 text-stone-700">${this.parser.parse(tokens)}</blockquote>`;
     },
     table(token: Tokens.Table) {
       const head = token.header.map((c) => `<th class="px-4 py-2.5 font-semibold">${this.parser.parseInline(c.tokens)}</th>`).join("");
       const rows = token.rows
         .map((row) => `<tr>${row.map((c) => `<td class="border-t border-stone-100 px-4 py-2.5 text-stone-700">${this.parser.parseInline(c.tokens)}</td>`).join("")}</tr>`)
         .join("");
-      return `<div class="my-6 overflow-x-auto rounded-xl border border-stone-200"><table class="w-full text-left text-sm"><thead class="bg-stone-50 text-stone-600"><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
+      return `<div class="my-6 overflow-x-auto rounded-xl border border-stone-200"><table class="w-full text-left text-base"><thead class="bg-stone-50 text-stone-600"><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
     },
     hr() {
       return `<hr class="my-10 border-stone-200">`;
@@ -87,7 +87,7 @@ md.use({
     image({ href, text }: Tokens.Image) {
       if (!/^https?:\/\//.test(href)) return "";
       return `<figure class="my-8"><img src="${escapeHtml(href)}" alt="${escapeHtml(text ?? "")}" loading="lazy" class="w-full rounded-2xl bg-stone-100">${
-        text ? `<figcaption class="mt-2 text-center text-sm text-stone-500">${escapeHtml(text)}</figcaption>` : ""
+        text ? `<figcaption class="mt-2 text-center text-base text-stone-600">${escapeHtml(text)}</figcaption>` : ""
       }</figure>`;
     },
   },
@@ -128,10 +128,10 @@ type PagePost = {
 
 const CATEGORY_BN: Record<string, string> = {
   "Book Review": "বই রিভিউ",
-  "Study Tips": "পড়াশোনার টিপস",
-  "Exam Preparation": "পরীক্ষার প্রস্তুতি",
+  "Study Tips": "পড়ার টিপস",
+  "Exam Preparation": "পরীক্ষার প্রিপারেশন",
   Career: "ক্যারিয়ার",
-  "Student Life": "শিক্ষার্থী জীবন",
+  "Student Life": "ক্যাম্পাস লাইফ",
   Guides: "গাইড",
   "Platform News": "গ্রন্থবিলাসের খবর",
   IELTS: "IELTS",
@@ -193,12 +193,10 @@ export const blogPageHtml = (shell: string, post: PagePost) => {
 
   const article = `<main class="bg-stone-50">
   <article class="mx-auto max-w-3xl px-5 py-12 sm:py-16">
-    <nav aria-label="অবস্থান" class="mb-6 text-sm text-stone-500"><a href="/" class="hover:text-stone-900">হোম</a> › <a href="/blogs" class="hover:text-stone-900">ব্লগ</a> › <span>${escapeHtml(CATEGORY_BN[post.category] ?? post.category)}</span></nav>
-    <h1 class="font-display text-3xl font-bold leading-tight text-stone-900 sm:text-5xl">${escapeHtml(post.title)}</h1>
+    <nav aria-label="অবস্থান" class="mb-6 text-base text-stone-600"><a href="/" class="hover:text-stone-900">হোম</a> › <a href="/blogs" class="hover:text-stone-900">ব্লগ</a> › <span>${escapeHtml(CATEGORY_BN[post.category] ?? post.category)}</span></nav>
+    <h1 class="break-words font-display text-3xl font-extrabold leading-tight text-stone-900 sm:text-5xl">${escapeHtml(post.title)}</h1>
     ${post.excerpt ? `<p class="mt-5 text-lg leading-relaxed text-stone-600">${escapeHtml(post.excerpt)}</p>` : ""}
-    <p class="mt-6 flex flex-wrap gap-x-3 gap-y-1 text-sm text-stone-500"><span class="font-semibold text-stone-900">${escapeHtml(authorName)}</span><span>প্রকাশ: ${bnDate(post.publishedAt)}</span>${
-      post.updatedAt ? `<span>হালনাগাদ: ${bnDate(post.updatedAt)}</span>` : ""
-    }${post.readingTime ? `<span>${post.readingTime} মিনিটে পড়া</span>` : ""}</p>
+    <p class="mt-6 flex flex-wrap gap-x-3 gap-y-1 text-base text-stone-600"><span class="font-semibold text-stone-900">${escapeHtml(authorName)}</span><span>প্রকাশ: ${bnDate(post.publishedAt)}</span>${post.readingTime ? `<span>পড়তে ${post.readingTime.toLocaleString("bn-BD")} মিনিট</span>` : ""}</p>
     ${post.coverImage ? `<img src="${attr(post.coverImage)}" alt="" class="mt-8 w-full rounded-3xl bg-stone-100">` : ""}
     <div class="mt-8 break-words text-base sm:text-[1.0625rem]">${renderMarkdown(post.content)}</div>
   </article>
