@@ -35,11 +35,6 @@ router.post(
   async (req, res): Promise<void> => {
     try {
       const path = req.file?.path;
-      console.log(11,
-        config.cloudinary_api_secret,
-        config.cloudinary_api_key,
-        config.cloudinary_cloud_name,
-      );
       if (!path) {
         res.status(400).json({ error: "Image file is required." });
         return;

@@ -4,6 +4,7 @@ import router from "./modules/routers";
 import express from "express";
 import globalErrorHandler from "./middlewares/globalErrorHandler";
 import notFound from "./middlewares/NotFound";
+import publicCache from "./middlewares/publicCache";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
@@ -13,36 +14,8 @@ const app: Application = express();
 // Behind Vercel's proxy: without this every visitor shares one rate-limit bucket.
 app.set("trust proxy", 1);
 
-// Security Middlewares
-app.use(helmet());
-
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 1000,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    success: false,
-    message: "অনেক বেশি অনুরোধ এসেছে। ১৫ মিনিট পরে আবার চেষ্টা করো।",
-  },
-});
-app.use(limiter);
-
-// Tighter limit on endpoints that can be brute-forced or used to spam email.
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 30,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    success: false,
-    message: "অনেকবার চেষ্টা করা হয়েছে। ১৫ মিনিট পরে আবার চেষ্টা করো।",
-  },
-});
-
-app.use(express.json({ limit: "1mb" }));
-app.use(cookieParser());
-
+// First, so that every answer carries the CORS headers. A "too many requests"
+// answer without them shows up in the browser as a confusing CORS error.
 const allowedOrigins = [
   "http://localhost:5173",
   "http://localhost:3000",
@@ -69,17 +42,52 @@ const corsOptions = {
   credentials: true,
   methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization"],
+  // Browsers may remember the permission instead of asking before each call.
+  maxAge: 86400,
 };
 
 app.use(cors(corsOptions));
 
 app.options("*", cors(corsOptions));
 
+// Security Middlewares
+app.use(helmet());
+
+// Mobile operators put many phones behind one address, so this is generous.
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5000,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "অনেক বেশি অনুরোধ এসেছে। ১৫ মিনিট পরে আবার চেষ্টা করো।",
+  },
+});
+app.use(limiter);
+
+// Tighter limit on endpoints that can be brute-forced or used to spam email.
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  // Staying signed in and signing out are not guesses at a password.
+  skip: (req) => /\/(refresh-token|logout)$/.test(req.path),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "অনেকবার চেষ্টা করা হয়েছে। ১৫ মিনিট পরে আবার চেষ্টা করো।",
+  },
+});
+
+app.use(express.json({ limit: "1mb" }));
+app.use(cookieParser());
+
 app.use("/api/v1/auth", authLimiter);
 app.use("/api/v1/otp", authLimiter);
 app.use("/api/v1/users/register", authLimiter);
 
-app.use("/api/v1", router);
+app.use("/api/v1", publicCache, router);
 
 app.get("/", (req: Request, res: Response) => {
   res.status(200).json({

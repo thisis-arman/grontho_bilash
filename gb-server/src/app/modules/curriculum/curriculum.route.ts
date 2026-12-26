@@ -21,7 +21,7 @@ const searchLimiter = rateLimit({ windowMs: 60_000, max: 120, standardHeaders: t
 router.get(
   "/",
   catchAsync(async (_req, res) => {
-    res.set("Cache-Control", "public, max-age=300, s-maxage=300");
+    res.set("Cache-Control", "public, max-age=300, s-maxage=300, stale-while-revalidate=600");
     ok(res, await curriculumService.listPublished(), "Departments");
   })
 );
@@ -29,7 +29,7 @@ router.get(
 router.get(
   "/official-links",
   catchAsync(async (_req, res) => {
-    res.set("Cache-Control", "public, max-age=3600, s-maxage=3600");
+    res.set("Cache-Control", "public, max-age=3600, s-maxage=3600, stale-while-revalidate=600");
     ok(res, curriculumService.officialLinks(), "Official links");
   })
 );
@@ -43,7 +43,7 @@ router.get(
 router.get(
   "/slug/:slug",
   catchAsync(async (req, res) => {
-    res.set("Cache-Control", "public, max-age=300, s-maxage=300");
+    res.set("Cache-Control", "public, max-age=300, s-maxage=300, stale-while-revalidate=600");
     ok(res, await curriculumService.getBySlug(req.params.slug), "Department");
   })
 );

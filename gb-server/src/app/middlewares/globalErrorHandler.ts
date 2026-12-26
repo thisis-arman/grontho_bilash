@@ -73,6 +73,9 @@ const globalErrorHandler: ErrorRequestHandler = (err, req, res, next) => {
 
   if (res.headersSent) return next(err);
 
+  // A failed answer must never be kept and shown to the next visitor.
+  res.set("Cache-Control", "no-store");
+
   // ultimate return
   res.status(statusCode).json({
     success: false,

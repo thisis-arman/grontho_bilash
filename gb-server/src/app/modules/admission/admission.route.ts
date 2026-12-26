@@ -30,7 +30,7 @@ const statusSchema = z.object({
 router.get(
   "/",
   catchAsync(async (_req, res) => {
-    res.set("Cache-Control", "public, max-age=60, s-maxage=300");
+    res.set("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=600");
     ok(res, await AdmissionUnitModel.find({ status: "published" }).sort("order").select("-status -createdAt -updatedAt -__v").lean(), "Units");
   })
 );

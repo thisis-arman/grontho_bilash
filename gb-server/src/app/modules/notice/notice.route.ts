@@ -43,7 +43,7 @@ const statusSchema = z.object({
 router.get(
   "/",
   catchAsync(async (req, res) => {
-    res.set("Cache-Control", "public, max-age=60, s-maxage=120");
+    res.set("Cache-Control", "public, max-age=60, s-maxage=120, stale-while-revalidate=600");
     ok(res, await noticeService.listPublished(req.query), "Notices");
   })
 );
@@ -51,7 +51,7 @@ router.get(
 router.get(
   "/jobs",
   catchAsync(async (req, res) => {
-    res.set("Cache-Control", "public, max-age=60, s-maxage=120");
+    res.set("Cache-Control", "public, max-age=60, s-maxage=120, stale-while-revalidate=600");
     ok(res, await noticeService.listJobs(req.query), "Jobs");
   })
 );

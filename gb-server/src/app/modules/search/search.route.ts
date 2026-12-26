@@ -35,7 +35,7 @@ router.get(
   "/popular",
   limited(60),
   catchAsync(async (_req, res) => {
-    res.set("Cache-Control", "public, max-age=600, s-maxage=600");
+    res.set("Cache-Control", "public, max-age=600, s-maxage=600, stale-while-revalidate=600");
     sendResponse(res, { statusCode: 200, success: true, message: "Popular searches", data: await searchService.popular() });
   })
 );

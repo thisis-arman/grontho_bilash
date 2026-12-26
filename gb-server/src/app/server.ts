@@ -9,7 +9,12 @@ const RETRY_MS = 2000;
 // attempt fails, so that one is retried here.
 const connect = async (): Promise<void> => {
   try {
-    await mongoose.connect(config.database_url as string, { serverSelectionTimeoutMS: 8000 });
+    await mongoose.connect(config.database_url as string, {
+      serverSelectionTimeoutMS: 8000,
+      // Vercel may run several copies of the server, and the free database
+      // allows 500 connections in total. The default is 100 for each copy.
+      maxPoolSize: 10,
+    });
   } catch (error) {
     console.error("Failed to connect to MongoDB, trying again", error);
     setTimeout(connect, RETRY_MS);

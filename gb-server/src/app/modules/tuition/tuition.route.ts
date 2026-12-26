@@ -93,7 +93,7 @@ const run = (handler: Handler, statusCode = 200) =>
     sendResponse(res, { statusCode, success: true, message: "OK", data });
   });
 const cached: (handler: Handler) => Handler = (handler) => async (req, res) => {
-  if (!req.headers.authorization) res.set("Cache-Control", "public, max-age=30, s-maxage=60");
+  if (!req.headers.authorization) res.set("Cache-Control", "public, max-age=30, s-maxage=60, stale-while-revalidate=60");
   return handler(req, res);
 };
 

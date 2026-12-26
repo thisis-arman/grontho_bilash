@@ -12,7 +12,7 @@ import { jwtDecode } from "jwt-decode";
 import { API_BASE_URL } from "../../config/api";
 
 
-const baseQuery = fetchBaseQuery({
+const send = fetchBaseQuery({
   baseUrl: API_BASE_URL,
   credentials: "include",
   prepareHeaders: (headers, { getState }) => {
@@ -24,6 +24,27 @@ const baseQuery = fetchBaseQuery({
     return headers;
   },
 });
+
+// Mobile data drops often. Reading something again is harmless, so a GET that
+// got no answer, or a "server busy" one, is tried twice more. Anything that
+// changes data is sent once, so an order can never be placed twice.
+const RETRY_AFTER_MS = [600, 2000];
+const isTemporary = (status: FetchBaseQueryError["status"]) =>
+  status === "FETCH_ERROR" || status === "TIMEOUT_ERROR" || status === 502 || status === 503 || status === 504;
+
+const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (args, api, extraOptions) => {
+  const request = typeof args === "string" ? { url: args } : args;
+  if ((request.method ?? "GET").toUpperCase() !== "GET") return send(request, api, extraOptions);
+
+  const get = { timeout: 15000, ...request };
+  let result = await send(get, api, extraOptions);
+  for (const wait of RETRY_AFTER_MS) {
+    if (!result.error || !isTemporary(result.error.status) || api.signal.aborted) break;
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    result = await send(get, api, extraOptions);
+  }
+  return result;
+};
 
 
 // A 401 on a request that carried a token means the session expired (or the
@@ -62,6 +83,8 @@ const baseQueryWithSessionCheck: BaseQueryFn<
 export const baseApi = createApi({
     reducerPath: "baseApi",
     baseQuery: baseQueryWithSessionCheck,
+    // Load again by itself when the connection comes back.
+    refetchOnReconnect: true,
     tagTypes: ["Books", "Users", "Orders", "Blogs", "Suggestions", "BookLists", "Alerts", "SearchInsights", "Curriculum", "Library", "Notices", "Admission", "Tuitions"],
     endpoints: () => ({})
 });

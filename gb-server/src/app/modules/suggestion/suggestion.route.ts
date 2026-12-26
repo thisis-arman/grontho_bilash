@@ -35,7 +35,7 @@ router.get(
 router.get(
   "/hub",
   catchAsync(async (req, res) => {
-    res.set("Cache-Control", "public, max-age=120, s-maxage=300");
+    res.set("Cache-Control", "public, max-age=120, s-maxage=300, stale-while-revalidate=600");
     ok(res, await suggestionService.getHub(req.query.kind), "Hub");
   })
 );
