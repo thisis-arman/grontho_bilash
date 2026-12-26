@@ -28,7 +28,7 @@ import {
 const PHONE_PATTERN = "\\+\\d{11,19}";
 
 const ROLE_LABELS: Record<string, string> = { user: "সদস্য", admin: "অ্যাডমিন" };
-const ACCOUNT_STATUS_LABELS: Record<string, string> = { active: "সক্রিয়", blocked: "ব্লক করা" };
+const ACCOUNT_STATUS_LABELS: Record<string, string> = { active: "চালু আছে", blocked: "ব্লক করা" };
 
 const PasswordInput = ({ name, autoComplete }: { name: string; autoComplete: string }) => {
     const [visible, setVisible] = useState(false);
@@ -40,13 +40,13 @@ const PasswordInput = ({ name, autoComplete }: { name: string; autoComplete: str
                 required
                 minLength={6}
                 autoComplete={autoComplete}
-                className={`${inputClass} pr-11`}
+                className={`${inputClass} pr-14`}
             />
             <button
                 type="button"
                 onClick={() => setVisible((v) => !v)}
                 aria-label={visible ? "পাসওয়ার্ড লুকাও" : "পাসওয়ার্ড দেখাও"}
-                className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-stone-400 hover:text-stone-700"
+                className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-stone-500 hover:text-stone-700"
             >
                 {visible ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
             </button>
@@ -81,9 +81,9 @@ const ProfilePage = () => {
                     contactNo: String(form.get("contactNo")).trim(),
                 },
             }).unwrap();
-            toast.success("প্রোফাইল আপডেট হয়েছে");
+            toast.success("সেভ হয়েছে");
         } catch (error) {
-            toast.error(errorMessage(error, "প্রোফাইল আপডেট করা যায়নি"));
+            toast.error(errorMessage(error, "সেভ করা যায়নি"));
         }
     };
 
@@ -137,7 +137,7 @@ const ProfilePage = () => {
 
     return (
         <>
-            <PageHeader title="প্রোফাইল" desc="তোমার অ্যাকাউন্টের তথ্য আর নিরাপত্তা।" />
+            <PageHeader title="প্রোফাইল" desc="নাম, ফোন নম্বর আর পাসওয়ার্ড।" />
 
             <div className="grid gap-6 lg:grid-cols-3 lg:items-start">
                 <Panel className="lg:col-span-1">
@@ -146,32 +146,32 @@ const ProfilePage = () => {
                             {profile.name?.charAt(0)?.toUpperCase() || "U"}
                         </span>
                         <p className="mt-4 break-words font-display text-xl font-bold text-stone-900">{profile.name}</p>
-                        <p className="break-all text-sm text-stone-500">{profile.email}</p>
+                        <p className="break-all text-base text-stone-500">{profile.email}</p>
                         <div className="mt-3 flex flex-wrap justify-center gap-1.5">
                             <Badge tone="amber">{ROLE_LABELS[profile.role] ?? profile.role}</Badge>
                             <Badge tone={profile.status === "active" ? "green" : "red"}>{ACCOUNT_STATUS_LABELS[profile.status] ?? profile.status}</Badge>
                         </div>
                     </div>
-                    <dl className="mt-6 space-y-3 border-t border-stone-100 pt-5 text-sm">
+                    <dl className="mt-6 space-y-3 border-t border-stone-100 pt-5 text-base">
                         <div className="flex justify-between gap-3">
                             <dt className="text-stone-500">ফোন</dt>
                             <dd className="font-medium text-stone-900">{profile.contactNo}</dd>
                         </div>
                         <div className="flex justify-between gap-3">
-                            <dt className="text-stone-500">সদস্য হয়েছ</dt>
+                            <dt className="text-stone-500">অ্যাকাউন্ট খুলেছ</dt>
                             <dd className="font-medium text-stone-900">{formatDateBn(profile.createdAt)}</dd>
                         </div>
                     </dl>
                 </Panel>
 
                 <div className="space-y-6 lg:col-span-2">
-                    <Panel title="ব্যক্তিগত তথ্য">
+                    <Panel title="নাম আর ফোন">
                         <form onSubmit={handleSave} className="space-y-4">
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <Field label="পুরো নাম">
                                     <input name="name" required defaultValue={profile.name} autoComplete="name" className={inputClass} />
                                 </Field>
-                                <Field label="ফোন নম্বর" hint="দেশের কোডসহ লেখো, যেমন +8801712345678">
+                                <Field label="ফোন নম্বর" hint="শুরুতে +88 দাও, যেমন +8801712345678">
                                     <input
                                         name="contactNo"
                                         type="tel"
@@ -184,7 +184,7 @@ const ProfilePage = () => {
                                     />
                                 </Field>
                             </div>
-                            <Field label="ইমেইল" hint="এই ইমেইল দিয়েই তুমি লগইন করো, তাই এখান থেকে বদলানো যাবে না।">
+                            <Field label="ইমেইল" hint="এই ইমেইল দিয়ে লগইন করো, তাই বদলানো যায় না।">
                                 <input value={profile.email} disabled readOnly className={inputClass} />
                             </Field>
                             <div className="flex justify-end">
@@ -218,8 +218,8 @@ const ProfilePage = () => {
 
                     <Panel title="অ্যাকাউন্ট বন্ধ করো" className="border-red-200">
                         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                            <p className="text-sm text-stone-600">
-                                তুমি লগআউট হয়ে যাবে, পরে আর লগইন করতে পারবে না। অ্যাকাউন্ট আবার চালু করতে সাপোর্টে যোগাযোগ করো।
+                            <p className="text-base text-stone-600">
+                                বন্ধ করলে আর লগইন করতে পারবে না। আবার চালু করতে আমাদের জানাতে হবে।
                             </p>
                             <button type="button" onClick={() => setDeactivateOpen(true)} className={`${btn.danger} flex-shrink-0`}>
                                 বন্ধ করো
@@ -249,8 +249,8 @@ const ProfilePage = () => {
                     </>
                 }
             >
-                <p className="mb-4 text-sm leading-relaxed text-stone-600">
-                    এতে তুমি লগআউট হয়ে যাবে আর পরে আর লগইন করতে পারবে না। নিশ্চিত করতে ইংরেজি বড় হাতের অক্ষরে <strong className="text-stone-900">DEACTIVATE</strong> লেখো।
+                <p className="mb-4 text-base leading-relaxed text-stone-600">
+                    বন্ধ করলে আর লগইন করতে পারবে না। সত্যিই চাইলে বড় হাতের ইংরেজিতে <strong className="text-stone-900">DEACTIVATE</strong> লেখো।
                 </p>
                 <input
                     value={confirmText}

@@ -40,8 +40,8 @@ export const STOCK_LABELS: Record<string, string> = {
 export const stockLabel = (value?: string | null) => pick(STOCK_LABELS, value);
 
 export const ORDER_STATUS_LABELS: Record<string, string> = {
-  pending: "অপেক্ষমাণ",
-  confirmed: "নিশ্চিত হয়েছে",
+  pending: "কনফার্ম হয়নি",
+  confirmed: "কনফার্ম হয়েছে",
   shipped: "পাঠানো হয়েছে",
   delivered: "পৌঁছে গেছে",
   cancelled: "বাতিল",
@@ -49,10 +49,10 @@ export const ORDER_STATUS_LABELS: Record<string, string> = {
 export const orderStatusLabel = (value?: string | null) => pick(ORDER_STATUS_LABELS, value);
 
 export const PAYMENT_STATUS_LABELS: Record<string, string> = {
-  pending: "বাকি",
-  paid: "পরিশোধিত",
-  "partially-paid": "আংশিক পরিশোধিত",
-  failed: "ব্যর্থ",
+  pending: "টাকা মেলানো বাকি",
+  paid: "টাকা পেয়েছি",
+  "partially-paid": "কিছু টাকা পেয়েছি",
+  failed: "টাকা পাইনি",
 };
 export const paymentStatusLabel = (value?: string | null) => pick(PAYMENT_STATUS_LABELS, value);
 

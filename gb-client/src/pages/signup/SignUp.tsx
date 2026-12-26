@@ -12,7 +12,7 @@ import AuthLayout, { authButton, authInput, authLabel, authLink, FormError } fro
 import { OtpInput, PasswordField, PasswordStrength, RedirectIfSignedIn, useReturnPath } from "../login/authHelpers";
 import { bnNumber } from "../../i18n/labels";
 
-const STEPS = ["ইমেইল", "যাচাই", "তথ্য"];
+const STEPS = ["ইমেইল", "কোড", "নাম"];
 const RESEND_SECONDS = 30;
 // Survives a page refresh during sign-up; cleared once the account exists.
 const PROGRESS_KEY = "gb_signup";
@@ -37,14 +37,14 @@ const Stepper = ({ step }: { step: number }) => (
     {STEPS.map((label, i) => (
       <li key={label} className="flex flex-1 items-center gap-2">
         <span
-          className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors ${
+          className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-base font-bold transition-colors ${
             i < step ? "bg-emerald-500 text-white" : i === step ? "bg-stone-900 text-white" : "bg-stone-200 text-stone-500"
           }`}
           aria-current={i === step ? "step" : undefined}
         >
           {i < step ? <Check size={14} aria-hidden="true" /> : bnNumber(i + 1)}
         </span>
-        <span className={`text-sm font-semibold ${i === step ? "text-stone-900" : "text-stone-400"}`}>{label}</span>
+        <span className={`text-base font-semibold ${i === step ? "text-stone-900" : "text-stone-500"}`}>{label}</span>
         {i < STEPS.length - 1 && <span className="ml-1 h-px flex-1 bg-stone-200" aria-hidden="true" />}
       </li>
     ))}
@@ -138,7 +138,7 @@ const SignUp = () => {
       if (token) {
         const user = verifyToken(token) as TUser;
         dispatch(setUser({ user, token }));
-        toast.success("গ্রন্থ বিলাসে স্বাগতম!");
+        toast.success("অ্যাকাউন্ট হয়ে গেছে!");
         navigate(returnPath(user.role), { replace: true });
       } else {
         toast.success("অ্যাকাউন্ট খোলা হয়েছে। এবার লগইন করো।");
@@ -158,21 +158,21 @@ const SignUp = () => {
   return (
     <RedirectIfSignedIn>
       <AuthLayout
-        title={step === 0 ? "অ্যাকাউন্ট খোলো" : step === 1 ? "ইমেইল চেক করো" : "প্রায় শেষ"}
+        title={step === 0 ? "অ্যাকাউন্ট খোলো" : step === 1 ? "ইমেইল চেক করো" : "আর একটু"}
         subtitle={
           step === 0 ? (
-            "যোগ দিতে কোনো টাকা লাগে না। ইমেইল যাচাই করতে আমরা একটা কোড পাঠাব।"
+            "কোনো টাকা লাগে না। তোমার ইমেইলে একটা কোড পাঠাব।"
           ) : step === 1 ? (
             <>
               <strong className="text-stone-900">{email}</strong> ঠিকানায় একটা ৬ সংখ্যার কোড পাঠিয়েছি। কোডটা ৫ মিনিট কাজ করবে।
             </>
           ) : (
-            "তোমার সম্পর্কে একটু জানাও আর একটা পাসওয়ার্ড বেছে নাও।"
+            "নাম, ফোন আর একটা পাসওয়ার্ড দাও।"
           )
         }
         footer={
           <>
-            আগে থেকেই অ্যাকাউন্ট আছে?{" "}
+            আগেই অ্যাকাউন্ট আছে?{" "}
             <Link to="/login" className={authLink}>
               লগইন করো
             </Link>
@@ -218,17 +218,17 @@ const SignUp = () => {
             <OtpInput value={code} onChange={setCode} onComplete={handleVerify} disabled={isVerifying} />
             <button type="submit" disabled={code.length !== 6 || isVerifying} className={authButton}>
               <MailCheck size={18} aria-hidden="true" />
-              {isVerifying ? "যাচাই হচ্ছে..." : "ইমেইল যাচাই করো"}
+              {isVerifying ? "মিলিয়ে দেখছি..." : "কোড মিলিয়ে দেখো"}
             </button>
-            <div className="flex items-center justify-between text-sm">
-              <button type="button" onClick={startOver} className="font-medium text-stone-500 hover:text-stone-900">
+            <div className="flex items-center justify-between text-base">
+              <button type="button" onClick={startOver} className="min-h-11 font-semibold text-stone-700 hover:underline">
                 ইমেইল বদলাও
               </button>
               <button
                 type="button"
                 onClick={sendCode}
                 disabled={cooldown > 0 || isSending}
-                className="font-semibold text-amber-700 hover:underline disabled:text-stone-400 disabled:no-underline"
+                className="min-h-11 font-semibold text-stone-900 underline decoration-amber-500 decoration-2 underline-offset-4 disabled:text-stone-500 disabled:no-underline"
               >
                 {cooldown > 0 ? `${bnNumber(cooldown)} সেকেন্ড পর আবার পাঠাও` : isSending ? "পাঠানো হচ্ছে..." : "আবার কোড পাঠাও"}
               </button>
@@ -313,9 +313,9 @@ const SignUp = () => {
             <button type="submit" disabled={isCreating} className={authButton}>
               {isCreating ? "অ্যাকাউন্ট খোলা হচ্ছে..." : "অ্যাকাউন্ট খোলো"}
             </button>
-            <p className="text-center text-xs leading-relaxed text-stone-500">
+            <p className="text-center text-base leading-relaxed text-stone-500">
               অ্যাকাউন্ট খুললে তুমি আমাদের{" "}
-              <Link to="/terms" className="underline">শর্তাবলি</Link> আর{" "}
+              <Link to="/terms" className="underline">নিয়ম</Link> আর{" "}
               <Link to="/privacy" className="underline">প্রাইভেসি পলিসি</Link> মেনে নিচ্ছ।
             </p>
           </form>

@@ -70,7 +70,7 @@ const ForgotPassword = () => {
   return (
     <RedirectIfSignedIn>
       <AuthLayout
-        title={codeSent ? "নতুন পাসওয়ার্ড দাও" : "পাসওয়ার্ড রিসেট করো"}
+        title={codeSent ? "নতুন পাসওয়ার্ড দাও" : "পাসওয়ার্ড ভুলে গেছ?"}
         subtitle={
           codeSent ? (
             <>
@@ -78,14 +78,14 @@ const ForgotPassword = () => {
               কোডটা ৫ মিনিট কাজ করবে।
             </>
           ) : (
-            "যে ইমেইল দিয়ে সাইন আপ করেছিলে সেটা দাও, আমরা একটা রিসেট কোড পাঠাব।"
+            "যে ইমেইল দিয়ে অ্যাকাউন্ট খুলেছিলে সেটা দাও। একটা কোড পাঠাব।"
           )
         }
         footer={
           <>
             মনে পড়েছে?{" "}
             <Link to="/login" className={authLink}>
-              লগইনে ফিরে যাও
+              লগইন করো
             </Link>
           </>
         }
@@ -110,7 +110,7 @@ const ForgotPassword = () => {
               />
             </div>
             <button type="submit" disabled={isSending} className={authButton}>
-              {isSending ? "পাঠানো হচ্ছে..." : "রিসেট কোড পাঠাও"}
+              {isSending ? "পাঠানো হচ্ছে..." : "কোড পাঠাও"}
             </button>
           </form>
         ) : (
@@ -151,11 +151,11 @@ const ForgotPassword = () => {
             <button type="submit" disabled={isResetting} className={authButton}>
               {isResetting ? "বদলানো হচ্ছে..." : "পাসওয়ার্ড বদলাও"}
             </button>
-            <div className="flex items-center justify-between text-sm">
+            <div className="flex items-center justify-between text-base">
               <button
                 type="button"
                 onClick={() => { setCodeSent(false); setError(""); }}
-                className="font-medium text-stone-500 hover:text-stone-900"
+                className="min-h-11 font-semibold text-stone-700 hover:underline"
               >
                 ইমেইল বদলাও
               </button>
@@ -163,7 +163,7 @@ const ForgotPassword = () => {
                 type="button"
                 onClick={() => sendCode()}
                 disabled={cooldown > 0 || isSending}
-                className="font-semibold text-amber-700 hover:underline disabled:text-stone-400 disabled:no-underline"
+                className="min-h-11 font-semibold text-stone-900 underline decoration-amber-500 decoration-2 underline-offset-4 disabled:text-stone-500 disabled:no-underline"
               >
                 {cooldown > 0 ? `${bnNumber(cooldown)} সেকেন্ড পর আবার পাঠাও` : "আবার কোড পাঠাও"}
               </button>

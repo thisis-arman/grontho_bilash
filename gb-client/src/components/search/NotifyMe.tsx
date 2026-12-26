@@ -28,7 +28,7 @@ export const useNotifyMe = (query: string) => {
         // Private mode: they just tap once more after logging in.
       }
       navigate("/login", { state: { from: `${location.pathname}${location.search}` } });
-      toast.info("লগইন করো, তারপর এক চাপে খোঁজ সেভ হবে।");
+      toast.info("লগইন করো, তারপর এক চাপেই হয়ে যাবে।");
       return;
     }
     try {
@@ -39,7 +39,7 @@ export const useNotifyMe = (query: string) => {
         return;
       }
       setSaved(true);
-      toast.success("খোঁজ সেভ হয়েছে। বইটি পাওয়া গেলে ইমেইলে জানাবো।");
+      toast.success("ঠিক আছে, পাওয়া গেলে ইমেইলে জানাব।");
     } catch (error) {
       toast.error((error as { data?: { message?: string } })?.data?.message ?? "সেভ করা গেল না। আবার চেষ্টা করো।");
     }
@@ -98,14 +98,14 @@ const NotifyMe = ({ query }: { query: string }) => {
     return (
       <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-left" role="status">
         <p className="flex items-center gap-2 font-semibold text-emerald-800">
-          <CheckCircle2 size={18} aria-hidden="true" /> ঠিক আছে! খোঁজ সেভ হয়েছে।
+          <CheckCircle2 size={18} aria-hidden="true" /> ঠিক আছে, খুঁজছি।
         </p>
         <p className="mt-1 text-sm leading-relaxed text-emerald-800/80">
-          “{query}” কেউ লিস্ট করলেই তোমাকে ইমেইল করবো। সব খোঁজ দেখতে পাবে{" "}
+          “{query}” কেউ পোস্ট করলেই তোমাকে ইমেইল করব। সবগুলো দেখতে পাবে{" "}
           <Link to="/user/my-alerts" className="font-semibold underline">
-            ড্যাশবোর্ডের ‘আমার খোঁজ’
+            “যে বই খুঁজছি”
           </Link>{" "}
-          পাতায়।
+          পেজে।
         </p>
       </div>
     );

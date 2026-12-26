@@ -27,13 +27,13 @@ const Login = () => {
       }).unwrap();
       const user = verifyToken(response.data.accessToken) as TUser;
       dispatch(setUser({ user, token: response.data.accessToken }));
-      toast.success(`আবার স্বাগতম, ${user.name?.split(" ")[0] ?? ""}`.trim());
+      toast.success("লগইন হয়েছে");
       navigate(returnPath(user.role), { replace: true });
     } catch (err) {
       const status = (err as { status?: number | string })?.status;
       setError(
         status === "FETCH_ERROR"
-          ? "সার্ভারে পৌঁছানো যাচ্ছে না। ইন্টারনেট কানেকশন দেখে আবার চেষ্টা করো।"
+          ? "কানেকশন পাচ্ছি না। নেট দেখে আবার চেষ্টা করো।"
           : (err as { data?: { message?: string } })?.data?.message || "লগইন করা যায়নি। আবার চেষ্টা করো।"
       );
     }
@@ -42,11 +42,11 @@ const Login = () => {
   return (
     <RedirectIfSignedIn>
       <AuthLayout
-        title="আবার স্বাগতম"
-        subtitle="বই কিনতে, বেচতে আর অর্ডারের খোঁজ রাখতে লগইন করো।"
+        title="লগইন করো"
+        subtitle="বই কেনা, বেচা আর অর্ডার দেখার জন্য।"
         footer={
           <>
-            গ্রন্থ বিলাসে নতুন?{" "}
+            অ্যাকাউন্ট নেই?{" "}
             <Link to="/signup" className={authLink}>
               অ্যাকাউন্ট খোলো
             </Link>
@@ -74,11 +74,11 @@ const Login = () => {
 
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <label htmlFor="password" className="text-sm font-semibold text-stone-700">
+              <label htmlFor="password" className="text-base font-semibold text-stone-700">
                 পাসওয়ার্ড
               </label>
-              <Link to="/forgot-password" className="text-sm font-medium text-amber-700 hover:underline">
-                পাসওয়ার্ড ভুলে গেছো?
+              <Link to="/forgot-password" className="inline-flex min-h-11 items-center text-base font-semibold text-stone-900 underline decoration-amber-500 decoration-2 underline-offset-4">
+                ভুলে গেছ?
               </Link>
             </div>
             <PasswordField id="password" name="password" autoComplete="current-password" />

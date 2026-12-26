@@ -24,7 +24,7 @@ interface OrderSummary { _id: string; orderId: string; createdAt: string; orderS
 interface SaleSummary { _id: string; orderId: string; createdAt: string; orderStatus: string; itemsTotal: number; items: LineItem[] }
 interface ListingSummary { isPublished: boolean; stockStatus: string }
 
-const viewAll = "text-sm font-semibold text-amber-600 hover:text-amber-700";
+const viewAll = "inline-flex min-h-11 items-center text-base font-semibold text-stone-900 underline decoration-amber-500 decoration-2 underline-offset-4";
 
 const UserDashboard = () => {
     const { id, email, name } = useAppSelector(selectCurrentUser) as TUser;
@@ -56,7 +56,7 @@ const UserDashboard = () => {
         <>
             <PageHeader
                 title={`হ্যালো, ${name?.split(" ")[0] || "বন্ধু"}`}
-                desc="তোমার কেনাবেচার হিসাব এক নজরে।"
+                desc="কী কিনলে, কী বেচলে, সব এখানে।"
                 action={
                     <Link to="/user/add-product" className={btn.primary}>
                         <Plus size={16} aria-hidden="true" /> বই বিক্রি করো
@@ -66,29 +66,29 @@ const UserDashboard = () => {
 
             <StatGrid>
                 <StatCard
-                    label="চলতি অর্ডার"
+                    label="অর্ডার আসছে"
                     value={ordersLoading ? loadingValue : bnNumber(activeOrders)}
                     icon={Truck}
-                    hint={`মোট ${bnNumber(orders.length)}টি অর্ডার করেছ`}
+                    hint={`মোট ${bnNumber(orders.length)}টা অর্ডার করেছ`}
                 />
                 <StatCard label="মোট খরচ" value={ordersLoading ? loadingValue : taka(spent)} icon={Wallet} hint="বাতিল অর্ডার ধরা হয়নি" />
                 <StatCard
-                    label="চালু লিস্টিং"
+                    label="বিক্রির জন্য আছে"
                     value={booksLoading ? loadingValue : bnNumber(liveListings)}
                     icon={BookOpen}
-                    hint={`মোট ${bnNumber(listings.length)}টি লিস্টিং`}
+                    hint={`মোট ${bnNumber(listings.length)}টা পোস্ট করেছ`}
                 />
                 <StatCard
                     label="মোট বিক্রি"
                     value={salesLoading ? loadingValue : taka(earned)}
                     icon={HandCoins}
-                    hint={`${bnNumber(sales.length)}টি অর্ডার পেয়েছ`}
+                    hint={`${bnNumber(sales.length)}টা অর্ডার পেয়েছ`}
                 />
             </StatGrid>
 
             <div className="grid gap-6 lg:grid-cols-2">
                 <Panel
-                    title="সাম্প্রতিক অর্ডার"
+                    title="শেষ অর্ডারগুলো"
                     flush
                     action={<Link to="/user/my-orders" className={viewAll}>সব দেখো</Link>}
                 >
@@ -97,8 +97,8 @@ const UserDashboard = () => {
                     ) : orders.length === 0 ? (
                         <EmptyState
                             icon={ShoppingBag}
-                            title="এখনো কোনো অর্ডার নেই"
-                            desc="তুমি যে বই অর্ডার করবে, সেগুলো এখানে দেখাবে।"
+                            title="এখনো কিছু অর্ডার করোনি"
+                            desc="অর্ডার করলে এখানে দেখতে পাবে।"
                             action={<Link to="/books" className={btn.secondary}>বই দেখো</Link>}
                         />
                     ) : (
@@ -106,16 +106,16 @@ const UserDashboard = () => {
                             {orders.slice(0, 5).map((order) => (
                                 <li key={order._id} className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
                                     <div className="min-w-0">
-                                        <p className="truncate text-sm font-semibold text-stone-900">
+                                        <p className="truncate text-base font-semibold text-stone-900">
                                             {order.books?.[0]?.bookTitle || "অর্ডার"}
                                             {order.books?.length > 1 && ` আরও ${bnNumber(order.books.length - 1)}টি`}
                                         </p>
-                                        <p className="mt-0.5 text-xs text-stone-500">
-                                            {order.orderId} · {formatDateBn(order.createdAt)}
+                                        <p className="mt-0.5 text-base text-stone-500">
+                                            {order.orderId}, {formatDateBn(order.createdAt)}
                                         </p>
                                     </div>
                                     <div className="flex flex-shrink-0 flex-col items-end gap-1">
-                                        <span className="text-sm font-bold text-stone-900">{taka(order.totalAmount)}</span>
+                                        <span className="text-base font-bold text-stone-900">{taka(order.totalAmount)}</span>
                                         <OrderStatusBadge status={order.orderStatus} />
                                     </div>
                                 </li>
@@ -125,7 +125,7 @@ const UserDashboard = () => {
                 </Panel>
 
                 <Panel
-                    title="সাম্প্রতিক বিক্রি"
+                    title="শেষ বিক্রিগুলো"
                     flush
                     action={<Link to="/user/sales" className={viewAll}>সব দেখো</Link>}
                 >
@@ -134,25 +134,25 @@ const UserDashboard = () => {
                     ) : sales.length === 0 ? (
                         <EmptyState
                             icon={HandCoins}
-                            title="এখনো কোনো বিক্রি নেই"
-                            desc="কেউ তোমার লিস্টিং থেকে অর্ডার করলে এখানে দেখাবে।"
-                            action={<Link to="/user/add-product" className={btn.secondary}>বই লিস্ট করো</Link>}
+                            title="এখনো কিছু বিক্রি হয়নি"
+                            desc="কেউ তোমার বই অর্ডার করলে এখানে দেখতে পাবে।"
+                            action={<Link to="/user/add-product" className={btn.secondary}>বই পোস্ট করো</Link>}
                         />
                     ) : (
                         <ul className="divide-y divide-stone-100">
                             {sales.slice(0, 5).map((sale) => (
                                 <li key={sale._id} className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
                                     <div className="min-w-0">
-                                        <p className="truncate text-sm font-semibold text-stone-900">
+                                        <p className="truncate text-base font-semibold text-stone-900">
                                             {sale.items?.[0]?.bookTitle || "বিক্রি"}
                                             {sale.items?.length > 1 && ` আরও ${bnNumber(sale.items.length - 1)}টি`}
                                         </p>
-                                        <p className="mt-0.5 text-xs text-stone-500">
-                                            {sale.orderId} · {formatDateBn(sale.createdAt)}
+                                        <p className="mt-0.5 text-base text-stone-500">
+                                            {sale.orderId}, {formatDateBn(sale.createdAt)}
                                         </p>
                                     </div>
                                     <div className="flex flex-shrink-0 flex-col items-end gap-1">
-                                        <span className="text-sm font-bold text-stone-900">{taka(sale.itemsTotal)}</span>
+                                        <span className="text-base font-bold text-stone-900">{taka(sale.itemsTotal)}</span>
                                         <OrderStatusBadge status={sale.orderStatus} />
                                     </div>
                                 </li>

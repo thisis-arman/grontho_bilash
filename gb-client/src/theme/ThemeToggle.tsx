@@ -13,7 +13,7 @@ const ThemeToggle = ({ className = "" }: { className?: string }) => {
       onClick={toggleTheme}
       aria-label={label}
       title={label}
-      className={`relative inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${className}`}
+      className={`relative inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${className}`}
     >
       <Sun
         size={18}

@@ -26,18 +26,18 @@ export const errorMessage = (error: unknown, fallback: string) =>
 /* ── Class strings ──────────────────────────────────────────────────────── */
 
 const btnBase =
-  "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-xl min-h-11 px-4 py-2.5 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50";
 
 export const btn = {
   primary: `${btnBase} bg-amber-400 text-stone-950 hover:bg-amber-300`,
   secondary: `${btnBase} border border-stone-200 bg-white text-stone-700 hover:bg-stone-50`,
   danger: `${btnBase} bg-red-600 text-white hover:bg-red-700`,
   // Square icon-only button for row actions.
-  icon: "inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-stone-500 transition hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 disabled:pointer-events-none disabled:opacity-40",
+  icon: "inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 disabled:pointer-events-none disabled:opacity-40",
 };
 
 export const inputClass =
-  "block w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 transition focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-200 disabled:bg-stone-50 disabled:text-stone-500";
+  "block min-h-12 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-500 transition-colors focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-200 disabled:bg-stone-50 disabled:text-stone-500";
 
 /* ── Layout pieces ──────────────────────────────────────────────────────── */
 
@@ -53,7 +53,7 @@ export const PageHeader = ({
   <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
     <div className="min-w-0">
       <h1 className="font-display text-2xl font-bold text-stone-900 sm:text-3xl">{title}</h1>
-      {desc && <p className="mt-1 text-sm text-stone-500">{desc}</p>}
+      {desc && <p className="mt-1 text-base text-stone-500">{desc}</p>}
     </div>
     {action && <div className="flex flex-shrink-0 gap-2">{action}</div>}
   </header>
@@ -73,7 +73,7 @@ export const Panel = ({
   // No inner padding (for tables and lists that run edge to edge).
   flush?: boolean;
 }) => (
-  <section className={`min-w-0 rounded-2xl border border-stone-200 bg-white shadow-sm ${className}`}>
+  <section className={`min-w-0 rounded-2xl border border-stone-200 bg-white ${className}`}>
     {(title || action) && (
       <div className="flex items-center justify-between gap-3 border-b border-stone-100 px-4 py-3.5 sm:px-5">
         {title && <h2 className="font-display text-base font-bold text-stone-900">{title}</h2>}
@@ -95,15 +95,13 @@ export const StatCard = ({
   icon: LucideIcon;
   hint?: string;
 }) => (
-  <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
+  <div className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
     <div className="flex items-start justify-between gap-2">
-      <p className="text-xs font-semibold text-stone-500 sm:text-sm">{label}</p>
-      <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-600">
-        <Icon size={16} aria-hidden="true" />
-      </span>
+      <p className="text-base font-semibold text-stone-600">{label}</p>
+      <Icon size={18} aria-hidden="true" className="mt-0.5 flex-shrink-0 text-stone-500" />
     </div>
     <p className="mt-2 truncate font-display text-2xl font-bold text-stone-900 sm:text-3xl">{value}</p>
-    {hint && <p className="mt-1 truncate text-xs text-stone-500">{hint}</p>}
+    {hint && <p className="mt-1 text-base text-stone-600">{hint}</p>}
   </div>
 );
 
@@ -125,7 +123,7 @@ const TONES: Record<Tone, string> = {
 
 export const Badge = ({ tone = "stone", children }: { tone?: Tone; children: ReactNode }) => (
   <span
-    className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ring-1 ring-inset ${TONES[tone]}`}
+    className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-base font-semibold ring-1 ring-inset ${TONES[tone]}`}
   >
     {children}
   </span>
@@ -168,11 +166,9 @@ export const EmptyState = ({
   action?: ReactNode;
 }) => (
   <div className="flex flex-col items-center px-4 py-12 text-center">
-    <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-stone-100 text-stone-400">
-      <Icon size={22} aria-hidden="true" />
-    </span>
+    <Icon size={28} aria-hidden="true" className="mb-3 text-stone-500" />
     <p className="font-display text-lg font-bold text-stone-900">{title}</p>
-    {desc && <p className="mt-1 max-w-sm text-sm text-stone-500">{desc}</p>}
+    {desc && <p className="mt-1 max-w-sm text-base text-stone-500">{desc}</p>}
     {action && <div className="mt-5">{action}</div>}
   </div>
 );
@@ -194,7 +190,7 @@ export const LoadingRows = ({ rows = 5 }: { rows?: number }) => (
 
 export const ErrorState = ({ onRetry }: { onRetry: () => void }) => (
   <div className="px-4 py-12 text-center">
-    <p className="mb-4 text-sm text-stone-600">এই মুহূর্তে লোড করা যাচ্ছে না।</p>
+    <p className="mb-4 text-base text-stone-600">লোড হলো না। নেট ঠিক আছে কিনা দেখো।</p>
     <button type="button" onClick={onRetry} className={btn.secondary}>
       আবার চেষ্টা করো
     </button>
@@ -216,7 +212,7 @@ export const SearchInput = ({
     <Search
       size={16}
       aria-hidden="true"
-      className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400"
+      className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-500"
     />
     <input
       type="search"
@@ -268,9 +264,9 @@ export const Field = ({
   children: ReactNode;
 }) => (
   <label className="block">
-    <span className="mb-1.5 block text-sm font-semibold text-stone-700">{label}</span>
+    <span className="mb-1.5 block text-base font-semibold text-stone-700">{label}</span>
     {children}
-    {hint && <span className="mt-1 block text-xs text-stone-500">{hint}</span>}
+    {hint && <span className="mt-1 block text-base text-stone-500">{hint}</span>}
   </label>
 );
 
@@ -298,9 +294,9 @@ export function DataList<T>({
   return (
     <>
       <div className="hidden overflow-x-auto md:block">
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-base">
           <thead>
-            <tr className="border-b border-stone-100 text-xs uppercase tracking-wide text-stone-500">
+            <tr className="border-b border-stone-100 text-base text-stone-600">
               {columns.map((column) => (
                 <th
                   key={column.header}
@@ -357,7 +353,7 @@ export const Pagination = ({
       aria-label="পেজ বদলাও"
       className="flex items-center justify-between gap-3 border-t border-stone-100 px-4 py-3 sm:px-5"
     >
-      <p className="text-sm text-stone-500">
+      <p className="text-base text-stone-500">
         পেজ <span className="font-semibold text-stone-900">{bnNumber(page)}</span> / {bnNumber(pageCount)}
       </p>
       <div className="flex gap-2">
@@ -497,6 +493,6 @@ export const ConfirmDialog = ({
       </>
     }
   >
-    <p className="text-sm leading-relaxed text-stone-600">{desc}</p>
+    <p className="text-base leading-relaxed text-stone-600">{desc}</p>
   </Modal>
 );

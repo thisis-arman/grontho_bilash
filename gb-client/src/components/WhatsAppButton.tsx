@@ -23,7 +23,7 @@ const WhatsAppButton = ({
     href={whatsappLink(message)}
     target="_blank"
     rel="noopener noreferrer"
-    className={`inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-6 text-sm font-semibold text-[#073b1c] shadow-sm transition hover:bg-[#1ebe5a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] focus-visible:ring-offset-2 ${className}`}
+    className={`inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-6 text-base font-semibold text-[#073b1c] transition-colors hover:bg-[#1ebe5a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] focus-visible:ring-offset-2 ${className}`}
   >
     <MessageCircle size={18} aria-hidden="true" />
     {children}

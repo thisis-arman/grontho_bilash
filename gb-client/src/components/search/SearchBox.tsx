@@ -391,7 +391,7 @@ const SearchBox = ({
           className={
             hero
               ? "flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-amber-400 text-stone-950 transition duration-200 hover:bg-amber-300 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200"
-              : "flex h-9 flex-shrink-0 items-center justify-center gap-1 rounded-lg bg-amber-400 px-3 text-sm font-semibold text-stone-950 transition hover:bg-amber-300"
+              : "flex h-11 flex-shrink-0 items-center justify-center gap-1 rounded-lg bg-amber-400 px-4 text-base font-semibold text-stone-950 transition hover:bg-amber-300"
           }
         >
           {hero ? <ArrowRight size={18} aria-hidden="true" /> : "খুঁজো"}

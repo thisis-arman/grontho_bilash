@@ -67,13 +67,13 @@ export const PasswordField = ({
         autoComplete={autoComplete}
         placeholder={placeholder}
         {...(onChange ? { value, onChange: (e) => onChange(e.target.value) } : {})}
-        className={`${authInput} pr-12`}
+        className={`${authInput} pr-14`}
       />
       <button
         type="button"
         onClick={() => setVisible((v) => !v)}
         aria-label={visible ? "পাসওয়ার্ড লুকাও" : "পাসওয়ার্ড দেখাও"}
-        className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-stone-400 transition hover:text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-stone-500 transition-colors hover:text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
       >
         {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
       </button>
@@ -86,7 +86,7 @@ const STRENGTH = [
   { label: "দুর্বল", color: "bg-red-400" },
   { label: "মোটামুটি", color: "bg-amber-400" },
   { label: "ভালো", color: "bg-lime-500" },
-  { label: "শক্তিশালী", color: "bg-emerald-500" },
+  { label: "দারুণ", color: "bg-emerald-500" },
 ];
 
 export const PasswordStrength = ({ password }: { password: string }) => {
@@ -104,7 +104,7 @@ export const PasswordStrength = ({ password }: { password: string }) => {
           <span key={step} className={`h-1 flex-1 rounded-full ${step <= score ? level.color : "bg-stone-200"}`} />
         ))}
       </div>
-      <span className="w-16 text-right text-xs font-medium text-stone-500">{level.label}</span>
+      <span className="w-20 text-right text-base font-medium text-stone-500">{level.label}</span>
     </div>
   );
 };
@@ -169,7 +169,7 @@ export const OtpInput = ({
           disabled={disabled}
           autoFocus={index === 0}
           aria-label={`${bnNumber(index + 1)} নম্বর ঘর`}
-          className="h-14 w-full min-w-0 rounded-xl border border-stone-200 bg-white text-center font-display text-2xl font-bold text-stone-900 transition focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-200 disabled:bg-stone-50 sm:h-16"
+          className="h-14 w-full min-w-0 rounded-xl border border-stone-200 bg-white text-center font-display text-2xl font-bold text-stone-900 transition-colors focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-200 disabled:bg-stone-50 sm:h-16"
         />
       ))}
     </div>

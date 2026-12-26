@@ -172,7 +172,7 @@ const router = createBrowserRouter([
             },
             {
                 path: '/faq',
-                element: <><PageMeta {...fixed("/faq")} /><FAQ /></>
+                element: <FAQ />
             },
             {
                 path: '/about',

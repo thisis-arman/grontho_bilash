@@ -27,14 +27,14 @@ const MyLibrary = lazy(() => import("../pages/library/MyLibrary"));
 // The first four entries are the ones shown in the phone tab bar.
 export const userPaths: DashboardPath[] = [
     {
-        name: "ওভারভিউ",
+        name: "শুরু",
         path: "dashboard",
         icon: <LayoutDashboard size={18} />,
         element: <UserDashboard />,
     },
     {
-        name: "আমার লিস্টিং",
-        shortName: "লিস্টিং",
+        name: "আমার বই",
+        shortName: "আমার বই",
         path: "my-products",
         icon: <BookOpen size={18} />,
         element: <MyProducts />,
@@ -75,7 +75,7 @@ export const userPaths: DashboardPath[] = [
         element: <MyTuitions />,
     },
     {
-        name: "আমার খোঁজ",
+        name: "যে বই খুঁজছি",
         shortName: "খোঁজ",
         path: "my-alerts",
         icon: <BellRing size={18} />,

@@ -9,33 +9,33 @@ import { bnNumber } from "../../i18n/labels";
 // the bKash payment is confirmed; until then it shows as waiting.
 
 const STATUS = {
-  ready: { text: "পড়ার জন্য তৈরি", tone: "bg-emerald-50 text-emerald-700", icon: BookOpenCheck },
-  awaiting: { text: "পেমেন্ট যাচাই হচ্ছে", tone: "bg-amber-50 text-amber-800", icon: Clock3 },
-  failed: { text: "পেমেন্ট পাওয়া যায়নি", tone: "bg-red-50 text-red-700", icon: XCircle },
+  ready: { text: "পড়তে পারো", tone: "bg-emerald-50 text-emerald-700", icon: BookOpenCheck },
+  awaiting: { text: "টাকা মিলিয়ে দেখছি", tone: "bg-amber-50 text-amber-800", icon: Clock3 },
+  failed: { text: "টাকা পাইনি", tone: "bg-red-50 text-red-700", icon: XCircle },
 } as const;
 
 const BookRow = ({ item }: { item: LibraryItem }) => {
   const status = STATUS[item.status];
   const StatusIcon = status.icon;
-  const facts = [item.fileType, item.pages ? `${bnNumber(item.pages)} পৃষ্ঠা` : null, item.fileSize].filter(Boolean).join(" · ");
+  const facts = [item.fileType, item.pages ? `${bnNumber(item.pages)} পৃষ্ঠা` : null, item.fileSize].filter(Boolean).join(", ");
 
   return (
     <li className="flex gap-4 p-4 sm:p-5">
       <Link to={`/products/${item.slug}`} className="flex-shrink-0">
         {item.image ? (
-          <img src={item.image} alt="" loading="lazy" className="h-24 w-[4.5rem] rounded-lg bg-stone-100 object-cover shadow-sm" />
+          <img src={item.image} alt="" loading="lazy" className="h-24 w-[4.5rem] rounded-lg bg-stone-100 object-contain" />
         ) : (
-          <span className="flex h-24 w-[4.5rem] items-center justify-center rounded-lg bg-stone-100 text-stone-400">
+          <span className="flex h-24 w-[4.5rem] items-center justify-center rounded-lg bg-stone-100 text-stone-500">
             <Library size={22} aria-hidden="true" />
           </span>
         )}
       </Link>
       <div className="flex min-w-0 flex-1 flex-col">
         <h3 className="line-clamp-2 font-semibold text-stone-900">{item.title}</h3>
-        {item.author && <p className="text-sm text-stone-500">{item.author}</p>}
-        {facts && <p className="mt-0.5 text-xs text-stone-500">{facts}</p>}
+        {item.author && <p className="text-base text-stone-500">{item.author}</p>}
+        {facts && <p className="mt-0.5 text-base text-stone-500">{facts}</p>}
         <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
-          <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${status.tone}`}>
+          <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-base font-semibold ${status.tone}`}>
             <StatusIcon size={13} aria-hidden="true" /> {status.text}
           </span>
           {item.status === "ready" ? (
@@ -54,8 +54,8 @@ const BookRow = ({ item }: { item: LibraryItem }) => {
           )}
         </div>
         {item.status === "awaiting" && (
-          <p className="mt-2 text-xs leading-relaxed text-stone-500">
-            অর্ডার {item.orderId} · {formatDateBn(item.orderedAt)}। bKash পেমেন্ট মিলিয়ে দেখা হলেই বইটি খুলে যাবে, ইমেইলেও জানিয়ে দেব।
+          <p className="mt-2 text-base leading-relaxed text-stone-500">
+            অর্ডার {item.orderId}, {formatDateBn(item.orderedAt)}। বিকাশের টাকা মিলিয়ে দেখলেই বইটা খুলে যাবে।
           </p>
         )}
       </div>
@@ -69,7 +69,7 @@ const MyLibrary = () => {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="আমার লাইব্রেরি" desc="কেনা ডিজিটাল বই এখানে থাকে। যেকোনো ফোন বা কম্পিউটার থেকে লগইন করে পড়তে পারবে।" />
+      <PageHeader title="আমার লাইব্রেরি" desc="যে ডিজিটাল বইগুলো কিনেছ। ফোন বা কম্পিউটার, লগইন করলেই পড়তে পারবে।" />
       <Panel flush>
         {isLoading ? (
           <LoadingRows rows={3} />
@@ -79,7 +79,7 @@ const MyLibrary = () => {
           <EmptyState
             icon={Library}
             title="লাইব্রেরি এখনো খালি"
-            desc="PDF নোট, সাজেশন বা ই-বুক কিনলে এখানে পাবে। ডেলিভারি চার্জ লাগে না।"
+            desc="নোট বা PDF কিনলে এখানে পাবে।"
             action={
               <Link to="/books?type=Digital" className={btn.primary}>
                 ডিজিটাল বই দেখো

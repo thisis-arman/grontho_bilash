@@ -48,7 +48,7 @@ interface Order {
 }
 
 const STATUS_OPTIONS = [
-    { value: "all", label: "সব অবস্থা" },
+    { value: "all", label: "সব অর্ডার" },
     ...["pending", "confirmed", "shipped", "delivered", "cancelled"].map((value) => ({
         value,
         label: orderStatusLabel(value),
@@ -97,7 +97,7 @@ const MyOrders = () => {
                     phoneNumber: String(form.get("phoneNumber")).trim(),
                 },
             }).unwrap();
-            toast.success("ডেলিভারির তথ্য আপডেট হয়েছে");
+            toast.success("সেভ হয়েছে");
             setEditing(null);
         } catch (error) {
             toast.error(errorMessage(error, "অর্ডার আপডেট করা যায়নি"));
@@ -117,10 +117,10 @@ const MyOrders = () => {
 
     return (
         <>
-            <PageHeader title="আমার অর্ডার" desc="তোমার অর্ডারগুলোর খোঁজ রাখো। অপেক্ষমাণ অর্ডার এখনো বদলানো বা বাতিল করা যায়।" />
+            <PageHeader title="আমার অর্ডার" desc="কনফার্ম হওয়ার আগে ঠিকানা বদলানো বা অর্ডার বাতিল করা যায়।" />
 
             <Toolbar>
-                <SearchInput value={search} onChange={setSearch} placeholder="অর্ডার আইডি বা বইয়ের নাম দিয়ে খুঁজো" />
+                <SearchInput value={search} onChange={setSearch} placeholder="অর্ডার আইডি বা বইয়ের নাম" />
                 <SelectFilter value={status} onChange={setStatus} options={STATUS_OPTIONS} label="অর্ডারের অবস্থা দিয়ে বাছাই করো" />
             </Toolbar>
 
@@ -132,24 +132,24 @@ const MyOrders = () => {
                 <Panel flush>
                     <EmptyState
                         icon={ShoppingBag}
-                        title="এখনো কোনো অর্ডার নেই"
-                        desc="তুমি যে বই অর্ডার করবে, সেগুলো এখানে দেখাবে।"
+                        title="এখনো কিছু অর্ডার করোনি"
+                        desc="অর্ডার করলে এখানে দেখতে পাবে।"
                         action={<Link to="/books" className={btn.primary}>বই দেখো</Link>}
                     />
                 </Panel>
             ) : filtered.length === 0 ? (
                 <Panel flush>
-                    <EmptyState icon={ShoppingBag} title="মিলে যাওয়া কোনো অর্ডার নেই" desc="অন্য কিছু লিখে খুঁজো বা অন্য অবস্থা বেছে নাও।" />
+                    <EmptyState icon={ShoppingBag} title="এমন কোনো অর্ডার নেই" desc="অন্যভাবে লিখে দেখো।" />
                 </Panel>
             ) : (
                 <>
                     <ul className="space-y-4">
                         {pageItems.map((order) => (
-                            <li key={order._id} className="rounded-2xl border border-stone-200 bg-white shadow-sm">
+                            <li key={order._id} className="rounded-2xl border border-stone-200 bg-white">
                                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-stone-100 px-4 py-3 sm:px-5">
-                                    <p className="text-sm">
+                                    <p className="text-base">
                                         <span className="font-mono font-semibold text-stone-900">{order.orderId}</span>
-                                        <span className="text-stone-500"> · {formatDateBn(order.createdAt)}</span>
+                                        <span className="text-stone-600">, {formatDateBn(order.createdAt)}</span>
                                     </p>
                                     <div className="flex flex-wrap gap-1.5">
                                         <OrderStatusBadge status={order.orderStatus} />
@@ -169,17 +169,17 @@ const MyOrders = () => {
                                                     src={item.productImage}
                                                     alt=""
                                                     loading="lazy"
-                                                    className="h-14 w-10 flex-shrink-0 rounded-md bg-stone-100 object-cover"
+                                                    className="h-16 w-12 flex-shrink-0 rounded-md bg-stone-100 object-contain"
                                                 />
                                                 <div className="min-w-0 flex-1">
                                                     {slug ? (
-                                                        <Link to={`/products/${slug}`} className="block truncate text-sm font-semibold text-stone-900 hover:text-amber-600">
+                                                        <Link to={`/products/${slug}`} className="block py-2.5 text-base font-semibold text-stone-900 hover:underline">
                                                             {item.bookTitle}
                                                         </Link>
                                                     ) : (
-                                                        <p className="truncate text-sm font-semibold text-stone-900">{item.bookTitle}</p>
+                                                        <p className="break-words text-base font-semibold text-stone-900">{item.bookTitle}</p>
                                                     )}
-                                                    <p className="text-xs text-stone-500">
+                                                    <p className="text-base text-stone-500">
                                                         {taka(item.price)} × {bnNumber(item.quantity)}
                                                     </p>
                                                 </div>
@@ -188,7 +188,7 @@ const MyOrders = () => {
                                                         <BookOpenCheck size={15} aria-hidden="true" /> পড়ো
                                                     </Link>
                                                 ) : (
-                                                    <span className="text-sm font-semibold text-stone-900">{taka(item.price * item.quantity)}</span>
+                                                    <span className="text-base font-semibold text-stone-900">{taka(item.price * item.quantity)}</span>
                                                 )}
                                             </li>
                                         );
@@ -196,19 +196,19 @@ const MyOrders = () => {
                                 </ul>
 
                                 <div className="flex flex-col gap-3 border-t border-stone-100 px-4 py-3 sm:flex-row sm:items-end sm:justify-between sm:px-5">
-                                    <div className="min-w-0 space-y-1 text-xs text-stone-600">
+                                    <div className="min-w-0 space-y-1 text-base text-stone-600">
                                         <p className="flex items-start gap-1.5">
-                                            <MapPin size={14} aria-hidden="true" className="mt-0.5 flex-shrink-0 text-stone-400" />
+                                            <MapPin size={14} aria-hidden="true" className="mt-0.5 flex-shrink-0 text-stone-500" />
                                             <span className="break-words">{order.recipientName ? `${order.recipientName}, ` : ""}{order.deliveryAddress}</span>
                                         </p>
                                         <p className="flex items-center gap-1.5">
-                                            <Phone size={14} aria-hidden="true" className="flex-shrink-0 text-stone-400" />
+                                            <Phone size={14} aria-hidden="true" className="flex-shrink-0 text-stone-500" />
                                             {order.phoneNumber}
                                         </p>
                                     </div>
                                     <div className="flex-shrink-0 sm:text-right">
-                                        <p className="text-xs text-stone-500">
-                                            {order.shippingCost ? `ডেলিভারি ${taka(order.shippingCost)}` : "ডেলিভারি চার্জ নেই"} · {paymentMethodLabel(order.paymentMethod)}
+                                        <p className="text-base text-stone-500">
+                                            {order.shippingCost ? `ডেলিভারি ${taka(order.shippingCost)}` : "ডেলিভারি চার্জ নেই"}, {paymentMethodLabel(order.paymentMethod)}
                                         </p>
                                         <p className="font-display text-xl font-bold text-stone-900">{taka(order.totalAmount)}</p>
                                     </div>
@@ -217,7 +217,7 @@ const MyOrders = () => {
                                 {isEditable(order) && (
                                     <div className="flex flex-col gap-2 border-t border-stone-100 px-4 py-3 sm:flex-row sm:justify-end sm:px-5">
                                         <button type="button" onClick={() => setEditing(order)} className={btn.secondary}>
-                                            <Pencil size={15} aria-hidden="true" /> ডেলিভারির তথ্য এডিট করো
+                                            <Pencil size={15} aria-hidden="true" /> ঠিকানা বা ফোন বদলাও
                                         </button>
                                         <button
                                             type="button"
@@ -239,7 +239,7 @@ const MyOrders = () => {
                 </>
             )}
 
-            <Modal open={!!editing} onClose={() => setEditing(null)} title="ডেলিভারির তথ্য এডিট করো">
+            <Modal open={!!editing} onClose={() => setEditing(null)} title="ঠিকানা বা ফোন বদলাও">
                 {editing && (
                     <form onSubmit={handleEdit} className="space-y-4">
                         <Field label="ডেলিভারির ঠিকানা">
@@ -280,7 +280,7 @@ const MyOrders = () => {
                 onConfirm={handleCancel}
                 loading={isCancelling}
                 title="অর্ডারটা বাতিল করবে?"
-                desc={`${cancelling?.orderId ?? ""} অর্ডারটা বাতিল হবে আর বইগুলো আবার বিক্রেতাদের কাছে বিক্রির জন্য ফিরে যাবে। এটা আর ফেরানো যাবে না।`}
+                desc={`${cancelling?.orderId ?? ""} অর্ডারটা বাতিল হয়ে যাবে। পরে চাইলে আবার নতুন করে অর্ডার করতে হবে।`}
                 confirmLabel="অর্ডার বাতিল করো"
             />
         </>

@@ -1,50 +1,42 @@
-const Careers = () => {
-    return (
-        <div>
-            <section className="max-w-4xl mx-auto px-4 py-20">
-                <div className="text-center mb-16">
-                    <h2 className="text-4xl font-bold text-stone-900 mb-4">আমাদের টিমে যোগ দাও</h2>
-                    <p className="text-stone-600 text-lg max-w-2xl mx-auto">
-                        দারুণ কিছুর অংশ হও। অনলাইন পড়াশোনার ভবিষ্যৎ গড়তে আমরা আগ্রহী আর পরিশ্রমী মানুষ খুঁজছি।
-                    </p>
-                </div>
+import { InfoPage } from "../../components/info/InfoPage";
+import { focus } from "../../components/ui/page";
 
-                <div className="grid md:grid-cols-2 gap-8">
-                    <div className="bg-white rounded-xl shadow-sm border border-stone-100 p-8">
-                        <h3 className="text-2xl font-bold text-stone-900 mb-6">ফ্রন্টএন্ড ইঞ্জিনিয়ার</h3>
-                        <p className="text-stone-600 mb-4">আমরা এমন একজন ক্রিয়েটিভ ফ্রন্টএন্ড ডেভেলপার খুঁজছি, যে সুন্দর আর সহজে ব্যবহার করা যায় এমন ইন্টারফেস দিয়ে আমাদের প্ল্যাটফর্মকে প্রাণ দিতে পারবে।</p>
-                        <div className="flex items-center gap-4 text-sm text-stone-500 mb-6">
-                            <span>ফুল-টাইম</span>
-                            <span>রিমোট</span>
-                            <span>ঢাকা</span>
-                        </div>
-                        <button className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-stone-900 text-white hover:bg-black transition">
-                            এখনই আবেদন করো
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
-                        </button>
-                    </div>
+const EMAIL = "gronthobilashbd@gmail.com";
 
-                    <div className="bg-white rounded-xl shadow-sm border border-stone-100 p-8">
-                        <h3 className="text-2xl font-bold text-stone-900 mb-6">কনটেন্ট রাইটার</h3>
-                        <p className="text-stone-600 mb-4">বই আর লেখালেখি ভালোবাসো? আকর্ষণীয় বইয়ের বর্ণনা আর প্রচারের কনটেন্ট লেখার জন্য আমরা দক্ষ লেখক খুঁজছি।</p>
-                        <div className="flex items-center gap-4 text-sm text-stone-500 mb-6">
-                            <span>পার্ট-টাইম</span>
-                            <span>রিমোট</span>
-                            <span>সময় নিজের মতো</span>
-                        </div>
-                        <button className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-stone-900 text-white hover:bg-black transition">
-                            এখনই আবেদন করো
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
-                        </button>
-                    </div>
-                </div>
+const roles = [
+  {
+    title: "ফ্রন্টএন্ড ডেভেলপার",
+    facts: "ফুল-টাইম, রিমোট বা ঢাকা",
+    desc: "এই ওয়েবসাইটটা আরও সহজ আর সুন্দর করার কাজ।",
+    subject: "Frontend developer application",
+  },
+  {
+    title: "কনটেন্ট রাইটার",
+    facts: "পার্ট-টাইম, রিমোট, সময় নিজের মতো",
+    desc: "বই, পরীক্ষা আর পড়াশোনা নিয়ে সহজ বাংলায় লেখার কাজ।",
+    subject: "Content writer application",
+  },
+];
 
-                <div className="mt-16 text-center">
-                    <p className="text-stone-600">মনের মতো পদ খুঁজে পাচ্ছো না? তবুও তোমার সিভি পাঠাও। আমরা সবসময় বড় হচ্ছি!</p>
-                </div>
-            </section>
-        </div>
-    );
-};
+const Careers = () => (
+  <InfoPage title="আমাদের সাথে কাজ করবে?" intro="ইমেইলে সিভি পাঠাও, সাথে আগে করা কোনো কাজ থাকলে তার লিংক।">
+    <ul className="mt-8 max-w-3xl border-t border-stone-200">
+      {roles.map(({ title, facts, desc, subject }) => (
+        <li key={title} className="border-b border-stone-200 py-6">
+          <h2 className="font-display text-2xl font-bold text-stone-900">{title}</h2>
+          <p className="mt-1 text-base font-semibold text-stone-700">{facts}</p>
+          <p className="mt-1 text-base text-stone-600">{desc}</p>
+          <a
+            href={`mailto:${EMAIL}?subject=${encodeURIComponent(subject)}`}
+            className={`mt-4 inline-flex min-h-12 items-center rounded-xl bg-amber-400 px-5 text-base font-bold text-stone-950 hover:bg-amber-300 ${focus}`}
+          >
+            ইমেইলে আবেদন করো
+          </a>
+        </li>
+      ))}
+    </ul>
+    <p className="mt-6 text-base text-stone-600">অন্য কাজ পারো? {EMAIL} ঠিকানায় জানাও।</p>
+  </InfoPage>
+);
 
 export default Careers;

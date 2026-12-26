@@ -1,71 +1,95 @@
-const faqs = [
-    {
-        id: 1,
-        question: "গ্রন্থবিলাস কী?",
-        answer: "গ্রন্থবিলাস একটা অনলাইন মার্কেটপ্লেস, যেখানে তুমি পুরনো ও নতুন বই কেনাবেচা করতে পারো। ডিজিটাল নোট আর পিডিএফও পাবে। প্রতিটা লিস্টিংয়ে বইয়ের অবস্থা, ছবি আর দাম দেওয়া থাকে।"
-    },
-    {
-        id: 2,
-        question: "অ্যাকাউন্ট খুলব কীভাবে?",
-        answer: "'সাইন আপ' বাটনে চাপ দাও, তোমার তথ্য দাও। তারপর তোমার ইমেইলে একটা ওটিপি কোড যাবে, সেটা দিয়ে ইমেইল ভেরিফাই করলেই অ্যাকাউন্ট রেডি।"
-    },
-    {
-        id: 3,
-        question: "পাসওয়ার্ড ভুলে গেলে কী করব?",
-        answer: "লগইন পেজে 'পাসওয়ার্ড ভুলে গেছো?' অপশনে চাপ দাও। সেখান থেকে নতুন পাসওয়ার্ড সেট করতে পারবে।"
-    },
-    {
-        id: 4,
-        question: "আমি কি নিজের বই বিক্রি করতে পারব?",
-        answer: "হ্যাঁ! একটা ফ্রি অ্যাকাউন্ট খোলো, তারপর বইয়ের ছবি, অবস্থা আর দাম দিয়ে লিস্টিং দাও। লিস্টিং দেওয়া পুরোপুরি ফ্রি, কোনো লুকানো চার্জ নেই। কেউ অর্ডার করলে তোমার ড্যাশবোর্ডের বিক্রি পেজে দেখতে পাবে।"
-    },
-    {
-        id: 5,
-        question: "কীভাবে টাকা দেওয়া যায়?",
-        answer: "ক্যাশ অন ডেলিভারি অথবা বিকাশে টাকা দিতে পারো। তবে ডেলিভারি চার্জটা অর্ডার করার সময়ই বিকাশে আগে দিতে হয়, ক্যাশ অন ডেলিভারি নিলেও।"
-    },
-    {
-        id: 6,
-        question: "ডেলিভারি চার্জ কত?",
-        answer: "বিক্রেতা তোমার জেলার হলে প্রতি পার্সেলে ৳৭০, অন্য জেলার হলে ৳১৩০। শুধু ডিজিটাল জিনিস অর্ডার করলে ডেলিভারি চার্জ লাগে না। প্রত্যেক বিক্রেতা নিজের পার্সেল আলাদা পাঠান, তাই ব্যাগে দুজন বিক্রেতার বই থাকলে ডেলিভারি চার্জ দুবার লাগবে।"
-    },
-    {
-        id: 7,
-        question: "অর্ডার বাতিল করা যায়?",
-        answer: "অর্ডার যতক্ষণ অপেক্ষমাণ আছে আর টাকা দেওয়া হয়নি, ততক্ষণ তুমি নিজেই বাতিল করতে পারবে। এরপর বাতিল করতে চাইলে আমাদের সাপোর্টে যোগাযোগ করো।"
-    },
-    {
-        id: 8,
-        question: "বই ছাড়া আর কী কী পাওয়া যায়?",
-        answer: "ফ্রি পরীক্ষার সাজেশন (/suggestions), আগের বছরের প্রশ্ন (/questions), সিজিপিএ ও জিপিএ ক্যালকুলেটরের মতো টুলস (/tools), আর আমাদের ব্লগ (/blogs)।"
-    },
-    {
-        id: 9,
-        question: "সাহায্য লাগলে কোথায় যোগাযোগ করব?",
-        answer: "হোয়াটসঅ্যাপ বা ফোনে: 01883-350118। ইমেইল: gronthobilashbd@gmail.com। অথবা আমাদের যোগাযোগ পেজ (/contact) থেকে মেসেজ পাঠাও।"
-    }
-];
-const FAQ = () => {
-    return (
-        <div className="py-16 md:py-24 px-4 max-w-5xl mx-auto">
-            <div className="text-center mb-16">
-                <p className="text-primary text-sm md:text-base font-semibold mb-3 tracking-wide uppercase">সাধারণ প্রশ্ন</p>
-                <h1 className="text-3xl md:text-5xl font-bold text-heading">তোমার প্রশ্নের উত্তর</h1>
-            </div>
+import { InfoPage, Question, Questions, questionsJsonLd } from "../../components/info/InfoPage";
+import { sectionTitle } from "../../components/ui/page";
+import WhatsAppButton, { SUPPORT_PHONE_DISPLAY } from "../../components/WhatsAppButton";
+import { staticMeta, usePageMeta } from "../../utils/usePageMeta";
 
-            <div className="space-y-6">
-                {faqs.map((faq) => (
-                    <div
-                        key={faq.id}
-                        className="border border-border rounded-lg p-6 bg-card shadow-sm hover:shadow-md transition-shadow duration-300"
-                    >
-                        <h3 className="text-lg md:text-xl font-semibold text-heading mb-3">{faq.question}</h3>
-                        <p className="text-text text-sm md:text-base leading-relaxed">{faq.answer}</p>
-                    </div>
-                ))}
-            </div>
-        </div>
-    );
+const groups: { title: string; items: Question[] }[] = [
+  {
+    title: "বই কেনা",
+    items: [
+      {
+        q: "ডেলিভারি চার্জ কত?",
+        a: "বিক্রেতা তোমার জেলার হলে ৭০ টাকা, অন্য জেলার হলে ১৩০ টাকা। দুজন বিক্রেতার বই নিলে পার্সেল দুইটা, তাই চার্জও দুইবার। ডিজিটাল বই বা নোটে কোনো ডেলিভারি চার্জ নেই।",
+      },
+      {
+        q: "টাকা কীভাবে দেব?",
+        a: "ক্যাশ অন ডেলিভারি নিলে বইয়ের দাম দেবে বই হাতে পেয়ে, তবে ডেলিভারি চার্জটা অর্ডারের সময় বিকাশে পাঠাতে হয়। চাইলে পুরো টাকাও বিকাশে দিতে পারো।",
+      },
+      {
+        q: "ডিজিটাল বই কিনলে কোথায় পড়ব?",
+        a: "বিকাশের টাকা আমরা মিলিয়ে দেখলেই বইটা তোমার \"আমার লাইব্রেরি\"-তে খুলে যাবে। ফোন বা কম্পিউটার, যেখান থেকে লগইন করবে সেখানেই পড়তে পারবে।",
+      },
+      {
+        q: "অর্ডার বাতিল করা যায়?",
+        a: "অর্ডার কনফার্ম হওয়ার আগে \"আমার অর্ডার\" পেজ থেকে নিজেই বাতিল করতে পারবে। কনফার্ম হয়ে গেলে আমাদের WhatsApp-এ জানাও।",
+      },
+    ],
+  },
+  {
+    title: "বই বিক্রি",
+    items: [
+      {
+        q: "আমার পুরনো বই বিক্রি করতে পারব?",
+        a: "হ্যাঁ। অ্যাকাউন্ট খুলে বইয়ের ছবি, কন্ডিশন আর দাম দাও, ব্যস। কেউ অর্ডার করলে \"আমার বিক্রি\" পেজে দেখতে পাবে।",
+        links: [{ to: "/user/add-product", label: "বই বিক্রি করো" }],
+      },
+      { q: "বই পোস্ট করতে টাকা লাগে?", a: "না, কোনো টাকা লাগে না।" },
+    ],
+  },
+  {
+    title: "অ্যাকাউন্ট",
+    items: [
+      {
+        q: "অ্যাকাউন্ট খুলব কীভাবে?",
+        a: "তোমার ইমেইল দাও, আমরা একটা ৬ সংখ্যার কোড পাঠাব। কোডটা বসিয়ে নাম, ফোন নম্বর আর পাসওয়ার্ড দিলেই হয়ে গেল।",
+        links: [{ to: "/signup", label: "অ্যাকাউন্ট খোলো" }],
+      },
+      {
+        q: "পাসওয়ার্ড ভুলে গেছি, কী করব?",
+        a: "ইমেইলটা দাও, একটা কোড যাবে। সেই কোড দিয়ে নতুন পাসওয়ার্ড বসাতে পারবে।",
+        links: [{ to: "/forgot-password", label: "নতুন পাসওয়ার্ড নাও" }],
+      },
+    ],
+  },
+  {
+    title: "আরও কিছু",
+    items: [
+      {
+        q: "বই ছাড়া আর কী কী আছে?",
+        a: "সাজেশন, নোটিশ, চাকরির সার্কুলার, টিউশনি, CGPA হিসাবের টুলস আর ব্লগ। এগুলো দেখতে টাকা বা অ্যাকাউন্ট কিছুই লাগে না।",
+        links: [
+          { to: "/suggestions", label: "সাজেশন" },
+          { to: "/notices", label: "নোটিশ" },
+          { to: "/jobs", label: "চাকরি" },
+          { to: "/tuitions", label: "টিউশনি" },
+          { to: "/tools", label: "টুলস" },
+          { to: "/blogs", label: "ব্লগ" },
+        ],
+      },
+    ],
+  },
+];
+
+const FAQ = () => {
+  usePageMeta(...staticMeta("/faq"), undefined, {
+    jsonLd: { "@context": "https://schema.org", ...questionsJsonLd(groups.flatMap((group) => group.items)) },
+  });
+
+  return (
+    <InfoPage title="যা যা জানতে চাও" intro="কেনা, বেচা, ডেলিভারি আর পেমেন্ট নিয়ে সবাই যা জিজ্ঞেস করে।">
+      {groups.map((group) => (
+        <section key={group.title} className="mt-10">
+          <h2 className={`${sectionTitle} mb-3`}>{group.title}</h2>
+          <Questions items={group.items} />
+        </section>
+      ))}
+      <section className="mt-12">
+        <h2 className={sectionTitle}>উত্তর পাওনি?</h2>
+        <p className="mb-4 mt-1 text-base text-stone-600">WhatsApp-এ লেখো, নম্বর {SUPPORT_PHONE_DISPLAY}।</p>
+        <WhatsAppButton />
+      </section>
+    </InfoPage>
+  );
 };
 
 export default FAQ;

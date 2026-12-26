@@ -32,7 +32,7 @@ interface Sale {
 }
 
 const STATUS_OPTIONS = [
-    { value: "all", label: "সব অবস্থা" },
+    { value: "all", label: "সব বিক্রি" },
     ...["pending", "confirmed", "shipped", "delivered", "cancelled"].map((value) => ({
         value,
         label: orderStatusLabel(value),
@@ -45,11 +45,11 @@ const ItemsCell = ({ sale }: { sale: Sale }) => (
             src={sale.items[0]?.productImage}
             alt=""
             loading="lazy"
-            className="h-12 w-9 flex-shrink-0 rounded-md bg-stone-100 object-cover"
+            className="h-16 w-12 flex-shrink-0 rounded-md bg-stone-100 object-contain"
         />
         <div className="min-w-0">
             {sale.items.map((item) => (
-                <p key={item.book} className="truncate text-sm font-semibold text-stone-900">
+                <p key={item.book} className="break-words text-base font-semibold text-stone-900">
                     {item.bookTitle} <span className="font-normal text-stone-500">× {bnNumber(item.quantity)}</span>
                 </p>
             ))}
@@ -81,11 +81,11 @@ const MySales = () => {
         <>
             <PageHeader
                 title="আমার বিক্রি"
-                desc="যেসব অর্ডারে তোমার লিস্টিং আছে। ডেলিভারি আর পেমেন্ট গ্রন্থ বিলাস সামলায়।"
+                desc="তোমার যে বইগুলোর অর্ডার এসেছে।"
             />
 
             <Toolbar>
-                <SearchInput value={search} onChange={setSearch} placeholder="অর্ডার আইডি বা বইয়ের নাম দিয়ে খুঁজো" />
+                <SearchInput value={search} onChange={setSearch} placeholder="অর্ডার আইডি বা বইয়ের নাম" />
                 <SelectFilter value={status} onChange={setStatus} options={STATUS_OPTIONS} label="অর্ডারের অবস্থা দিয়ে বাছাই করো" />
             </Toolbar>
 
@@ -97,12 +97,12 @@ const MySales = () => {
                 ) : sales.length === 0 ? (
                     <EmptyState
                         icon={HandCoins}
-                        title="এখনো কোনো বিক্রি নেই"
-                        desc="কেউ তোমার লিস্টিং থেকে অর্ডার করলে এখানে দেখাবে।"
-                        action={<Link to="/user/add-product" className={btn.primary}>বই লিস্ট করো</Link>}
+                        title="এখনো কিছু বিক্রি হয়নি"
+                        desc="কেউ তোমার বই অর্ডার করলে এখানে দেখতে পাবে।"
+                        action={<Link to="/user/add-product" className={btn.primary}>বই পোস্ট করো</Link>}
                     />
                 ) : filtered.length === 0 ? (
-                    <EmptyState icon={HandCoins} title="মিলে যাওয়া কোনো বিক্রি নেই" desc="অন্য কিছু লিখে খুঁজো বা অন্য অবস্থা বেছে নাও।" />
+                    <EmptyState icon={HandCoins} title="এমন কোনো বিক্রি নেই" desc="অন্যভাবে লিখে দেখো।" />
                 ) : (
                     <>
                         <DataList
@@ -114,8 +114,8 @@ const MySales = () => {
                                     header: "অর্ডার",
                                     cell: (sale) => (
                                         <>
-                                            <p className="font-mono text-xs text-stone-700">{sale.orderId}</p>
-                                            <p className="text-xs text-stone-500">{formatDateBn(sale.createdAt)}</p>
+                                            <p className="font-mono text-base text-stone-700">{sale.orderId}</p>
+                                            <p className="text-base text-stone-500">{formatDateBn(sale.createdAt)}</p>
                                         </>
                                     ),
                                 },
@@ -137,8 +137,8 @@ const MySales = () => {
                                         </div>
                                         <span className="font-bold text-stone-900">{taka(sale.itemsTotal)}</span>
                                     </div>
-                                    <p className="text-xs text-stone-500">
-                                        <span className="font-mono">{sale.orderId}</span> · {formatDateBn(sale.createdAt)}
+                                    <p className="text-base text-stone-500">
+                                        <span className="font-mono">{sale.orderId}</span>, {formatDateBn(sale.createdAt)}
                                     </p>
                                 </div>
                             )}

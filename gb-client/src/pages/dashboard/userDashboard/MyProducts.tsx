@@ -32,12 +32,12 @@ import {
     Toolbar,
     usePaged,
 } from "../../../components/dashboard/ui";
-import { bnNumber, conditionLabel, taka } from "../../../i18n/labels";
+import { bnNumber, categoryLabel, conditionLabel, taka } from "../../../i18n/labels";
 import AreaSelects from "../../../components/AreaSelects";
 import { Area } from "../../../utils/area";
 
 const FILTER_OPTIONS = [
-    { value: "all", label: "সব লিস্টিং" },
+    { value: "all", label: "সব বই" },
     { value: "published", label: "চালু" },
     { value: "draft", label: "লুকানো" },
     { value: "out", label: "স্টকে নেই" },
@@ -64,12 +64,12 @@ export const ListingCell = ({ product, bn = false }: { product: IProduct; bn?: b
             src={product.images?.[0]}
             alt=""
             loading="lazy"
-            className="h-14 w-10 flex-shrink-0 rounded-md bg-stone-100 object-cover"
+            className="h-16 w-12 flex-shrink-0 rounded-md bg-stone-100 object-contain"
         />
         <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-stone-900">{product.title}</p>
-            <p className="truncate text-xs text-stone-500">
-                {product.category} ·{" "}
+            <p className="line-clamp-2 break-words text-base font-semibold text-stone-900">{product.title}</p>
+            <p className="truncate text-base text-stone-500">
+                {bn ? categoryLabel(product.category) : product.category},{" "}
                 {product.productType === "Digital"
                     ? bn ? "ডিজিটাল" : "Digital"
                     : bn ? conditionLabel(product.condition) : product.condition}
@@ -118,7 +118,7 @@ const MyProducts = () => {
         const text = (name: string) => String(form.get(name) ?? "").trim();
         const year = text("publicationYear");
         if (editing.productType === "Physical" && !area) {
-            toast.error("বইটা কোন জেলায় আছে, বেছে নাও");
+            toast.error("বইটা কোন জেলায় আছে, সিলেক্ট করো");
             return;
         }
 
@@ -147,10 +147,10 @@ const MyProducts = () => {
                         : {}),
                 },
             }).unwrap();
-            toast.success("লিস্টিং আপডেট হয়েছে");
+            toast.success("সেভ হয়েছে");
             setEditing(null);
         } catch (error) {
-            toast.error(errorMessage(error, "লিস্টিং আপডেট করা যায়নি"));
+            toast.error(errorMessage(error, "সেভ করা যায়নি"));
         }
     };
 
@@ -158,10 +158,10 @@ const MyProducts = () => {
         if (!deleting) return;
         try {
             await deleteBook(deleting._id).unwrap();
-            toast.success("লিস্টিং মুছে ফেলা হয়েছে");
+            toast.success("মুছে ফেলা হয়েছে");
             setDeleting(null);
         } catch (error) {
-            toast.error(errorMessage(error, "লিস্টিং মুছে ফেলা যায়নি"));
+            toast.error(errorMessage(error, "মুছে ফেলা যায়নি"));
         }
     };
 
@@ -189,24 +189,24 @@ const MyProducts = () => {
     return (
         <>
             <PageHeader
-                title="আমার লিস্টিং"
-                desc="তুমি যে বই আর নোট বিক্রি করছ।"
+                title="আমার বই"
+                desc="যেগুলো বিক্রির জন্য দিয়েছ।"
                 action={
                     <Link to="/user/add-product" className={btn.primary}>
-                        <Plus size={16} aria-hidden="true" /> নতুন লিস্টিং
+                        <Plus size={16} aria-hidden="true" /> আরেকটা বই দাও
                     </Link>
                 }
             />
 
             <StatGrid>
-                <StatCard label="মোট লিস্টিং" value={bnNumber(products.length)} icon={BookOpen} />
-                <StatCard label="চালু" value={bnNumber(products.filter((p) => p.isPublished && !isOut(p)).length)} icon={Eye} />
+                <StatCard label="মোট বই" value={bnNumber(products.length)} icon={BookOpen} />
+                <StatCard label="বিক্রির জন্য আছে" value={bnNumber(products.filter((p) => p.isPublished && !isOut(p)).length)} icon={Eye} />
                 <StatCard label="স্টকে নেই" value={bnNumber(products.filter(isOut).length)} icon={Package} />
-                <StatCard label="মোট দেখা হয়েছে" value={bnNumber(products.reduce((sum, p) => sum + (p.viewCount ?? 0), 0))} icon={FileText} />
+                <StatCard label="কতবার দেখেছে" value={bnNumber(products.reduce((sum, p) => sum + (p.viewCount ?? 0), 0))} icon={FileText} />
             </StatGrid>
 
             <Toolbar>
-                <SearchInput value={search} onChange={setSearch} placeholder="নাম, SKU বা লেখক দিয়ে খুঁজো" />
+                <SearchInput value={search} onChange={setSearch} placeholder="বই বা লেখকের নাম" />
                 <SelectFilter value={filter} onChange={setFilter} options={FILTER_OPTIONS} label="লিস্টিং বাছাই করো" />
             </Toolbar>
 
@@ -218,26 +218,26 @@ const MyProducts = () => {
                 ) : products.length === 0 ? (
                     <EmptyState
                         icon={BookOpen}
-                        title="তোমার এখনো কোনো লিস্টিং নেই"
-                        desc="পড়া শেষ হওয়া একটা বই লিস্ট করো, সেটা এখানে দেখাবে।"
-                        action={<Link to="/user/add-product" className={btn.primary}>প্রথম বইটা লিস্ট করো</Link>}
+                        title="এখনো কোনো বই দাওনি"
+                        desc="পড়া শেষ এমন একটা বই দিয়ে শুরু করো।"
+                        action={<Link to="/user/add-product" className={btn.primary}>প্রথম বইটা দাও</Link>}
                     />
                 ) : filtered.length === 0 ? (
-                    <EmptyState icon={BookOpen} title="মিলে যাওয়া কোনো লিস্টিং নেই" desc="অন্য কিছু লিখে খুঁজো বা অন্য ফিল্টার বেছে নাও।" />
+                    <EmptyState icon={BookOpen} title="এমন কোনো বই নেই" desc="অন্যভাবে লিখে দেখো।" />
                 ) : (
                     <>
                         <DataList
                             rows={pageItems}
                             rowKey={(product) => product._id}
                             columns={[
-                                { header: "লিস্টিং", cell: (product) => <ListingCell product={product} bn /> },
+                                { header: "বই", cell: (product) => <ListingCell product={product} bn /> },
                                 { header: "দাম", cell: (product) => <span className="font-semibold text-stone-900">{taka(product.price?.basePrice)}</span> },
                                 {
                                     header: "স্টক",
                                     cell: (product) =>
                                         product.productType === "Digital" ? "—" : `${bnNumber(product.inventory?.quantity ?? 0)}টি বাকি`,
                                 },
-                                { header: "দেখা হয়েছে", cell: (product) => bnNumber(product.viewCount ?? 0) },
+                                { header: "কতবার দেখেছে", cell: (product) => bnNumber(product.viewCount ?? 0) },
                                 { header: "অবস্থা", cell: (product) => <ListingStatus product={product} bn /> },
                                 { header: "কাজ", align: "right", cell: actions },
                             ]}
@@ -245,8 +245,8 @@ const MyProducts = () => {
                                 <div className="space-y-3">
                                     <ListingCell product={product} bn />
                                     <div className="flex items-center justify-between gap-2">
-                                        <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500">
-                                            <span className="text-sm font-bold text-stone-900">{taka(product.price?.basePrice)}</span>
+                                        <div className="flex flex-wrap items-center gap-2 text-base text-stone-500">
+                                            <span className="text-base font-bold text-stone-900">{taka(product.price?.basePrice)}</span>
                                             <ListingStatus product={product} bn />
                                             {product.productType !== "Digital" && <span>{bnNumber(product.inventory?.quantity ?? 0)}টি বাকি</span>}
                                         </div>
@@ -260,7 +260,7 @@ const MyProducts = () => {
                 )}
             </Panel>
 
-            <Modal open={!!editing} onClose={() => setEditing(null)} title="লিস্টিং এডিট করো" wide>
+            <Modal open={!!editing} onClose={() => setEditing(null)} title="বইয়ের তথ্য বদলাও" wide>
                 {editing && (
                     <form onSubmit={handleUpdate} className="space-y-4">
                         <Field label="বইয়ের নাম">
@@ -271,7 +271,7 @@ const MyProducts = () => {
                             <Field label="দাম (৳)">
                                 <input name="basePrice" type="number" min={0} step="1" required defaultValue={editing.price?.basePrice} className={inputClass} />
                             </Field>
-                            <Field label="আসল দাম (৳)" hint="না দিলেও চলবে। দামের পাশে কেটে দেখানো হয়; লুকাতে ০ রাখো।">
+                            <Field label="নতুন কিনলে কত (৳)" hint="না দিলেও চলবে। না জানলে ০ রাখো।">
                                 <input name="discountPrice" type="number" min={0} step="1" defaultValue={editing.price?.discountPrice ?? 0} className={inputClass} />
                             </Field>
                             {editing.productType === "Physical" && (
@@ -279,7 +279,7 @@ const MyProducts = () => {
                                     <Field label="কয়টা কপি আছে" hint="০ দিলে 'স্টকে নেই' দেখাবে।">
                                         <input name="quantity" type="number" min={0} step="1" required defaultValue={editing.inventory?.quantity ?? 1} className={inputClass} />
                                     </Field>
-                                    <Field label="বইয়ের অবস্থা">
+                                    <Field label="বইয়ের কন্ডিশন">
                                         <select name="condition" defaultValue={editing.condition} className={`${inputClass} cursor-pointer`}>
                                             {CONDITIONS.map((condition) => (
                                                 <option key={condition} value={condition}>
@@ -309,11 +309,11 @@ const MyProducts = () => {
                                 name="isPublished"
                                 type="checkbox"
                                 defaultChecked={editing.isPublished}
-                                className="mt-0.5 h-4 w-4 rounded border-stone-300 text-amber-500 focus:ring-amber-400"
+                                className="mt-1 h-5 w-5 rounded border-stone-300 text-amber-500 focus:ring-amber-400"
                             />
                             <span>
-                                <span className="block text-sm font-semibold text-stone-900">চালু রাখো</span>
-                                <span className="block text-xs text-stone-500">টিক তুলে দিলে লিস্টিংটা মুছবে না, শুধু ক্রেতাদের কাছ থেকে লুকানো থাকবে।</span>
+                                <span className="block text-base font-semibold text-stone-900">সবাইকে দেখাও</span>
+                                <span className="block text-base text-stone-500">টিক তুলে দিলে বইটা মুছবে না, শুধু অন্যরা দেখতে পাবে না।</span>
                             </span>
                         </label>
 
@@ -334,9 +334,9 @@ const MyProducts = () => {
                 onClose={() => setDeleting(null)}
                 onConfirm={handleDelete}
                 loading={isDeleting}
-                title="লিস্টিংটা মুছে ফেলবে?"
-                desc={`"${deleting?.title ?? ""}" সাইট থেকে সরিয়ে ফেলা হবে। এর আগের অর্ডারগুলোতে কোনো সমস্যা হবে না।`}
-                confirmLabel="লিস্টিং মুছে ফেলো"
+                title="বইটা মুছে ফেলবে?"
+                desc={`"${deleting?.title ?? ""}" আর সাইটে দেখা যাবে না। আগের অর্ডারগুলো ঠিকই থাকবে।`}
+                confirmLabel="মুছে ফেলো"
             />
         </>
     );

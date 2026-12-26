@@ -20,11 +20,11 @@ const MyAlerts = () => {
     try {
       const res = await create(q).unwrap();
       if (res.data.alreadyAvailable) {
-        toast.success(`এই বই এখনই পাওয়া যাচ্ছে!`, {
+        toast.success(`বইটা এখনই আছে!`, {
           action: { label: "দেখো", onClick: () => window.location.assign(`/books?search=${encodeURIComponent(q)}`) },
         });
       } else {
-        toast.success("খোঁজ সেভ হয়েছে। পাওয়া গেলে ইমেইলে জানাবো।");
+        toast.success("ঠিক আছে, পাওয়া গেলে ইমেইলে জানাব।");
         setQuery("");
       }
     } catch (error) {
@@ -34,7 +34,7 @@ const MyAlerts = () => {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="আমার খোঁজ" desc="যে বইগুলো পাওয়া গেলে জানতে চেয়েছ। কেউ লিস্ট করলেই ইমেইল পাবে, আর এখানে দেখাবে।" />
+      <PageHeader title="যে বই খুঁজছি" desc="যে বই পাচ্ছ না তার নাম দিয়ে রাখো। কেউ পোস্ট করলে জানাব।" />
 
       <Panel>
         <form onSubmit={add} className="flex flex-col gap-2 sm:flex-row">
@@ -45,9 +45,9 @@ const MyAlerts = () => {
             id="new-alert"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="যে বই খুঁজছ তার নাম লেখো"
+            placeholder="বইয়ের নাম"
             maxLength={100}
-            className="block h-12 w-full rounded-xl border border-stone-200 bg-white px-3.5 text-base text-stone-900 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-200 sm:text-sm"
+            className="block h-12 w-full rounded-xl border border-stone-200 bg-white px-3.5 text-base text-stone-900 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-200"
           />
           <button type="submit" disabled={isCreating} className={`${btn.primary} h-12 flex-shrink-0`}>
             {isCreating ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <BellRing size={16} aria-hidden="true" />}
@@ -62,29 +62,23 @@ const MyAlerts = () => {
         ) : isError ? (
           <ErrorState onRetry={refetch} />
         ) : alerts.length === 0 ? (
-          <EmptyState icon={BellRing} title="কোনো খোঁজ নেই" desc="শপে কোনো বই না পেলে “পাওয়া গেলে আমাকে জানাও” চাপো, বা উপরে নাম লিখে দাও।" />
+          <EmptyState icon={BellRing} title="এখনো কোনো বই খুঁজতে দাওনি" desc="উপরে বইয়ের নাম লিখে “পেলে জানাও” চাপো।" />
         ) : (
           <ul className="divide-y divide-stone-100">
             {alerts.map((alert) => (
               <li key={alert._id} className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
-                <span
-                  className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl ${
-                    alert.status === "notified" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
-                  }`}
-                >
-                  {alert.status === "notified" ? <CheckCircle2 size={18} aria-hidden="true" /> : <BellRing size={18} aria-hidden="true" />}
-                </span>
+                {alert.status === "notified" ? <CheckCircle2 size={22} aria-hidden="true" className="flex-shrink-0 text-emerald-700" /> : <BellRing size={22} aria-hidden="true" className="flex-shrink-0 text-stone-500" />}
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold text-stone-900">{alert.query}</p>
+                  <p className="break-words font-semibold text-stone-900">{alert.query}</p>
                   {alert.status === "notified" && alert.matchedProduct ? (
-                    <p className="text-sm text-emerald-700">
+                    <p className="text-base text-emerald-700">
                       পাওয়া গেছে:{" "}
                       <Link to={`/products/${alert.matchedProduct.slug}`} className="font-semibold underline">
                         {alert.matchedProduct.title}
                       </Link>
                     </p>
                   ) : (
-                    <p className="text-sm text-stone-500">অপেক্ষায় আছে · {formatDateBn(alert.createdAt)} থেকে</p>
+                    <p className="text-base text-stone-500">{formatDateBn(alert.createdAt)} থেকে খুঁজছি</p>
                   )}
                 </div>
                 <button
@@ -98,7 +92,7 @@ const MyAlerts = () => {
                     }
                   }}
                   disabled={isRemoving}
-                  aria-label={`${alert.query} খোঁজটি মুছে ফেলো`}
+                  aria-label={`${alert.query} মুছে ফেলো`}
                   className={btn.icon}
                 >
                   <Trash2 size={16} aria-hidden="true" />
