@@ -1,1284 +1,663 @@
-import { FormEvent, useEffect, useState } from 'react';
-import axios from 'axios';
-import {
-  Book, MapPin, GraduationCap, Image as ImageIcon,
-  Settings, CheckCircle2, Zap, Package, ChevronDown,
-  ChevronLeft, ChevronRight, Check, AlertCircle, Eye
-} from 'lucide-react';
-import { toast } from 'sonner';
-import { useAppSelector } from '../../redux/hooks';
-import type { RootState } from '../../redux/store';
-import { API_BASE_URL } from '../../config/api';
-import { compressImage } from '../../utils/compressImage';
-import { selectCurrentUser, TUser } from '../../redux/features/auth/authSlice';
-import CoursePicker, { type AcademicChoice } from '../../components/courses/CoursePicker';
-import DigitalFileInput, { type DigitalFile } from '../../components/digital/DigitalFileInput';
-import { useCreateProductMutation } from '../../redux/features/book/bookApi';
-import AreaSelects from '../../components/AreaSelects';
-import { Area, districtBn, upazilaBn, upazilasOf, useMyArea } from '../../utils/area';
-import { bnNumber, conditionLabel, productTypeLabel, stockLabel } from '../../i18n/labels';
+import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import axios from "axios";
+import { ImagePlus, Loader2, X } from "lucide-react";
+import { toast } from "sonner";
+import { useAppSelector } from "../../redux/hooks";
+import type { RootState } from "../../redux/store";
+import { API_BASE_URL } from "../../config/api";
+import { compressImage } from "../../utils/compressImage";
+import CoursePicker, { type AcademicChoice } from "../../components/courses/CoursePicker";
+import DigitalFileInput, { type DigitalFile } from "../../components/digital/DigitalFileInput";
+import AreaSelects from "../../components/AreaSelects";
+import { errorMessage } from "../../components/dashboard/ui";
+import { chip, focus, inputClass } from "../../components/ui/page";
+import { useCreateProductMutation } from "../../redux/features/book/bookApi";
+import { Area, districtBn, upazilaBn, useMyArea } from "../../utils/area";
+import { bnNumber, categoryLabel, conditionLabel, taka } from "../../i18n/labels";
+import BookCover from "./BookCover";
 
-export type TEducationCategory = {
-  _id: string; levelId: string; levelName: string; faculties: TFaculty[];
+// Sell a book, note or PDF: what it is, then price and place, then a last look.
+// Nothing is filled in on the seller's behalf: a guess (condition, language,
+// year) would be shown to buyers as a fact.
+
+// The English values are what the API stores.
+const CATEGORIES = ["Academic", "Study Materials", "Exam Suggestions", "Fiction", "Non-Fiction", "Science", "Technology", "Religion", "Children", "Self-Help", "Business", "Other"];
+// Categories where "which course is it for?" makes sense.
+const COURSE_CATEGORIES = ["Academic", "Study Materials", "Exam Suggestions"];
+const CONDITIONS = [
+  { value: "New", hint: "একদম পড়া হয়নি" },
+  { value: "Like New", hint: "পড়া হয়েছে, কিন্তু বোঝা যায় না" },
+  { value: "Used", hint: "দাগ বা ভাঁজ আছে" },
+];
+const LANGUAGES: [string, string][] = [
+  ["Bangla", "বাংলা"],
+  ["English", "ইংরেজি"],
+  ["English & Bangla", "বাংলা আর ইংরেজি"],
+  ["Arabic", "আরবি"],
+  ["Other", "অন্যান্য"],
+];
+const LINK_FORMATS: [string, string][] = [["PDF", "PDF"], ["EPUB", "EPUB"], ["MOBI", "MOBI"], ["MP3", "MP3"], ["Other", "অন্যান্য"]];
+// One tap adds the line to the description.
+const QUICK_LINES = ["সব পাতা ঠিক আছে।", "ভেতরে কোনো দাগ নেই।", "কিছু জায়গায় দাগানো আছে।", "মলাট একটু ছেঁড়া।"];
+const STEPS = ["বইটা কী", "দাম আর ঠিকানা", "দেখে নাও"];
+const MAX_PHOTOS = 6;
+const DRAFT_KEY = "gb_sell_draft";
+
+const EMPTY = {
+  productType: "Physical" as "Physical" | "Digital",
+  images: [] as string[],
+  title: "",
+  author: "",
+  category: "",
+  academic: {} as AcademicChoice,
+  publisher: "",
+  edition: "",
+  publicationYear: "",
+  language: "",
+  isbn: "",
+  price: "",
+  newPrice: "",
+  isNegotiable: false,
+  condition: "",
+  quantity: "১",
+  description: "",
+  // undefined: use the area this person already set in the shop.
+  area: undefined as Area | null | undefined,
+  village: "",
+  allowShipping: true,
+  allowPickup: true,
+  isContactHidden: false,
+  digitalFile: null as DigitalFile | null,
+  downloadUrl: "",
+  fileType: "",
 };
-export type TFaculty = {
-  _id: string; facultyId: string; faculty: string;
-  facultyShorts: string; departments: TDepartment[];
-};
-export type TDepartment = {
-  _id: string; deptId: string; department: string; deptShorts: string;
+type Form = typeof EMPTY;
+
+const readDraft = (): Form => {
+  try {
+    return { ...EMPTY, ...JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "{}") };
+  } catch {
+    return EMPTY;
+  }
 };
 
-const CATEGORIES = ["Academic", "Fiction", "Non-Fiction", "Science", "Technology", "Religion", "Children", "Self-Help", "Business", "Other"];
-const CONDITIONS_PHYSICAL = ["New", "Like New", "Used"]; // Aligns with backend schema: enum: ["New", "Used", "Like New", "Digital Content"]
-const DIGITAL_FORMATS = ["PDF", "EPUB", "MOBI", "MP3", "Other"];
-const LANGUAGES = ["Bangla", "English", "English & Bangla", "Arabic", "Other"];
-
-// Bangla display labels; the English values above are what we send to the API.
-const CATEGORY_LABELS: Record<string, string> = {
-  Academic: "একাডেমিক", Fiction: "কল্পকাহিনী", "Non-Fiction": "নন-ফিকশন", Science: "বিজ্ঞান",
-  Technology: "প্রযুক্তি", Religion: "ধর্মীয়", Children: "শিশুতোষ", "Self-Help": "সেলফ-হেল্প",
-  Business: "ব্যবসা", Other: "অন্যান্য",
+// "১,২৫০" and "1250.50" both work. NaN when it isn't a number.
+const parseAmount = (value: string) => {
+  const plain = value.replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d))).replace(/[৳,\s]/g, "");
+  return /^\d+(\.\d+)?$/.test(plain) ? Number(plain) : NaN;
 };
-const LANGUAGE_LABELS: Record<string, string> = {
-  Bangla: "বাংলা", English: "ইংরেজি", "English & Bangla": "ইংরেজি ও বাংলা", Arabic: "আরবি", Other: "অন্যান্য",
-};
-const FORMAT_LABELS: Record<string, string> = { Other: "অন্যান্য" };
-const categoryLabel = (value?: string) => (value ? CATEGORY_LABELS[value] ?? value : "");
-const languageLabel = (value?: string) => (value ? LANGUAGE_LABELS[value] ?? value : "");
-const formatLabel = (value?: string) => (value ? FORMAT_LABELS[value] ?? value : "");
 
-// ── Reusable Field Wrapper with Inline Error Support ─────────────────────────
-const Field = ({ label, required, children, span = false, error, htmlFor }: {
-  label: string; required?: boolean; children: React.ReactNode; span?: boolean; error?: string; htmlFor?: string;
-}) => (
-  <div className={span ? "md:col-span-2" : ""}>
-    <label htmlFor={htmlFor} className="block text-xs font-semibold tracking-wide uppercase text-stone-500 mb-1.5 flex justify-between">
-      <span>{label} {required && <span className="text-rose-500 normal-case tracking-normal">*</span>}</span>
+const primary = `inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-amber-400 px-6 text-base font-semibold text-stone-950 transition-colors hover:bg-amber-300 disabled:opacity-60 ${focus}`;
+const secondary = `inline-flex min-h-12 items-center justify-center rounded-xl border border-stone-300 bg-white px-5 text-base font-semibold text-stone-900 transition-colors hover:border-stone-500 disabled:opacity-60 ${focus}`;
+const plainButton = `inline-flex min-h-11 items-center rounded-lg px-1 text-base font-semibold text-stone-900 underline decoration-amber-500 decoration-2 underline-offset-4 ${focus}`;
+const heading = "font-display text-xl font-bold text-stone-900 sm:text-2xl";
+const labelClass = "mb-2 block text-base font-semibold text-stone-900";
+
+const Problem = ({ id, text }: { id?: string; text?: string }) =>
+  text ? (
+    <p id={id} role="alert" data-problem className="mt-2 scroll-mt-40 text-base font-semibold text-red-700">
+      {text}
+    </p>
+  ) : null;
+const Hint = ({ children }: { children: ReactNode }) => <p className="mt-2 text-base leading-relaxed text-stone-600">{children}</p>;
+
+const Field = ({ id, label, optional, hint, error, children }: { id: string; label: string; optional?: boolean; hint?: string; error?: string; children: ReactNode }) => (
+  <div className="min-w-0">
+    <label htmlFor={id} className={labelClass}>
+      {label}
+      {optional && <span className="font-normal text-stone-600"> (না দিলেও চলবে)</span>}
     </label>
     {children}
-    {error && (
-      <p className="text-xs text-rose-500 mt-1 flex items-center gap-1 font-medium">
-        <AlertCircle className="w-3 h-3 flex-shrink-0" />
-        {error}
-      </p>
-    )}
+    <Problem id={`${id}-problem`} text={error} />
+    {hint && <Hint>{hint}</Hint>}
   </div>
 );
 
-const inputCls = "w-full px-3 py-2.5 rounded-xl border border-stone-200 bg-stone-50 text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 transition-all";
-const selectCls = `${inputCls} appearance-none cursor-pointer`;
+const Tick = ({ checked, onChange, title, hint }: { checked: boolean; onChange: (on: boolean) => void; title: string; hint?: string }) => (
+  <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
+    <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className={`mt-0.5 h-6 w-6 flex-shrink-0 cursor-pointer rounded border-stone-400 text-stone-900 accent-stone-900 ${focus}`} />
+    <span>
+      <span className="block text-base font-semibold text-stone-900">{title}</span>
+      {hint && <span className="block text-base text-stone-600">{hint}</span>}
+    </span>
+  </label>
+);
 
-const AddProduct = () => {
-  const { id } = useAppSelector(selectCurrentUser) as TUser;
+const ListProduct = () => {
   const token = useAppSelector((state: RootState) => state.auth.token);
-
-  // ── Step Navigation State ──────────────────────────────────────────────────
-  const [step, setStep] = useState<number>(1);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-
-  // ── Form State (Centralized for persistence) ──────────────────────────────
-  const [formData, setFormData] = useState(() => {
-    const saved = sessionStorage.getItem("gb_list_product_draft");
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        // Backfill quantity for drafts saved before this field existed
-        if (parsed.quantity === undefined) parsed.quantity = "1";
-        if (parsed.digitalFile === undefined) parsed.digitalFile = null;
-        if (parsed.downloadUrl === undefined) parsed.downloadUrl = "";
-        return parsed;
-      } catch (e) {
-        console.error("Failed to parse draft from sessionStorage", e);
-      }
-    }
-    return {
-      productType: "Physical" as "Physical" | "Digital",
-      title: "",
-      description: "",
-      category: "",
-      author: "",
-      publisher: "",
-      isbn: "",
-      edition: "",
-      publicationYear: new Date().getFullYear().toString(),
-      language: "English",
-      price: "",
-      isNegotiable: false,
-      isContactHidden: false,
-      condition: "New", // Default to "New" which is valid for physical
-      quantity: "1", // How many identical copies the seller has (Physical only)
-      village: "",
-      allowPickup: true,
-      allowShipping: true,
-      fileType: "",
-      fileSize: "",
-      // The uploaded book file, or a link for files over the upload limit.
-      digitalFile: null as DigitalFile | null,
-      downloadUrl: "",
-    };
-  });
-
-  // ── Academic State: which course the book is for (course catalogue) ───────
-  const [academic, setAcademic] = useState<AcademicChoice>(() => {
-    try {
-      return JSON.parse(sessionStorage.getItem("gb_selected_course") ?? "{}") as AcademicChoice;
-    } catch {
-      return {};
-    }
-  });
-
-  // ── Location State ─────────────────────────────────────────────────────────
-  // Starts from the area this person already chose in the shop, if any.
   const home = useMyArea();
-  const [pickedArea, setPickedArea] = useState<Area | null | undefined>(() => {
-    try {
-      const saved = JSON.parse(sessionStorage.getItem("gb_listing_area") ?? "null");
-      return upazilasOf(saved?.district).length ? saved : undefined;
-    } catch {
-      return undefined;
-    }
-  });
-  const area = pickedArea === undefined ? home : pickedArea;
+  const [createProduct, { isLoading: posting }] = useCreateProductMutation();
+
+  const [form, setForm] = useState<Form>(readDraft);
+  const [step, setStep] = useState(0);
+  const [tried, setTried] = useState(false);
+  const [uploading, setUploading] = useState(0);
+  const [posted, setPosted] = useState<{ title: string; slug?: string } | null>(null);
+  const top = useRef<HTMLHeadingElement>(null);
+
+  const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
+  const isDigital = form.productType === "Digital";
+  const area = form.area === undefined ? home : form.area;
   const areaLabel = area ? [upazilaBn(area), districtBn(area.district)].filter(Boolean).join(", ") : "";
-
-  // ── Image State ────────────────────────────────────────────────────────────
-  const [productImages, setProductImages] = useState<string[]>(() => {
-    const saved = sessionStorage.getItem("gb_list_product_images");
-    return saved ? JSON.parse(saved) : [];
-  });
-  const [uploadingIndex, setUploadingIndex] = useState<number | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const [createProduct] = useCreateProductMutation();
-
-  const CurrentYear = new Date().getFullYear();
-  const previousYears = Array.from({ length: 50 }, (_, i) => CurrentYear - i);
-
-  // ── Save State to SessionStorage on changes ────────────────────────────────
-  useEffect(() => {
-    sessionStorage.setItem("gb_list_product_draft", JSON.stringify(formData));
-  }, [formData]);
-
-  useEffect(() => {
-    sessionStorage.setItem("gb_list_product_images", JSON.stringify(productImages));
-  }, [productImages]);
-
-  useEffect(() => {
-    if (pickedArea) sessionStorage.setItem("gb_listing_area", JSON.stringify(pickedArea));
-    else sessionStorage.removeItem("gb_listing_area");
-  }, [pickedArea]);
+  const price = parseAmount(form.price);
+  const newPrice = parseAmount(form.newPrice);
+  const quantity = parseAmount(form.quantity);
 
   useEffect(() => {
     try {
-      sessionStorage.setItem("gb_selected_course", JSON.stringify(academic));
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify(form));
     } catch {
-      // Private mode: the choice just isn't kept across reloads.
+      // Private mode: the draft just isn't kept across reloads.
     }
-  }, [academic]);
+  }, [form]);
 
-  const updateField = (key: string, value: any) => {
-    setFormData((prev: typeof formData) => ({ ...prev, [key]: value }));
-    if (errors[key]) {
-      setErrors(prev => {
-        const copy = { ...prev };
-        delete copy[key];
-        return copy;
-      });
-    }
+  /* ── What is still missing, per step ─────────────────────────────────── */
+
+  const link = form.downloadUrl.trim();
+  const problems: Record<string, string>[] = [
+    {
+      images: form.images.length ? "" : "অন্তত একটা ছবি দাও।",
+      title: form.title.trim().length >= 3 ? "" : "বইয়ের নাম লেখো।",
+      category: form.category ? "" : "কোন ধরনের বই, বলো।",
+    },
+    {
+      file: !isDigital || form.digitalFile || link ? "" : "ফাইলটা আপলোড করো, নইলে নিচে লিংক দাও।",
+      downloadUrl: isDigital && !form.digitalFile && link && !/^https?:\/\/\S+$/i.test(link) ? "লিংকটা https:// দিয়ে শুরু হতে হবে।" : "",
+      fileType: isDigital && !form.digitalFile && link && !form.fileType ? "কী ধরনের ফাইল, বলো।" : "",
+      condition: isDigital || form.condition ? "" : "বইটা কেমন আছে, বলো।",
+      description: form.description.trim().length >= 10 ? "" : "এক-দুই লাইন লেখো।",
+      price: price > 0 ? "" : "কত টাকায় বেচবে, লেখো।",
+      newPrice: !form.newPrice.trim() || newPrice > 0 ? "" : "শুধু সংখ্যা লেখো।",
+      quantity: isDigital || (Number.isInteger(quantity) && quantity >= 1) ? "" : "কমপক্ষে ১ কপি লাগবে।",
+      area: isDigital || area?.upazila ? "" : area ? "উপজেলাটাও বলো।" : "কোন জেলা, বলো।",
+      village: isDigital || form.village.trim().length >= 3 ? "" : "এলাকা বা রাস্তার নাম লেখো।",
+      delivery: isDigital || form.allowShipping || form.allowPickup ? "" : "অন্তত একটায় টিক দাও।",
+    },
+    {},
+  ];
+  const isDone = (i: number) => !Object.values(problems[i]).some(Boolean);
+  const error = (key: string) => (tried ? problems[step][key] : "");
+  const invalid = (key: string, id: string) => (error(key) ? { "aria-invalid": true, "aria-describedby": `${id}-problem` } : {});
+  const box = (key: string) => `${inputClass} min-w-0 ${error(key) ? "!border-red-500" : ""}`;
+
+  const goTo = (next: number) => {
+    setStep(next);
+    setTried(false);
+    setTimeout(() => {
+      window.scrollTo({ top: 0 });
+      top.current?.focus({ preventScroll: true });
+    }, 0);
   };
-
-  // ── Image Upload ───────────────────────────────────────────────────────────
-  const handleFileUpload = async (event: FormEvent<HTMLInputElement>, slotIndex: number) => {
-    event.preventDefault();
-    const input = event.target as HTMLInputElement;
-    const original = input.files?.[0];
-    input.value = ""; // lets the same photo be picked again after an error
-    if (!original) return;
-    setUploadingIndex(slotIndex);
-    try {
-      // Resize and re-encode in the browser first: phone photos drop from
-      // several MB to a few hundred KB, well under the server's 4 MB limit.
-      const file = await compressImage(original);
-      if (file.size > 4 * 1024 * 1024) {
-        toast.error("ছবিটা অনেক বড়। একটু ছোট ছবি বেছে নাও।");
-        return;
-      }
-      const uploadData = new FormData();
-      uploadData.append("image", file);
-      const response = await axios.post(`${API_BASE_URL}/books/upload`, uploadData, {
-        headers: { "Content-Type": "multipart/form-data", Authorization: token ?? "" },
-      });
-      const updated = [...productImages];
-      updated[slotIndex] = response.data.url;
-      setProductImages(updated);
-      toast.success("ছবি আপলোড হয়েছে!");
-    } catch (e) {
-      toast.error("ছবি আপলোড করা যায়নি");
-      console.error(e);
-    } finally {
-      setUploadingIndex(null);
-    }
+  const showProblems = () => {
+    setTried(true);
+    setTimeout(() => {
+      document.querySelector("[data-problem]")?.scrollIntoView({ block: "center" });
+      document.querySelector<HTMLElement>("[aria-invalid=true]")?.focus({ preventScroll: true });
+    }, 0);
   };
+  const next = () => (isDone(step) ? goTo(step + 1) : showProblems());
+  const canOpen = (i: number) => i <= step || problems.slice(0, i).every((_, n) => isDone(n));
 
-  const handleRemoveImage = (index: number) => {
-    const updated = [...productImages];
-    updated.splice(index, 1);
-    setProductImages(updated);
-  };
+  /* ── Photos ──────────────────────────────────────────────────────────── */
 
-  // ── Validation Logic ───────────────────────────────────────────────────────
-  const validateStep = (targetStep: number): boolean => {
-    const newErrors: Record<string, string> = {};
-
-    if (targetStep === 1) {
-      if (!formData.title.trim()) {
-        newErrors.title = "বইয়ের নাম দাও";
-      } else if (formData.title.trim().length < 3) {
-        newErrors.title = "নাম কমপক্ষে ৩ অক্ষরের হতে হবে";
-      }
-
-      if (!formData.description.trim()) {
-        newErrors.description = "বর্ণনা লেখো";
-      } else if (formData.description.trim().length < 10) {
-        newErrors.description = "বর্ণনা কমপক্ষে ১০ অক্ষরের হতে হবে";
-      }
-
-      if (!formData.category) {
-        newErrors.category = "একটা ক্যাটাগরি বেছে নাও";
-      }
-
-      if (!formData.author.trim()) {
-        newErrors.author = "লেখকের নাম দাও";
-      }
-
-    }
-
-    if (targetStep === 2) {
-      const priceNum = parseFloat(formData.price);
-      if (!formData.price) {
-        newErrors.price = "দাম দাও";
-      } else if (isNaN(priceNum) || priceNum <= 0) {
-        newErrors.price = "দাম ০-এর চেয়ে বেশি হতে হবে";
-      }
-
-      if (formData.productType === "Physical") {
-        if (!formData.condition) {
-          newErrors.condition = "বইয়ের অবস্থা বেছে নাও";
+  const addPhotos = async (files: File[]) => {
+    const room = MAX_PHOTOS - form.images.length;
+    if (files.length > room) toast.info(`সব মিলিয়ে ${bnNumber(MAX_PHOTOS)}টা ছবি দেওয়া যায়।`);
+    const batch = files.slice(0, room);
+    setUploading(batch.length);
+    // One at a time, so the photos stay in the order they were picked.
+    for (const original of batch) {
+      try {
+        const file = await compressImage(original);
+        if (file.size > 4 * 1024 * 1024) {
+          toast.error("একটা ছবি অনেক বড়। অন্য ছবি দাও।");
+          continue;
         }
-
-        const qtyNum = parseInt(formData.quantity, 10);
-        if (formData.quantity === "" || formData.quantity === null || formData.quantity === undefined) {
-          newErrors.quantity = "কয়টা কপি আছে লেখো";
-        } else if (isNaN(qtyNum) || !Number.isInteger(qtyNum) || qtyNum < 1) {
-          newErrors.quantity = "কপির সংখ্যা ১ বা তার বেশি পূর্ণ সংখ্যা হতে হবে";
-        }
-
-        if (!area) {
-          newErrors.area = "জেলা বেছে নাও";
-        } else if (!area.upazila) {
-          newErrors.area = "উপজেলা বা শহর বেছে নাও";
-        }
-        if (!formData.village.trim()) {
-          newErrors.village = "গ্রাম / রাস্তার ঠিকানা লেখো";
-        } else if (formData.village.trim().length < 3) {
-          newErrors.village = "ঠিকানা কমপক্ষে ৩ অক্ষরের হতে হবে";
-        }
-        if (!formData.allowPickup && !formData.allowShipping) {
-          newErrors.fulfillment = "বই হাতে দেওয়ার অন্তত একটা উপায় বেছে নাও";
-        }
-      } else {
-        // Digital: the book itself must be uploaded, or linked.
-        const link = formData.downloadUrl.trim();
-        if (!formData.digitalFile && !link) {
-          newErrors.digitalFile = "বইয়ের ফাইল আপলোড করো (অথবা নিচে ডাউনলোড লিংক দাও)";
-        } else if (!formData.digitalFile && !/^https?:\/\/\S+$/i.test(link)) {
-          newErrors.downloadUrl = "সঠিক লিংক দাও, https:// দিয়ে শুরু";
-        } else if (!formData.digitalFile && !formData.fileType) {
-          newErrors.fileType = "ফাইলের ধরন বেছে নাও";
-        }
+        const data = new FormData();
+        data.append("image", file);
+        const response = await axios.post(`${API_BASE_URL}/books/upload`, data, { headers: { Authorization: token ?? "" } });
+        if (!response.data?.url) throw new Error("no url");
+        setForm((f) => ({ ...f, images: [...f.images, response.data.url] }));
+      } catch {
+        toast.error("ছবিটা আপলোড হয়নি। আবার চেষ্টা করো।");
+      } finally {
+        setUploading((n) => n - 1);
       }
     }
-
-    if (targetStep === 3) {
-      if (!productImages[0]) {
-        newErrors.images = "কভার ছবি হিসেবে অন্তত একটা ছবি দাও";
-      }
-    }
-
-    setErrors(newErrors);
-    const isValid = Object.keys(newErrors).length === 0;
-
-    if (!isValid) {
-      const firstError = Object.values(newErrors)[0];
-      toast.error(firstError);
-      // Smooth scroll to the first error element
-      const firstErrorKey = Object.keys(newErrors)[0];
-      const element = document.getElementsByName(firstErrorKey)[0];
-      if (element) {
-        element.scrollIntoView({ behavior: "smooth", block: "center" });
-        element.focus();
-      }
-    }
-
-    return isValid;
   };
+  const removePhoto = (url: string) => setForm((f) => ({ ...f, images: f.images.filter((i) => i !== url) }));
+  const makeCover = (url: string) => setForm((f) => ({ ...f, images: [url, ...f.images.filter((i) => i !== url)] }));
 
-  const handleNext = () => {
-    if (validateStep(step)) {
-      setStep(prev => prev + 1);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  };
+  /* ── Post it ─────────────────────────────────────────────────────────── */
 
-  const handleBack = () => {
-    setStep(prev => prev - 1);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const clearDraft = () => {
-    if (window.confirm("এই খসড়াটা মুছে ফেলতে চাও? সব ঘর খালি হয়ে যাবে।")) {
-      sessionStorage.clear();
-      setFormData({
-        productType: "Physical",
-        title: "",
-        description: "",
-        category: "",
-        author: "",
-        publisher: "",
-        isbn: "",
-        edition: "",
-        publicationYear: new Date().getFullYear().toString(),
-        language: "English",
-        price: "",
-        isNegotiable: false,
-        isContactHidden: false,
-        condition: "New",
-        quantity: "1",
-        village: "",
-        allowPickup: true,
-        allowShipping: true,
-        fileType: "",
-        fileSize: "",
-        digitalFile: null,
-        downloadUrl: "",
-      });
-      setProductImages([]);
-      setPickedArea(undefined);
-      setAcademic({});
-      setStep(1);
-      setErrors({});
-      toast.success("খসড়া মুছে ফেলা হয়েছে!");
-    }
-  };
-
-  // ── Submit Listing ─────────────────────────────────────────────────────────
-  const handleSubmit = async (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!validateStep(3)) return;
+    // Enter inside a box moves on, it never posts early.
+    if (step < 2) return next();
+    if (posting) return;
 
-    setIsSubmitting(true);
-    const locationStr = formData.productType === "Physical"
-      ? `${formData.village}, ${area?.upazila}, ${area?.district}, ${area?.division}`
-      : "Digital";
-
+    const { academic } = form;
+    const title = form.title.trim();
     const payload = {
-      seller: id,
-      title: formData.title,
-      slug: formData.title.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, ""),
-      description: formData.description,
-      productType: formData.productType,
-      category: formData.category,
-      subcategory: formData.category === "Academic" ? "Academic" : formData.category,
+      title,
+      description: form.description.trim(),
+      productType: form.productType,
+      category: form.category,
+      subcategory: form.category,
       price: {
-        basePrice: parseFloat(formData.price),
-        isNegotiable: formData.isNegotiable,
+        basePrice: price,
+        isNegotiable: form.isNegotiable,
+        ...(newPrice > price && !isDigital && { discountPrice: newPrice }),
       },
-      condition: formData.productType === "Digital" ? "Digital Content" : formData.condition,
-      images: productImages.filter(Boolean),
-      location: locationStr,
-      ...(formData.productType === "Physical" && area ? { area } : {}),
-      isPublished: true, // Explicitly published immediately upon creation
-      isContactHidden: formData.isContactHidden,
+      condition: isDigital ? "Digital Content" : form.condition,
+      images: form.images,
+      location: isDigital ? "Digital" : [form.village.trim(), area?.upazila, area?.district, area?.division].filter(Boolean).join(", "),
+      ...(!isDigital && area && { area, inventory: { quantity } }),
+      isPublished: true,
+      isContactHidden: form.isContactHidden,
       fulfillmentOptions: {
-        allowPickup: formData.productType === "Physical" ? formData.allowPickup : false,
-        allowShipping: formData.productType === "Physical" ? formData.allowShipping : false,
-        isDigitalDelivery: formData.productType === "Digital",
+        allowPickup: !isDigital && form.allowPickup,
+        allowShipping: !isDigital && form.allowShipping,
+        isDigitalDelivery: isDigital,
       },
       bookMetadata: {
-        author: formData.author,
-        publisher: formData.publisher,
-        publicationYear: formData.publicationYear ? parseInt(formData.publicationYear) : undefined,
-        isbn: formData.isbn,
-        edition: formData.edition,
-        language: formData.language,
+        ...(form.author.trim() && { author: form.author.trim() }),
+        ...(form.publisher.trim() && { publisher: form.publisher.trim() }),
+        ...(form.edition.trim() && { edition: form.edition.trim() }),
+        ...(form.publicationYear && { publicationYear: Number(form.publicationYear) }),
+        ...(form.language && { language: form.language }),
+        ...(form.isbn.trim() && { isbn: form.isbn.trim() }),
       },
-      // Inventory is only meaningful for Physical stock; Digital products
-      // rely on the backend's default (unlimited / always-1) quantity.
-      ...(formData.productType === "Physical" && {
-        inventory: {
-          quantity: parseInt(formData.quantity, 10) || 1,
-        },
+      ...(isDigital && {
+        digitalDetails: form.digitalFile ? { file: form.digitalFile } : { downloadUrl: link, fileType: form.fileType },
       }),
-      ...(formData.productType === "Digital" && {
-        digitalDetails: {
-          fileType: formData.fileType || undefined,
-          fileSize: formData.fileSize || undefined,
-          ...(formData.digitalFile ? { file: formData.digitalFile } : { downloadUrl: formData.downloadUrl.trim() }),
-        },
-      }),
-      ...(formData.category === "Academic" && (academic.program || academic.courseTitle) && {
-        academicMetadata: {
-          ...(academic.curriculum && { curriculum: academic.curriculum }),
-          ...(academic.program && academic.program !== "OTHER" && { program: academic.program }),
-          ...(academic.departmentName && { departmentName: academic.departmentName }),
-          ...(academic.year && { year: academic.year }),
-          ...(academic.courseCode && { courseCode: academic.courseCode }),
-          ...(academic.courseTitle?.trim() && { courseTitle: academic.courseTitle.trim() }),
-        },
-      }),
+      ...(COURSE_CATEGORIES.includes(form.category) &&
+        (academic.program || academic.courseTitle) && {
+          academicMetadata: {
+            ...(academic.curriculum && { curriculum: academic.curriculum }),
+            ...(academic.program && academic.program !== "OTHER" && { program: academic.program }),
+            ...(academic.departmentName && { departmentName: academic.departmentName }),
+            ...(academic.year && { year: academic.year }),
+            ...(academic.courseCode && { courseCode: academic.courseCode }),
+            ...(academic.courseTitle?.trim() && { courseTitle: academic.courseTitle.trim() }),
+          },
+        }),
     };
 
     try {
-      const response = await createProduct(payload);
-      if ((response as any)?.data) {
-        toast.success("তোমার লিস্টিং প্রকাশ হয়েছে!");
-        // Clear draft from storage on success
-        sessionStorage.removeItem("gb_list_product_draft");
-        sessionStorage.removeItem("gb_list_product_images");
-        sessionStorage.removeItem("gb_selected_division");
-        sessionStorage.removeItem("gb_selected_district");
-        sessionStorage.removeItem("gb_selected_upazila");
-        sessionStorage.removeItem("gb_selected_postcode");
-        sessionStorage.removeItem("gb_selected_course");
-
-        // Delay redirect slightly to show toast
-        setTimeout(() => {
-          window.location.href = "/user/my-Products";
-        }, 1500);
-      } else {
-        toast.error((response as any)?.error?.data?.message || "লিস্টিং তৈরি করা যায়নি। আবার চেষ্টা করো।");
-      }
+      const response = await createProduct(payload).unwrap();
+      setPosted({ title, slug: response?.data?.slug });
+      // Someone clearing a shelf posts several books from the same place.
+      setForm({ ...EMPTY, area: form.area, village: form.village, isContactHidden: form.isContactHidden });
+      goTo(0);
     } catch (err) {
-      console.error(err);
-      toast.error("অপ্রত্যাশিত একটা সমস্যা হয়েছে।");
-    } finally {
-      setIsSubmitting(false);
+      toast.error(errorMessage(err, "পোস্ট হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করো।"));
     }
   };
 
-  return (
-    <div className="min-h-screen bg-stone-50 py-2">
-      <div className="max-w-4xl mx-auto">
+  const startOver = () => {
+    if (!window.confirm("যা লিখেছ সব মুছে যাবে। মুছব?")) return;
+    setForm(EMPTY);
+    goTo(0);
+  };
 
-        {/* ── Page Header & Step Tracker ── */}
-        <div className="mb-4 text-center sm:text-left ">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h1 className="text-2xl font-black text-stone-900 tracking-tight">বই বিক্রি করো</h1>
-              <p className="mt-1 text-sm text-stone-500">
-                বইয়ের ছবি আর দাম দাও, ৩টা ধাপেই শেষ। বই বা PDF, দুটোই বেচতে পারবে।
-              </p>
-            </div>
+  if (posted) {
+    return (
+      <div className="mx-auto max-w-2xl py-6">
+        <h1 ref={top} tabIndex={-1} className="font-display text-3xl font-bold text-stone-900 focus:outline-none">
+          পোস্ট হয়ে গেছে
+        </h1>
+        <p className="mt-3 text-base leading-relaxed text-stone-700">
+          “{posted.title}” এখন সবাই দেখতে পাচ্ছে। অর্ডার এলে “আমার বিক্রি” পেজে পাবে।
+        </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <button type="button" onClick={() => setPosted(null)} className={primary}>আরেকটা বই দাও</button>
+          {posted.slug && <Link to={`/products/${posted.slug}`} className={secondary}>বইটা দেখো</Link>}
+          <Link to="/user/my-products" className={secondary}>আমার সব বই</Link>
+        </div>
+      </div>
+    );
+  }
+
+  const year = new Date().getFullYear();
+  const summary: { step: number; title: string; rows: [string, string][] }[] = [
+    {
+      step: 0,
+      title: "বই",
+      rows: [
+        ["নাম", form.title.trim()],
+        ["লেখক", form.author.trim()],
+        ["ধরন", categoryLabel(form.category)],
+        ["কোর্স", COURSE_CATEGORIES.includes(form.category) ? [form.academic.courseCode, form.academic.courseTitle].filter(Boolean).join(" ") : ""],
+        ["প্রকাশনী", form.publisher.trim()],
+        ["সংস্করণ", form.edition.trim()],
+        ["সাল", form.publicationYear && bnNumber(form.publicationYear)],
+        ["ভাষা", LANGUAGES.find(([v]) => v === form.language)?.[1] ?? ""],
+        ["ISBN", form.isbn.trim()],
+      ],
+    },
+    {
+      step: 1,
+      title: isDigital ? "দাম আর ফাইল" : "দাম আর ঠিকানা",
+      rows: [
+        ["দাম", price > 0 ? `${taka(price)}${form.isNegotiable ? ", দরদাম চলবে" : ""}` : ""],
+        ["অবস্থা", isDigital ? "" : conditionLabel(form.condition)],
+        ["কপি", isDigital ? "" : `${bnNumber(quantity)}টা`],
+        ["বিবরণ", form.description.trim()],
+        ["ফাইল", isDigital ? form.digitalFile?.originalName ?? (form.digitalFile ? "আপলোড হয়েছে" : link) : ""],
+        ["ঠিকানা", isDigital ? "" : `${form.village.trim()}, ${areaLabel}`],
+        ["বই দেবে", isDigital ? "" : [form.allowShipping && "কুরিয়ারে", form.allowPickup && "হাতে হাতে"].filter(Boolean).join(", ")],
+        ["ফোন নম্বর", form.isContactHidden ? "ক্রেতা দেখবে না" : "ক্রেতা দেখতে পাবে"],
+      ],
+    },
+  ];
+
+  return (
+    <div className="mx-auto max-w-3xl">
+      <h1 className="font-display text-3xl font-bold text-stone-900">বই বিক্রি করো</h1>
+      <p className="mt-2 text-base text-stone-600">পোস্ট করতে টাকা লাগে না।</p>
+
+      <ol className="mt-6 grid grid-cols-3 gap-2" aria-label="ধাপ">
+        {STEPS.map((name, i) => (
+          <li key={name} className="min-w-0">
             <button
               type="button"
-              onClick={clearDraft}
-              className="px-4 py-2 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-all self-center sm:self-auto"
+              onClick={() => (i === step ? undefined : canOpen(i) ? goTo(i) : showProblems())}
+              aria-current={i === step ? "step" : undefined}
+              className={`flex h-full min-h-14 w-full flex-col items-start justify-start rounded-sm border-t-4 pt-2 text-left text-base leading-snug transition-colors ${focus} ${
+                i === step ? "border-amber-400 font-bold text-stone-900" : i < step ? "border-stone-900 text-stone-900" : "border-stone-300 text-stone-600"
+              }`}
             >
-              খসড়া মুছে ফেলো
+              {bnNumber(i + 1)}. {name}
             </button>
-          </div>
+          </li>
+        ))}
+      </ol>
 
-          {/* Step Progress Tracker */}
-          <div className="mt-8 relative">
-            {/* Background progress bar */}
-            <div className="absolute top-5 left-0 w-full h-0.5 bg-stone-200 -z-10" />
-            <div
-              className="absolute top-5 left-0 h-0.5 bg-amber-500 -z-10 transition-all duration-500"
-              style={{ width: `${((step - 1) / 2) * 100}%` }}
-            />
+      <form onSubmit={submit} noValidate className="mt-6 space-y-8 rounded-2xl border border-stone-200 bg-white p-4 sm:p-7">
+        <h2 ref={top} tabIndex={-1} className={`${heading} focus:outline-none`}>{STEPS[step]}</h2>
 
-            <div className="flex justify-between items-center">
-              {[
-                { number: 1, title: "বইয়ের তথ্য", subtitle: "ধরন ও বিস্তারিত" },
-                { number: 2, title: "দাম ও ডেলিভারি", subtitle: "দাম, ডেলিভারি ও শর্ত" },
-                { number: 3, title: "ছবি ও রিভিউ", subtitle: "কভার ছবি ও প্রকাশ" }
-              ].map(s => {
-                const isActive = step === s.number;
-                const isCompleted = step > s.number;
-                return (
-                  <button
-                    key={s.number}
-                    type="button"
-                    onClick={() => {
-                      // Allow backing up anytime, or going forward if validated
-                      if (s.number < step) setStep(s.number);
-                      else if (s.number === step + 1 && validateStep(step)) setStep(s.number);
-                      else if (s.number === step + 2 && validateStep(step) && validateStep(step + 1)) setStep(s.number);
-                    }}
-                    className="flex flex-col items-center group cursor-pointer focus:outline-none"
-                  >
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm transition-all duration-300 border-2 ${isCompleted
-                        ? "bg-amber-500 text-white border-amber-500 shadow-md shadow-amber-500/10"
-                        : isActive
-                          ? "bg-white text-amber-600 border-amber-500 shadow-lg shadow-amber-500/20 scale-110"
-                          : "bg-white text-stone-400 border-stone-200 hover:border-stone-400"
-                      }`}>
-                      {isCompleted ? <Check className="w-5 h-5" /> : bnNumber(s.number)}
-                    </div>
-                    <div className="mt-2 text-center">
-                      <p className={`text-xs font-bold ${isActive ? "text-amber-600" : "text-stone-800"}`}>
-                        {s.title}
-                      </p>
-                      <p className="text-[10px] text-stone-400 hidden sm:block mt-0.5">
-                        {s.subtitle}
-                      </p>
-                    </div>
+        {step === 0 && (
+          <>
+            <fieldset>
+              <legend className={labelClass}>কী বেচবে?</legend>
+              <div className="flex flex-wrap gap-2">
+                {([["Physical", "ছাপা বই বা নোট"], ["Digital", "PDF বা ডিজিটাল ফাইল"]] as const).map(([value, name]) => (
+                  <button key={value} type="button" aria-pressed={form.productType === value} onClick={() => set({ productType: value })} className={chip(form.productType === value)}>
+                    {name}
                   </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* ── Form Body ── */}
-        <form onSubmit={handleSubmit} className="space-y-6">
-
-          {/* ────────────────── STEP 1: Details ────────────────── */}
-          {step === 1 && (
-            <div className="space-y-6 animate-fadeIn">
-
-              {/* Product Type (Physical vs Digital) */}
-              <div className="bg-white rounded-2xl border border-stone-100 p-6 shadow-sm">
-                <h3 className="text-sm font-bold text-stone-800 uppercase tracking-wider mb-4 flex items-center gap-2">
-                  <Book className="w-4 h-4 text-amber-500" />
-                  প্রোডাক্টের ধরন
-                </h3>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <button
-                    type="button"
-                    onClick={() => updateField("productType", "Physical")}
-                    className={`flex items-start gap-4 p-5 rounded-2xl border text-left transition-all ${formData.productType === "Physical"
-                        ? "border-amber-500 bg-amber-50/20 ring-2 ring-amber-500/15 shadow-sm"
-                        : "border-stone-200 bg-white hover:border-stone-300 hover:bg-stone-50/20"
-                      }`}
-                  >
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${formData.productType === "Physical" ? "bg-amber-100 text-amber-600" : "bg-stone-100 text-stone-500"
-                      }`}>
-                      <Package className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-stone-800">ছাপা বই</h4>
-                      <p className="text-[11px] text-stone-400 mt-1">উপন্যাস, পাঠ্যবই, রেফারেন্স বইয়ের মতো ছাপা জিনিসের জন্য। ডেলিভারি আর ঠিকানা লাগবে।</p>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => updateField("productType", "Digital")}
-                    className={`flex items-start gap-4 p-5 rounded-2xl border text-left transition-all ${formData.productType === "Digital"
-                        ? "border-violet-500 bg-violet-50/20 ring-2 ring-violet-500/15 shadow-sm"
-                        : "border-stone-200 bg-white hover:border-stone-300 hover:bg-stone-50/20"
-                      }`}
-                  >
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${formData.productType === "Digital" ? "bg-violet-100 text-violet-600" : "bg-stone-100 text-stone-500"
-                      }`}>
-                      <Zap className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-stone-800">ডিজিটাল ফাইল</h4>
-                      <p className="text-[11px] text-stone-400 mt-1">পিডিএফ, ইপাব, লেকচার স্লাইড, ওয়ার্কশিটের জন্য। ক্রেতা ডাউনলোড লিংকে পাবে।</p>
-                    </div>
-                  </button>
-                </div>
+                ))}
               </div>
+            </fieldset>
 
-              {/* Basic Information */}
-              <div className="bg-white rounded-2xl border border-stone-100 p-6 shadow-sm space-y-5">
-                <h3 className="text-sm font-bold text-stone-800 uppercase tracking-wider border-b border-stone-100 pb-3 flex items-center gap-2">
-                  <Book className="w-4 h-4 text-amber-500" />
-                  মূল তথ্য
-                </h3>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  <Field label="বইয়ের নাম" required span error={errors.title} htmlFor="lp-title">
-                    <input
-                      id="lp-title"
-                      name="title"
-                      type="text"
-                      value={formData.title}
-                      onChange={e => updateField("title", e.target.value)}
-                      placeholder="যেমন: উচ্চ মাধ্যমিক পদার্থবিজ্ঞান, ১ম পত্র"
-                      className={inputCls}
-                    />
-                  </Field>
-
-                  <Field label="বর্ণনা" required span error={errors.description} htmlFor="lp-description">
-                    <textarea
-                      id="lp-description"
-                      name="description"
-                      rows={4}
-                      value={formData.description}
-                      onChange={e => updateField("description", e.target.value)}
-                      placeholder="বইয়ের অবস্থা, ভেতরে নোট আছে কি না, কোন কোন অধ্যায় আছে লেখো..."
-                      className={inputCls}
-                    />
-                  </Field>
-
-                  <Field label="ক্যাটাগরি" required error={errors.category} htmlFor="lp-category">
-                    <div className="relative">
-                      <select
-                        id="lp-category"
-                        name="category"
-                        value={formData.category}
-                        onChange={e => updateField("category", e.target.value)}
-                        className={selectCls}
+            <fieldset className="min-w-0">
+              <legend className={labelClass}>{isDigital ? "কভার আর ভেতরের পাতার ছবি" : "বইয়ের ছবি"}</legend>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {form.images.map((url, i) => (
+                  <div key={url} className="min-w-0">
+                    <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-stone-100">
+                      <img src={url} alt={`${bnNumber(i + 1)} নম্বর ছবি`} className="h-full w-full object-contain" />
+                      <button
+                        type="button"
+                        onClick={() => removePhoto(url)}
+                        aria-label={`${bnNumber(i + 1)} নম্বর ছবি বাদ দাও`}
+                        className={`scheme-fixed absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-full bg-stone-950 text-white ${focus}`}
                       >
-                        <option value="" disabled>ক্যাটাগরি বেছে নাও</option>
-                        {CATEGORIES.map(c => <option key={c} value={c}>{categoryLabel(c)}</option>)}
-                      </select>
-                      <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 pointer-events-none" />
+                        <X size={20} aria-hidden="true" />
+                      </button>
                     </div>
-                  </Field>
-
-                  <Field label="লেখক" required error={errors.author} htmlFor="lp-author">
-                    <input
-                      id="lp-author"
-                      name="author"
-                      type="text"
-                      value={formData.author}
-                      onChange={e => updateField("author", e.target.value)}
-                      placeholder="যেমন: হুমায়ূন আহমেদ"
-                      className={inputCls}
-                    />
-                  </Field>
-                </div>
-              </div>
-
-              {/* Academic Metadata (Conditional) */}
-              {formData.category === "Academic" && (
-                <div className="bg-white rounded-2xl border border-stone-100 p-6 shadow-sm space-y-5 animate-slideDown">
-                  <h3 className="text-sm font-bold text-stone-800 uppercase tracking-wider border-b border-stone-100 pb-3 flex items-center gap-2">
-                    <GraduationCap className="w-4 h-4 text-amber-500" />
-                    কোন কোর্সের বই?
-                  </h3>
-
-                  <CoursePicker value={academic} onChange={setAcademic} />
-                </div>
-              )}
-
-              {/* Book Metadata */}
-              <div className="bg-white rounded-2xl border border-stone-100 p-6 shadow-sm space-y-5">
-                <h3 className="text-sm font-bold text-stone-800 uppercase tracking-wider border-b border-stone-100 pb-3 flex items-center gap-2">
-                  <Book className="w-4 h-4 text-amber-500" />
-                  বইয়ের আরও তথ্য
-                </h3>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  <Field label="প্রকাশক" htmlFor="lp-publisher">
-                    <input
-                      id="lp-publisher"
-                      name="publisher"
-                      type="text"
-                      value={formData.publisher}
-                      onChange={e => updateField("publisher", e.target.value)}
-                      placeholder="যেমন: অন্যপ্রকাশ"
-                      className={inputCls}
-                    />
-                  </Field>
-
-                  <Field label="সংস্করণ" htmlFor="lp-edition">
-                    <input
-                      id="lp-edition"
-                      name="edition"
-                      type="text"
-                      value={formData.edition}
-                      onChange={e => updateField("edition", e.target.value)}
-                      placeholder="যেমন: ৩য় সংস্করণ"
-                      className={inputCls}
-                    />
-                  </Field>
-
-                  <Field label="প্রকাশের সাল" htmlFor="lp-year">
-                    <div className="relative">
-                      <select
-                        id="lp-year"
-                        name="publicationYear"
-                        value={formData.publicationYear}
-                        onChange={e => updateField("publicationYear", e.target.value)}
-                        className={selectCls}
-                      >
-                        {previousYears.map(y => <option key={y} value={y}>{bnNumber(y)}</option>)}
-                      </select>
-                      <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 pointer-events-none" />
-                    </div>
-                  </Field>
-
-                  <Field label="ভাষা" htmlFor="lp-language">
-                    <div className="relative">
-                      <select
-                        id="lp-language"
-                        name="language"
-                        value={formData.language}
-                        onChange={e => updateField("language", e.target.value)}
-                        className={selectCls}
-                      >
-                        {LANGUAGES.map(l => <option key={l} value={l}>{languageLabel(l)}</option>)}
-                      </select>
-                      <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 pointer-events-none" />
-                    </div>
-                  </Field>
-
-                  <Field label="ISBN কোড" span htmlFor="lp-isbn">
-                    <input
-                      id="lp-isbn"
-                      name="isbn"
-                      type="text"
-                      value={formData.isbn}
-                      onChange={e => updateField("isbn", e.target.value)}
-                      placeholder="যেমন: 978-0470595848"
-                      className={inputCls}
-                    />
-                  </Field>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ────────────────── STEP 2: Pricing & Logistics ────────────────── */}
-          {step === 2 && (
-            <div className="space-y-6 animate-fadeIn">
-
-              {/* General Pricing & Preferences */}
-              <div className="bg-white rounded-2xl border border-stone-100 p-6 shadow-sm space-y-5">
-                <h3 className="text-sm font-bold text-stone-800 uppercase tracking-wider border-b border-stone-100 pb-3 flex items-center gap-2">
-                  <Settings className="w-4 h-4 text-amber-500" />
-                  দাম ও পছন্দ
-                </h3>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  <Field label="দাম (৳)" required error={errors.price} htmlFor="lp-price">
-                    <div className="relative">
-                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 text-sm font-semibold">৳</span>
-                      <input
-                        id="lp-price"
-                        name="price"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={formData.price}
-                        onChange={e => updateField("price", e.target.value)}
-                        placeholder="0.00"
-                        className={`${inputCls} pl-8`}
-                      />
-                    </div>
-                  </Field>
-
-                  {/* Negotiable & Hide Number Checklist */}
-                  <div className="flex flex-col gap-3 pt-6">
-                    <label className="flex items-start gap-3 p-3 rounded-xl border border-stone-100 cursor-pointer hover:bg-stone-50 transition-colors">
-                      <input
-                        name="isNegotiable"
-                        type="checkbox"
-                        checked={formData.isNegotiable}
-                        onChange={e => updateField("isNegotiable", e.target.checked)}
-                        className="mt-1 w-4 h-4 text-amber-500 border-stone-300 rounded focus:ring-amber-500"
-                      />
-                      <div>
-                        <p className="text-xs font-bold text-stone-800">দর কষাকষি চলবে</p>
-                        <p className="text-[10px] text-stone-400">বইয়ের পাশে “দরদাম চলবে” লেখা থাকবে</p>
-                      </div>
-                    </label>
-
-                    <label className="flex items-start gap-3 p-3 rounded-xl border border-stone-100 cursor-pointer hover:bg-stone-50 transition-colors">
-                      <input
-                        name="isContactHidden"
-                        type="checkbox"
-                        checked={formData.isContactHidden}
-                        onChange={e => updateField("isContactHidden", e.target.checked)}
-                        className="mt-1 w-4 h-4 text-amber-500 border-stone-300 rounded focus:ring-amber-500"
-                      />
-                      <div>
-                        <p className="text-xs font-bold text-stone-800">মোবাইল নম্বর লুকিয়ে রাখো</p>
-                        <p className="text-[10px] text-stone-400">ফোন নম্বর গোপন থাকবে; অ্যাপের মেসেজে কথা বলো</p>
-                      </div>
-                    </label>
+                    {i === 0 ? (
+                      <p className="flex min-h-11 items-center text-base font-semibold text-stone-900">কভার</p>
+                    ) : (
+                      <button type="button" onClick={() => makeCover(url)} className={plainButton}>কভার বানাও</button>
+                    )}
                   </div>
-                </div>
-              </div>
-
-              {/* Physical Logistics Details */}
-              {formData.productType === "Physical" && (
-                <div className="space-y-6">
-                  {/* Condition, Quantity & Fulfillment */}
-                  <div className="bg-white rounded-2xl border border-stone-100 p-6 shadow-sm space-y-5">
-                    <h3 className="text-sm font-bold text-stone-800 uppercase tracking-wider border-b border-stone-100 pb-3 flex items-center gap-2">
-                      <Package className="w-4 h-4 text-amber-500" />
-                      অবস্থা ও ডেলিভারি
-                    </h3>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                      <Field label="বইয়ের অবস্থা" required error={errors.condition} htmlFor="lp-condition">
-                        <div className="relative">
-                          <select
-                            id="lp-condition"
-                            name="condition"
-                            value={formData.condition}
-                            onChange={e => updateField("condition", e.target.value)}
-                            className={selectCls}
-                          >
-                            {CONDITIONS_PHYSICAL.map(c => <option key={c} value={c}>{conditionLabel(c)}</option>)}
-                          </select>
-                          <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 pointer-events-none" />
-                        </div>
-                      </Field>
-
-                      <Field
-                        label="কয়টা কপি আছে"
-                        required
-                        error={errors.quantity}
-                        htmlFor="lp-quantity"
-                      >
-                        <input
-                          id="lp-quantity"
-                          name="quantity"
-                          type="number"
-                          step="1"
-                          min="1"
-                          value={formData.quantity}
-                          onChange={e => updateField("quantity", e.target.value)}
-                          placeholder="1"
-                          className={inputCls}
-                        />
-                        <p className="text-[10px] text-stone-400 mt-1">
-                          সাধারণত ১। ঠিক একই বইয়ের একাধিক কপি থাকলে তবেই সংখ্যা বাড়াও।
-                        </p>
-                      </Field>
-
-                      <div className="space-y-3 md:col-span-2">
-                        <p className="block text-xs font-semibold tracking-wide uppercase text-stone-500">
-                          বই কীভাবে দেবে <span className="text-rose-500">*</span>
-                        </p>
-                        {errors.fulfillment && <p className="text-xs text-rose-500 font-medium">{errors.fulfillment}</p>}
-
-                        <div className="grid grid-cols-2 gap-3">
-                          <label className="flex items-center gap-2.5 p-3.5 rounded-xl border border-stone-100 cursor-pointer hover:bg-stone-50 transition-all">
-                            <input
-                              type="checkbox"
-                              checked={formData.allowPickup}
-                              onChange={e => updateField("allowPickup", e.target.checked)}
-                              className="w-4 h-4 text-amber-500 border-stone-300 rounded focus:ring-amber-500"
-                            />
-                            <div>
-                              <p className="text-xs font-bold text-stone-800">নিজে এসে নিতে পারবে</p>
-                              <p className="text-[9px] text-stone-400">সরাসরি হাতে হাতে</p>
-                            </div>
-                          </label>
-
-                          <label className="flex items-center gap-2.5 p-3.5 rounded-xl border border-stone-100 cursor-pointer hover:bg-stone-50 transition-all">
-                            <input
-                              type="checkbox"
-                              checked={formData.allowShipping}
-                              onChange={e => updateField("allowShipping", e.target.checked)}
-                              className="w-4 h-4 text-amber-500 border-stone-300 rounded focus:ring-amber-500"
-                            />
-                            <div>
-                              <p className="text-xs font-bold text-stone-800">ডেলিভারি দেওয়া যাবে</p>
-                              <p className="text-[9px] text-stone-400">কুরিয়ারে পাঠানো</p>
-                            </div>
-                          </label>
-                        </div>
-                      </div>
-                    </div>
+                ))}
+                {uploading > 0 && (
+                  <div role="status" className="flex aspect-[4/5] flex-col items-center justify-center gap-2 rounded-xl bg-stone-100 text-base text-stone-700">
+                    <Loader2 className="animate-spin" aria-hidden="true" />
+                    আপলোড হচ্ছে
                   </div>
+                )}
+                {uploading === 0 && form.images.length < MAX_PHOTOS && (
+                  <label
+                    className={`flex aspect-[4/5] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-3 text-center text-base font-semibold text-stone-900 transition-colors hover:border-stone-900 focus-within:ring-2 focus-within:ring-amber-500 ${
+                      error("images") ? "border-red-500" : "border-stone-300"
+                    }`}
+                  >
+                    <ImagePlus aria-hidden="true" />
+                    {form.images.length ? "আরও ছবি দাও" : "ছবি দাও"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="sr-only"
+                      {...invalid("images", "sell-images")}
+                      onChange={(e) => {
+                        const files = [...(e.target.files ?? [])];
+                        e.target.value = ""; // lets the same photo be picked again
+                        if (files.length) addPhotos(files);
+                      }}
+                    />
+                  </label>
+                )}
+              </div>
+              <Problem id="sell-images-problem" text={error("images")} />
+              <Hint>
+                {isDigital ? "" : "সামনে, পেছনে আর ভেতরের একটা পাতা। "}সবচেয়ে বেশি {bnNumber(MAX_PHOTOS)}টা।
+              </Hint>
+            </fieldset>
 
-                  {/* Location Info */}
-                  <div className="bg-white rounded-2xl border border-stone-100 p-6 shadow-sm space-y-5">
-                    <h3 className="text-sm font-bold text-stone-800 uppercase tracking-wider border-b border-stone-100 pb-3 flex items-center gap-2">
-                      <MapPin className="w-4 h-4 text-amber-500" />
-                      বই কোথা থেকে পাঠাবে
-                    </h3>
+            <Field id="sell-title" label="বইয়ের নাম" error={error("title")}>
+              <input id="sell-title" value={form.title} onChange={(e) => set({ title: e.target.value })} maxLength={200} placeholder="যেমন: উচ্চ মাধ্যমিক পদার্থবিজ্ঞান ১ম পত্র" className={box("title")} {...invalid("title", "sell-title")} />
+            </Field>
+            <div className="grid gap-8 sm:grid-cols-2 sm:gap-5">
+              <Field id="sell-author" label="লেখক" optional>
+                <input id="sell-author" value={form.author} onChange={(e) => set({ author: e.target.value })} maxLength={150} className={inputClass} />
+              </Field>
+              <Field id="sell-category" label="কোন ধরনের বই" error={error("category")}>
+                <select id="sell-category" value={form.category} onChange={(e) => set({ category: e.target.value })} className={box("category")} {...invalid("category", "sell-category")}>
+                  <option value="">একটা দাও</option>
+                  {CATEGORIES.map((c) => <option key={c} value={c}>{categoryLabel(c)}</option>)}
+                </select>
+              </Field>
+            </div>
 
-                    <div>
-                      <AreaSelects
-                        id="lp-area"
-                        value={area}
-                        onChange={(next) => {
-                          setPickedArea(next);
-                          if (errors.area) setErrors((prev) => ({ ...prev, area: "" }));
-                        }}
-                        upazilaOptional={false}
-                        error={!!errors.area}
-                      />
-                      {errors.area && <p className="mt-1 text-xs font-medium text-rose-500">{errors.area}</p>}
-                      <p className="mt-2 text-xs text-stone-500">কাছের ক্রেতারা তোমার বই আগে দেখতে পাবে।</p>
-                    </div>
+            {COURSE_CATEGORIES.includes(form.category) && (
+              <section aria-label="কোন কোর্সের" className="border-t border-stone-200 pt-6">
+                <h3 className="mb-4 text-lg font-bold text-stone-900">
+                  কোন কোর্সের? <span className="text-base font-normal text-stone-600">(না দিলেও চলবে)</span>
+                </h3>
+                <CoursePicker value={form.academic} onChange={(academic) => set({ academic })} />
+              </section>
+            )}
 
-                    <div className="grid grid-cols-1 gap-5">
-                      <Field label="গ্রাম / রাস্তার ঠিকানা" required span error={errors.village} htmlFor="lp-village">
-                        <input
-                          id="lp-village"
-                          name="village"
-                          type="text"
-                          value={formData.village}
-                          onChange={e => updateField("village", e.target.value)}
-                          placeholder="রোড নম্বর, বাড়ির নাম, এলাকা বা গ্রামের নাম..."
-                          className={inputCls}
-                        />
-                        <p className="mt-1 text-xs text-stone-500">এটা ক্রেতারা দেখবে না, শুধু উপজেলা আর জেলা দেখবে।</p>
+            <details className="border-t border-stone-200 pt-2">
+              <summary className={`flex min-h-12 cursor-pointer items-center text-base font-semibold text-stone-900 underline decoration-amber-500 decoration-2 underline-offset-4 ${focus}`}>
+                প্রকাশনী, সংস্করণ, সাল এসব দিতে চাইলে
+              </summary>
+              <div className="grid gap-5 pb-2 pt-4 sm:grid-cols-2">
+                <Field id="sell-publisher" label="প্রকাশনী">
+                  <input id="sell-publisher" value={form.publisher} onChange={(e) => set({ publisher: e.target.value })} className={inputClass} />
+                </Field>
+                <Field id="sell-edition" label="সংস্করণ">
+                  <input id="sell-edition" value={form.edition} onChange={(e) => set({ edition: e.target.value })} placeholder="যেমন: ৩য়" className={inputClass} />
+                </Field>
+                <Field id="sell-year" label="কোন সালের">
+                  <select id="sell-year" value={form.publicationYear} onChange={(e) => set({ publicationYear: e.target.value })} className={inputClass}>
+                    <option value="">জানি না</option>
+                    {Array.from({ length: 50 }, (_, i) => year - i).map((y) => <option key={y} value={y}>{bnNumber(y)}</option>)}
+                  </select>
+                </Field>
+                <Field id="sell-language" label="ভাষা">
+                  <select id="sell-language" value={form.language} onChange={(e) => set({ language: e.target.value })} className={inputClass}>
+                    <option value="">একটা দাও</option>
+                    {LANGUAGES.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+                  </select>
+                </Field>
+                <Field id="sell-isbn" label="ISBN" hint="বইয়ের পেছনে বারকোডের কাছে থাকে।">
+                  <input id="sell-isbn" value={form.isbn} onChange={(e) => set({ isbn: e.target.value })} className={inputClass} />
+                </Field>
+              </div>
+            </details>
+          </>
+        )}
+
+        {step === 1 && (
+          <>
+            {isDigital ? (
+              <section aria-label="ফাইল">
+                <h3 className={labelClass}>ফাইল</h3>
+                <DigitalFileInput value={form.digitalFile} onChange={(digitalFile) => set({ digitalFile })} error={error("file")} />
+                {!form.digitalFile && (
+                  <details className="mt-3" open={!!form.downloadUrl || undefined}>
+                    <summary className={`flex min-h-12 cursor-pointer items-center text-base font-semibold text-stone-900 underline decoration-amber-500 decoration-2 underline-offset-4 ${focus}`}>
+                      ফাইল ১০ এমবির বেশি? লিংক দাও
+                    </summary>
+                    <div className="grid gap-5 pt-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                      <Field id="sell-link" label="Google Drive লিংক" error={error("downloadUrl")} hint="Drive-এ “Anyone with the link” চালু রেখো। টাকা মেলানোর পর শুধু ক্রেতা লিংকটা পাবে।">
+                        <input id="sell-link" type="url" value={form.downloadUrl} onChange={(e) => set({ downloadUrl: e.target.value })} placeholder="https://drive.google.com/..." className={box("downloadUrl")} {...invalid("downloadUrl", "sell-link")} />
+                      </Field>
+                      <Field id="sell-filetype" label="ফাইলের ধরন" error={error("fileType")}>
+                        <select id="sell-filetype" value={form.fileType} onChange={(e) => set({ fileType: e.target.value })} className={box("fileType")} {...invalid("fileType", "sell-filetype")}>
+                          <option value="">একটা দাও</option>
+                          {LINK_FORMATS.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+                        </select>
                       </Field>
                     </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Digital Metadata Details */}
-              {formData.productType === "Digital" && (
-                <div className="bg-white rounded-2xl border border-stone-100 p-6 shadow-sm space-y-5">
-                  <h3 className="text-sm font-bold text-stone-800 uppercase tracking-wider border-b border-stone-100 pb-3 flex items-center gap-2">
-                    <Zap className="w-4 h-4 text-amber-500" />
-                    ডিজিটাল ফাইলের তথ্য
-                  </h3>
-
-                  <DigitalFileInput
-                    value={formData.digitalFile}
-                    onChange={(file) => {
-                      updateField("digitalFile", file);
-                      if (errors.digitalFile) setErrors(prev => { const copy = { ...prev }; delete copy.digitalFile; return copy; });
-                    }}
-                    error={errors.digitalFile}
-                  />
-
-                  {!formData.digitalFile && (
-                    <details className="group rounded-xl border border-stone-200 p-4" open={!!formData.downloadUrl || !!errors.downloadUrl || !!errors.fileType}>
-                      <summary className="cursor-pointer list-none text-sm font-semibold text-stone-700 marker:hidden">
-                        ফাইল ১০ এমবির বেশি? ডাউনলোড লিংক দাও <span className="text-stone-400 group-open:hidden">▾</span>
-                      </summary>
-                      <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-5">
-                        <Field label="ডাউনলোড লিংক (Google Drive ইত্যাদি)" span error={errors.downloadUrl} htmlFor="lp-download">
-                          <input
-                            id="lp-download"
-                            name="downloadUrl"
-                            type="url"
-                            value={formData.downloadUrl}
-                            onChange={e => updateField("downloadUrl", e.target.value)}
-                            placeholder="https://drive.google.com/..."
-                            className={inputCls}
-                          />
-                        </Field>
-                        <Field label="ফাইলের ধরন" required error={errors.fileType} htmlFor="lp-filetype">
-                          <div className="relative">
-                            <select
-                              id="lp-filetype"
-                              name="fileType"
-                              value={formData.fileType}
-                              onChange={e => updateField("fileType", e.target.value)}
-                              className={selectCls}
-                            >
-                              <option value="" disabled>ফাইলের ধরন বেছে নাও</option>
-                              {DIGITAL_FORMATS.map(f => <option key={f} value={f}>{formatLabel(f)}</option>)}
-                            </select>
-                            <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 pointer-events-none" />
-                          </div>
-                        </Field>
-                        <Field label="আনুমানিক ফাইল সাইজ (এমবি)" htmlFor="lp-filesize">
-                          <input
-                            id="lp-filesize"
-                            name="fileSize"
-                            type="text"
-                            value={formData.fileSize}
-                            onChange={e => updateField("fileSize", e.target.value)}
-                            placeholder="যেমন: 12.5"
-                            className={inputCls}
-                          />
-                        </Field>
-                      </div>
-                      <p className="mt-3 text-xs text-stone-500">লিংকটি কাউকে দেখানো হয় না; পেমেন্ট নিশ্চিত হলে শুধু ক্রেতা পায়। Google Drive-এ "Anyone with the link" চালু রাখো।</p>
-                    </details>
-                  )}
-
-                  <div className="rounded-xl bg-amber-50 border border-amber-100 p-4">
-                    <p className="text-xs text-amber-700 font-medium">
-                      📎 ডেলিভারি চার্জ নেই: ক্রেতা bKash-এ পেমেন্ট করলে আমরা যাচাই করি, তারপর বইটি তার "আমার লাইব্রেরি"-তে খুলে যায়।
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ────────────────── STEP 3: Upload & Review ────────────────── */}
-          {step === 3 && (
-            <div className="space-y-6 animate-fadeIn">
-
-              {/* Upload Images Grid */}
-              <div className="bg-white rounded-2xl border border-stone-100 p-6 shadow-sm space-y-4">
-                <h3 className="text-sm font-bold text-stone-800 uppercase tracking-wider border-b border-stone-100 pb-3 flex items-center gap-2">
-                  <ImageIcon className="w-4 h-4 text-amber-500" />
-                  প্রোডাক্টের ছবি
-                </h3>
-                <p className="text-xs text-stone-500">
-                  সর্বোচ্চ ৬টা পরিষ্কার ছবি দাও। প্রথম ছবিটা মার্কেটপ্লেসে <strong>কভার ছবি</strong> হিসেবে দেখাবে।
-                </p>
-
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-3 pt-2">
-                  {Array.from({ length: 6 }).map((_, index) => (
-                    <div
-                      key={index}
-                      className="aspect-square relative rounded-2xl border-2 border-dashed border-stone-200 bg-stone-50 overflow-hidden group transition-all hover:border-amber-400 focus-within:ring-2 focus-within:ring-amber-500/20"
-                    >
-                      {uploadingIndex === index ? (
-                        <div className="w-full h-full flex items-center justify-center">
-                          <div className="w-6 h-6 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
-                        </div>
-                      ) : productImages[index] ? (
-                        <>
-                          <img src={productImages[index]} alt="" className="w-full h-full object-cover" />
-                          {index === 0 && (
-                            <span className="absolute bottom-1.5 left-1.5 bg-amber-500 text-white text-[9px] font-black uppercase px-2 py-0.5 rounded-lg shadow-sm">কভার</span>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveImage(index)}
-                            aria-label="ছবি সরাও"
-                            className="absolute top-1.5 right-1.5 w-6 h-6 bg-rose-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all shadow-md hover:bg-rose-600 focus:opacity-100"
-                          >
-                            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                          </button>
-                        </>
-                      ) : (
-                        <label className="w-full h-full flex flex-col items-center justify-center cursor-pointer gap-1 p-2">
-                          <ImageIcon className="w-5 h-5 text-stone-300" />
-                          <span className="text-[9px] text-stone-400 font-bold uppercase tracking-wider">{index === 0 ? "কভার" : `ছবি ${bnNumber(index + 1)}`}</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={e => handleFileUpload(e, index)}
-                            className="hidden"
-                          />
-                        </label>
-                      )}
-                    </div>
+                  </details>
+                )}
+              </section>
+            ) : (
+              <fieldset>
+                <legend className={labelClass}>বইটা কেমন আছে?</legend>
+                <div className="flex flex-wrap gap-2">
+                  {CONDITIONS.map((c) => (
+                    <button key={c.value} type="button" aria-pressed={form.condition === c.value} onClick={() => set({ condition: c.value })} className={chip(form.condition === c.value)}>
+                      {conditionLabel(c.value)}
+                    </button>
                   ))}
                 </div>
-                {errors.images && <p className="text-xs text-rose-500 font-bold mt-2">{errors.images}</p>}
-                <p className="text-[11px] text-stone-400 text-center">PNG, JPG বা WebP · আপলোডের আগে ছবি নিজে থেকেই ছোট করে নেওয়া হয়</p>
-              </div>
+                <Problem text={error("condition")} />
+                {form.condition && <Hint>{CONDITIONS.find((c) => c.value === form.condition)?.hint}।</Hint>}
+              </fieldset>
+            )}
 
-              {/* ── Visual Review & Mock Card ── */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2">
-
-                {/* Live Card Mockup (Left/4 cols) */}
-                <div className="lg:col-span-5 bg-white border border-stone-100 rounded-3xl p-5 shadow-sm space-y-4">
-                  <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-amber-600 mb-2">
-                    <Eye className="w-4 h-4" /> কার্ড দেখতে যেমন হবে
-                  </div>
-
-                  <div className="bg-white rounded-2xl border border-stone-100 overflow-hidden shadow-md group max-w-sm mx-auto">
-                    <div className="aspect-[4/3] bg-stone-100 relative overflow-hidden">
-                      {productImages[0] ? (
-                        <img src={productImages[0]} alt="বইয়ের কভার" className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center text-stone-400 gap-2">
-                          <Book className="w-10 h-10 stroke-1 text-stone-300 animate-pulse" />
-                          <span className="text-xs font-semibold">কভার ছবি দাও</span>
-                        </div>
-                      )}
-                      <span className={`absolute top-3 left-3 text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full shadow-sm ${formData.productType === "Digital" ? "bg-violet-100 text-violet-700" : "bg-amber-100 text-amber-700"
-                        }`}>
-                        {productTypeLabel(formData.productType)}
-                      </span>
-                      {formData.productType === "Physical" && (
-                        (() => {
-                          const qty = parseInt(formData.quantity, 10) || 0;
-                          const outOfStock = qty <= 0;
-                          return (
-                            <span className={`absolute top-3 right-3 text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full shadow-sm ${outOfStock ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700"
-                              }`}>
-                              {outOfStock ? stockLabel("Out of Stock") : qty > 1 ? `${bnNumber(qty)} কপি` : stockLabel("In Stock")}
-                            </span>
-                          );
-                        })()
-                      )}
-                    </div>
-
-                    <div className="p-4 space-y-3">
-                      <div>
-                        <span className="text-[10px] text-stone-400 font-bold uppercase tracking-wider">{categoryLabel(formData.category) || "সাধারণ"}</span>
-                        <h4 className="text-sm font-black text-stone-800 line-clamp-1 mt-0.5">{formData.title || "নাম দেওয়া হয়নি"}</h4>
-                        <p className="text-xs text-stone-500 truncate mt-0.5">{formData.author ? `লেখক: ${formData.author}` : "লেখকের নাম দেওয়া হয়নি"}</p>
-                      </div>
-
-                      <div className="flex justify-between items-center border-t border-stone-50 pt-3">
-                        <div>
-                          <p className="text-[9px] text-stone-400 uppercase tracking-widest font-bold">দাম</p>
-                          <p className="text-sm font-extrabold text-stone-900">৳{bnNumber(formData.price || "0")}</p>
-                        </div>
-                        {formData.productType === "Physical" ? (
-                          <div className="text-right">
-                            <span className="text-[9px] text-stone-400 block uppercase font-bold">অবস্থা</span>
-                            <span className="text-[10px] font-black text-stone-600 bg-stone-100 px-2 py-0.5 rounded-md">{conditionLabel(formData.condition)}</span>
-                          </div>
-                        ) : (
-                          <div className="text-right">
-                            <span className="text-[9px] text-stone-400 block uppercase font-bold">ফরম্যাট</span>
-                            <span className="text-[10px] font-black text-violet-600 bg-violet-50 px-2 py-0.5 rounded-md">{formatLabel(formData.fileType || (formData.digitalFile?.format ?? "").toUpperCase()) || productTypeLabel("Digital")}</span>
-                          </div>
-                        )}
-                      </div>
-
-                      {formData.productType === "Physical" && area && (
-                        <div className="flex items-center gap-1 text-[10px] text-stone-400 pt-1">
-                          <MapPin className="w-3 h-3 text-amber-500 flex-shrink-0" />
-                          <span className="truncate">{areaLabel}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Details Table Summary (Right/7 cols) */}
-                <div className="lg:col-span-7 bg-white border border-stone-100 rounded-3xl p-6 shadow-sm space-y-4">
-                  <h3 className="text-sm font-bold text-stone-800 uppercase tracking-wider border-b border-stone-100 pb-2">
-                    লিস্টিংয়ের তথ্য মিলিয়ে নাও
-                  </h3>
-
-                  <div className="grid grid-cols-2 gap-4 text-xs">
-                    <div>
-                      <p className="text-stone-400 font-bold uppercase tracking-wider text-[9px]">ধরন</p>
-                      <p className="text-stone-800 mt-0.5 font-semibold">{productTypeLabel(formData.productType)} · {categoryLabel(formData.category)}</p>
-                    </div>
-
-                    <div>
-                      <p className="text-stone-400 font-bold uppercase tracking-wider text-[9px]">দামের শর্ত</p>
-                      <p className="text-stone-800 mt-0.5 font-semibold">
-                        ৳{bnNumber(formData.price)} {formData.isNegotiable ? "(দর কষাকষি চলবে)" : "(দাম ফিক্সড)"}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-stone-400 font-bold uppercase tracking-wider text-[9px]">লেখক ও প্রকাশক</p>
-                      <p className="text-stone-800 mt-0.5 font-semibold">
-                        {formData.author} {formData.publisher && `(প্রকাশক: ${formData.publisher})`}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-stone-400 font-bold uppercase tracking-wider text-[9px]">সাল ও সংস্করণ</p>
-                      <p className="text-stone-800 mt-0.5 font-semibold">
-                        {formData.edition || "দেওয়া হয়নি"} · {bnNumber(formData.publicationYear)}
-                      </p>
-                    </div>
-
-                    {formData.productType === "Physical" ? (
-                      <>
-                        <div>
-                          <p className="text-stone-400 font-bold uppercase tracking-wider text-[9px]">কপির সংখ্যা</p>
-                          <p className="text-stone-800 mt-0.5 font-semibold">
-                            {bnNumber(formData.quantity || "1")} কপি
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-stone-400 font-bold uppercase tracking-wider text-[9px]">বই দেওয়ার উপায়</p>
-                          <p className="text-stone-800 mt-0.5 font-semibold">
-                            {[
-                              formData.allowPickup && "নিজে এসে নেওয়া",
-                              formData.allowShipping && "ডেলিভারি"
-                            ].filter(Boolean).join(" ও ") || "কোনোটাই না"}
-                          </p>
-                        </div>
-                        <div className="col-span-2">
-                          <p className="text-stone-400 font-bold uppercase tracking-wider text-[9px]">যেখান থেকে পাঠাবে</p>
-                          <p className="text-stone-800 mt-0.5 font-semibold truncate">
-                            {formData.village}, {areaLabel}
-                          </p>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div>
-                          <p className="text-stone-400 font-bold uppercase tracking-wider text-[9px]">ফাইলের ধরন ও সাইজ</p>
-                          <p className="text-stone-800 mt-0.5 font-semibold">
-                            {formData.digitalFile
-                              ? `${(formData.digitalFile.format ?? "").toUpperCase()}${formData.digitalFile.pages ? ` · ${bnNumber(formData.digitalFile.pages)} পৃষ্ঠা` : ""}`
-                              : <>{formatLabel(formData.fileType)} {formData.fileSize && `(${bnNumber(formData.fileSize)} এমবি)`}</>}
-                          </p>
-                        </div>
-                        <div className="col-span-2">
-                          <p className="text-stone-400 font-bold uppercase tracking-wider text-[9px]">বইয়ের ফাইল</p>
-                          <p className="text-stone-800 mt-0.5 font-semibold truncate">
-                            {formData.digitalFile?.originalName || (formData.downloadUrl ? "লিংক দেওয়া হয়েছে" : "দেওয়া হয়নি")}
-                          </p>
-                        </div>
-                      </>
-                    )}
-
-                    <div>
-                      <p className="text-stone-400 font-bold uppercase tracking-wider text-[9px]">ভাষা ও ISBN</p>
-                      <p className="text-stone-800 mt-0.5 font-semibold">
-                        {languageLabel(formData.language)} {formData.isbn ? `· ISBN: ${formData.isbn}` : ""}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-              </div>
-
-            </div>
-          )}
-
-          {/* ── Action Buttons Footer ── */}
-          <div className="flex items-center justify-between pt-4 border-t border-stone-200/60 pb-8">
             <div>
-              {step > 1 && (
-                <button
-                  type="button"
-                  onClick={handleBack}
-                  className="px-5 py-2.5 text-sm font-bold text-stone-600 bg-white border border-stone-200 rounded-xl hover:bg-stone-50 transition-all flex items-center gap-1"
-                >
-                  <ChevronLeft className="w-4 h-4" /> আগের ধাপ
-                </button>
+              <Field id="sell-description" label={isDigital ? "ভেতরে কী কী আছে?" : "বই নিয়ে দুই লাইন লেখো"} error={error("description")}>
+                <textarea
+                  id="sell-description"
+                  rows={4}
+                  value={form.description}
+                  onChange={(e) => set({ description: e.target.value })}
+                  maxLength={3000}
+                  placeholder={isDigital ? "যেমন: ১ম থেকে ৫ম চ্যাপ্টারের নোট, শেষে সাজেশন আছে" : "যেমন: এক বছর পড়েছি, ভেতরে পেনসিলের দাগ আছে"}
+                  className={`${box("description")} !h-auto py-3`}
+                  {...invalid("description", "sell-description")}
+                />
+              </Field>
+              {!isDigital && (
+                <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="এক চাপে লেখো">
+                  {QUICK_LINES.filter((line) => !form.description.includes(line)).map((line) => (
+                    <button key={line} type="button" onClick={() => set({ description: `${form.description.trim()} ${line}`.trim() })} className={chip(false)}>
+                      {line.replace("।", "")}
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
 
-            <div className="flex items-center gap-3">
-              {step < 3 ? (
-                <button
-                  type="button"
-                  onClick={handleNext}
-                  className="px-6 py-2.5 text-sm font-bold text-white bg-stone-900 rounded-xl hover:bg-amber-600 hover:shadow-md transition-all flex items-center gap-1"
-                >
-                  পরের ধাপ <ChevronRight className="w-4 h-4" />
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-6 py-2.5 text-sm font-bold text-white bg-stone-900 rounded-xl hover:bg-amber-600 hover:shadow-lg hover:shadow-amber-200 transition-all flex items-center gap-2 disabled:opacity-50"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      প্রকাশ হচ্ছে...
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-4 h-4" />
-                      লিস্টিং প্রকাশ করো
-                    </>
-                  )}
-                </button>
+            <div className="grid gap-8 border-t border-stone-200 pt-6 sm:grid-cols-2 sm:gap-5">
+              <Field id="sell-price" label="কত টাকায় বেচবে?" error={error("price")}>
+                <input id="sell-price" inputMode="decimal" value={form.price} onChange={(e) => set({ price: e.target.value })} placeholder="যেমন: ২৫০" className={box("price")} {...invalid("price", "sell-price")} />
+              </Field>
+              {!isDigital && (
+                <Field id="sell-new-price" label="নতুন কিনলে কত?" optional error={error("newPrice")}>
+                  <input id="sell-new-price" inputMode="decimal" value={form.newPrice} onChange={(e) => set({ newPrice: e.target.value })} placeholder="যেমন: ৪৫০" className={box("newPrice")} {...invalid("newPrice", "sell-new-price")} />
+                </Field>
               )}
+              {!isDigital && (
+                <Field id="sell-quantity" label="কয় কপি আছে?" error={error("quantity")}>
+                  <input id="sell-quantity" inputMode="numeric" value={form.quantity} onChange={(e) => set({ quantity: e.target.value })} className={box("quantity")} {...invalid("quantity", "sell-quantity")} />
+                </Field>
+              )}
+              <div className="sm:self-end">
+                <Tick checked={form.isNegotiable} onChange={(isNegotiable) => set({ isNegotiable })} title="দরদাম চলবে" />
+              </div>
+            </div>
+
+            {!isDigital && (
+              <div className="space-y-6 border-t border-stone-200 pt-6">
+                <div>
+                  <h3 className="mb-4 text-lg font-bold text-stone-900">বইটা কোথায় আছে?</h3>
+                  <AreaSelects id="sell-area" value={area} onChange={(next) => set({ area: next })} upazilaOptional={false} error={!!error("area")} />
+                  <Problem text={error("area")} />
+                </div>
+                <Field id="sell-village" label="এলাকা, রাস্তা বা গ্রাম" error={error("village")} hint="ক্রেতা এটা দেখবে না, শুধু জেলা আর উপজেলা দেখবে।">
+                  <input id="sell-village" value={form.village} onChange={(e) => set({ village: e.target.value })} maxLength={200} autoComplete="street-address" className={box("village")} {...invalid("village", "sell-village")} />
+                </Field>
+                <fieldset>
+                  <legend className={labelClass}>বই কীভাবে দেবে?</legend>
+                  <Tick checked={form.allowShipping} onChange={(allowShipping) => set({ allowShipping })} title="কুরিয়ারে" />
+                  <Tick checked={form.allowPickup} onChange={(allowPickup) => set({ allowPickup })} title="হাতে হাতে" hint="ক্রেতা এসে নিয়ে যাবে" />
+                  <Problem text={error("delivery")} />
+                </fieldset>
+              </div>
+            )}
+
+            <div className="border-t border-stone-200 pt-4">
+              <Tick checked={form.isContactHidden} onChange={(isContactHidden) => set({ isContactHidden })} title="আমার ফোন নম্বর দেখিও না" hint="টিক না দিলে বইয়ের পেজে নম্বরটা সবাই দেখবে।" />
+            </div>
+          </>
+        )}
+
+        {step === 2 && (
+          <div className="grid gap-8 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]">
+            <div className="max-w-[13rem]">
+              <BookCover image={form.images[0]} title={form.title} sizes="208px" />
+              <p className="mt-3 break-words text-base font-semibold leading-snug text-stone-900">{form.title}</p>
+              <p className="mt-1 font-display text-xl font-bold text-stone-900">
+                {taka(price)}
+                {!isDigital && newPrice > price && <s className="ml-2 text-base font-normal text-stone-600">{taka(newPrice)}</s>}
+              </p>
+              <p className="mt-1 text-base text-stone-600">{isDigital ? "PDF / ডিজিটাল" : `${conditionLabel(form.condition)}, ${areaLabel}`}</p>
+            </div>
+            <div className="min-w-0 space-y-6">
+              {summary.map((part) => (
+                <section key={part.step} aria-label={part.title}>
+                  <div className="flex items-center justify-between gap-3 border-b border-stone-200">
+                    <h3 className="text-lg font-bold text-stone-900">{part.title}</h3>
+                    <button type="button" onClick={() => goTo(part.step)} aria-label={`${part.title} বদলাও`} className={plainButton}>বদলাও</button>
+                  </div>
+                  <dl className="mt-2">
+                    {part.rows.filter(([, value]) => value).map(([name, value]) => (
+                      <div key={name} className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 py-1.5 text-base">
+                        <dt className="text-stone-600">{name}</dt>
+                        <dd className="whitespace-pre-line break-words text-stone-900">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              ))}
             </div>
           </div>
+        )}
 
-        </form>
-      </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-6">
+          {step > 0 ? (
+            <button type="button" onClick={() => goTo(step - 1)} disabled={posting} className={secondary}>আগের ধাপ</button>
+          ) : (
+            <button type="button" onClick={startOver} className={plainButton}>সব মুছে ফেলো</button>
+          )}
+          <button type="submit" disabled={posting || uploading > 0} className={primary}>
+            {posting && <Loader2 size={18} className="animate-spin" aria-hidden="true" />}
+            {step < 2 ? "পরের ধাপ" : posting ? "পোস্ট হচ্ছে" : "পোস্ট করো"}
+          </button>
+        </div>
+      </form>
     </div>
   );
 };
 
-export default AddProduct;
+export default ListProduct;

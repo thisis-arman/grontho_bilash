@@ -1,159 +1,95 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import "@testing-library/jest-dom";
-import AddProduct from "./ListProduct";
+import ListProduct from "./ListProduct";
 
-// Mock the Redux and API Hooks
-vi.mock("../../redux/hooks", () => ({
-  useAppSelector: vi.fn(() => ({ id: "123", email: "user@example.com", name: "John Doe" })),
-}));
+const create = vi.fn();
 
-vi.mock("../../redux/features/auth/authSlice", () => ({
-  selectCurrentUser: vi.fn(() => ({ id: "123", email: "user@example.com", name: "John Doe" })),
-}));
-
-// Course catalogue used by the course picker (program → department → year → course).
+vi.mock("../../redux/hooks", () => ({ useAppSelector: vi.fn(() => "token") }));
+vi.mock("../../redux/features/book/bookApi", () => ({ useCreateProductMutation: vi.fn(() => [create, { isLoading: false }]) }));
+vi.mock("../../redux/features/content/contentApi", () => ({ useGetUploadSignatureMutation: vi.fn(() => [vi.fn(), { isLoading: false }]) }));
 vi.mock("../../redux/features/hub/hubApi", () => ({
   useGetCurriculaQuery: vi.fn(() => ({
-    data: {
-      data: [
-        { _id: "c1", slug: "nu-honours-bba-accounting", program: "BBA", department: "Accounting", departmentBn: "হিসাববিজ্ঞান", years: [{ year: 1 }] }
-      ]
-    },
-    isLoading: false
+    data: { data: [{ _id: "c1", slug: "nu-honours-bba-accounting", program: "BBA", department: "Accounting", years: [{ year: 1 }] }] },
+    isLoading: false,
   })),
   useGetCurriculumQuery: vi.fn(() => ({ data: undefined, isFetching: false })),
 }));
 
-// Signed upload for the digital book file.
-vi.mock("../../redux/features/content/contentApi", () => ({
-  useGetUploadSignatureMutation: vi.fn(() => [vi.fn(), { isLoading: false }]),
-}));
-
-vi.mock("../../redux/features/book/bookApi", () => ({
-  useCreateProductMutation: vi.fn(() => [
-    vi.fn().mockResolvedValue({ data: { _id: "prod_abc" } }),
-    { isLoading: false }
-  ]),
-}));
-
-// Mock window.scrollTo and element.scrollIntoView (jsdom has neither)
-window.scrollTo = vi.fn();
+window.scrollTo = vi.fn() as never;
 Element.prototype.scrollIntoView = vi.fn();
 
-// Mock sessionStorage
-const sessionStorageMock = (() => {
-  let store: Record<string, string> = {};
-  return {
-    getItem: (key: string) => store[key] || null,
-    setItem: (key: string, value: string) => { store[key] = value.toString(); },
-    clear: () => { store = {}; },
-    removeItem: (key: string) => { delete store[key]; }
-  };
-})();
-Object.defineProperty(window, "sessionStorage", { value: sessionStorageMock });
+const PHOTO = "https://example.com/cover.webp";
+const show = (draft: object = {}) => {
+  sessionStorage.setItem("gb_sell_draft", JSON.stringify(draft));
+  return render(<MemoryRouter><ListProduct /></MemoryRouter>);
+};
+const type = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const press = (name: RegExp | string) => fireEvent.click(screen.getByRole("button", { name }));
 
-describe("AddProduct Multi-step Wizard Component", () => {
+const BOOK = { images: [PHOTO], title: "হিসাববিজ্ঞান গাইড", category: "Fiction" };
+const AREA = { division: "Chattogram", district: "Chattogram", upazila: "Hathazari" };
+
+describe("Sell a book", () => {
   beforeEach(() => {
-    sessionStorageMock.clear();
-    vi.clearAllMocks();
+    sessionStorage.clear();
+    localStorage.clear();
+    create.mockReset();
+    create.mockReturnValue({ unwrap: () => Promise.resolve({ data: { slug: "book-1" } }) });
   });
 
-  it("renders Step 1 (Book Details) by default", () => {
-    render(<AddProduct />);
-    
-    // Page header title check
-    expect(screen.getByText("বই বিক্রি করো")).toBeInTheDocument();
-    
-    // Check Step 1 indicator is active
-    const step1Btn = screen.getByRole("button", { name: /১/ });
-    expect(step1Btn).toBeInTheDocument();
-    
-    // Check form inputs for Step 1 are visible
-    expect(screen.getByLabelText(/বইয়ের নাম/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/বর্ণনা/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/ক্যাটাগরি/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/লেখক/)).toBeInTheDocument();
-    
-    // Check that Step 2 inputs are NOT visible
-    expect(screen.queryByLabelText(/দাম \(৳\)/)).not.toBeInTheDocument();
+  it("names what is missing and stays on the first step", () => {
+    show();
+    press("পরের ধাপ");
+    expect(screen.getByText("অন্তত একটা ছবি দাও।")).toBeInTheDocument();
+    expect(screen.getByText("বইয়ের নাম লেখো।")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/কত টাকায়/)).not.toBeInTheDocument();
   });
 
-  it("blocks navigation to Step 2 if required fields in Step 1 are empty", () => {
-    render(<AddProduct />);
-    
-    // Click Next button
-    const nextBtn = screen.getByRole("button", { name: /পরের ধাপ/ });
-    fireEvent.click(nextBtn);
-    
-    // Check we are still on Step 1 (the title field should still be here)
-    expect(screen.getByLabelText(/বইয়ের নাম/)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/দাম \(৳\)/)).not.toBeInTheDocument();
+  it("moves on when the first step is filled, without needing an author", () => {
+    show(BOOK);
+    press("পরের ধাপ");
+    expect(screen.getByLabelText(/কত টাকায়/)).toBeInTheDocument();
   });
 
-  it("advances to Step 2 (Price & Logistics) when Step 1 fields are valid", async () => {
-    render(<AddProduct />);
-    
-    // Fill required Step 1 fields
-    fireEvent.change(screen.getByLabelText(/বইয়ের নাম/), { target: { value: "Test Book Title" } });
-    fireEvent.change(screen.getByLabelText(/বর্ণনা/), { target: { value: "This is a detailed 10+ character description of the test book." } });
-    fireEvent.change(screen.getByLabelText(/ক্যাটাগরি/), { target: { value: "Fiction" } });
-    fireEvent.change(screen.getByLabelText(/লেখক/), { target: { value: "Author Name" } });
-    
-    // Click Next
-    const nextBtn = screen.getByRole("button", { name: /পরের ধাপ/ });
-    fireEvent.click(nextBtn);
-    
-    // Assert we moved to Step 2
-    await waitFor(() => {
-      expect(screen.getByLabelText(/দাম \(৳\)/)).toBeInTheDocument();
-      expect(screen.getByLabelText(/বইয়ের অবস্থা/)).toBeInTheDocument();
-      expect(screen.queryByLabelText(/বইয়ের নাম/)).not.toBeInTheDocument();
-    });
+  it("never picks a condition for the seller", () => {
+    show(BOOK);
+    press("পরের ধাপ");
+    press("পরের ধাপ");
+    expect(screen.getByText("বইটা কেমন আছে, বলো।")).toBeInTheDocument();
   });
 
-  it("toggles fields correctly between Physical and Digital product types", async () => {
-    render(<AddProduct />);
-    
-    // Click Digital Document card option
-    const digitalCard = screen.getByRole("button", { name: /ডিজিটাল ফাইল/ });
-    fireEvent.click(digitalCard);
-    
-    // Fill step 1 required fields
-    fireEvent.change(screen.getByLabelText(/বইয়ের নাম/), { target: { value: "Digital Guide" } });
-    fireEvent.change(screen.getByLabelText(/বর্ণনা/), { target: { value: "This is a detailed description of the digital book product." } });
-    fireEvent.change(screen.getByLabelText(/ক্যাটাগরি/), { target: { value: "Technology" } });
-    fireEvent.change(screen.getByLabelText(/লেখক/), { target: { value: "Tech Writer" } });
-    
-    // Click Next
-    const nextBtn = screen.getByRole("button", { name: /পরের ধাপ/ });
-    fireEvent.click(nextBtn);
-    
-    // Assert Step 2 shows digital fields and not physical fields
-    await waitFor(() => {
-      expect(screen.getByLabelText(/দাম \(৳\)/)).toBeInTheDocument();
-      expect(screen.getByLabelText(/ফাইলের ধরন/)).toBeInTheDocument();
-      // The book file is uploaded (or linked) on this step.
-      expect(screen.getByText(/বইয়ের ফাইল আপলোড করো/)).toBeInTheDocument();
-      
-      // Should not show physical fields
-      expect(screen.queryByLabelText(/বইয়ের অবস্থা/)).not.toBeInTheDocument();
-      expect(screen.queryByLabelText(/বিভাগ/)).not.toBeInTheDocument();
-    });
+  it("asks for a file, not a place, when it is digital", () => {
+    show({ ...BOOK, productType: "Digital" });
+    press("পরের ধাপ");
+    expect(screen.getByText("ফাইল আপলোড করো")).toBeInTheDocument();
+    expect(screen.queryByText("বইটা কোথায় আছে?")).not.toBeInTheDocument();
   });
 
-  it("shows the course picker only when the category is Academic", () => {
-    render(<AddProduct />);
-
-    // Course picker should not render initially
+  it("offers the course list only for study categories", () => {
+    show();
     expect(screen.queryByLabelText(/প্রোগ্রাম/)).not.toBeInTheDocument();
-
-    // Change Category to Academic
-    fireEvent.change(screen.getByLabelText(/ক্যাটাগরি/), { target: { value: "Academic" } });
-
-    // Now program → department → year → course selects are visible
+    type(/কোন ধরনের বই/, "Study Materials");
     expect(screen.getByLabelText(/প্রোগ্রাম/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/কোর্স \/ বিষয়/)).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: /বিবিএ/ })).toBeInTheDocument();
+  });
+
+  it("posts what was typed, reads Bangla digits, and leaves blanks out", async () => {
+    show({ ...BOOK, area: AREA, village: "ফতেয়াবাদ" });
+    press("পরের ধাপ");
+    press("পুরনো");
+    type(/বই নিয়ে/, "এক বছর পড়েছি, দাগ আছে");
+    type(/কত টাকায়/, "১,২৫০");
+    type(/নতুন কিনলে/, "২০০০");
+    press("পরের ধাপ");
+    expect(create).not.toHaveBeenCalled();
+    press("পোস্ট করো");
+    await waitFor(() => expect(screen.getByText("পোস্ট হয়ে গেছে")).toBeInTheDocument());
+    const sent = create.mock.calls[0][0];
+    expect(sent.price).toEqual({ basePrice: 1250, isNegotiable: false, discountPrice: 2000 });
+    expect(sent.condition).toBe("Used");
+    expect(sent.inventory).toEqual({ quantity: 1 });
+    expect(sent.area).toEqual(AREA);
+    expect(sent.bookMetadata).toEqual({});
   });
 });

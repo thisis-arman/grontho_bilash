@@ -1,3 +1,4 @@
+import { randomInt } from "crypto";
 import httpStatus from "http-status";
 import AppError from "../../errors/AppError";
 import { User } from "../user/user.model";
@@ -75,19 +76,20 @@ const createProductIntoDB = async (payload: IProduct) => {
     isDeleted: false,
   });
   if (isProductExist) {
-    throw new AppError(httpStatus.CONFLICT, "You have already listed a product with this title!");
+    throw new AppError(httpStatus.CONFLICT, "এই নামে তোমার একটা বই আগেই পোস্ট করা আছে। কপি বেশি থাকলে “আমার বই” থেকে সংখ্যাটা বাড়াও।");
   }
 
   // 2. Generate SEO-friendly Slug
   // Example: "Introduction to Algorithms" -> "introduction-to-algorithms-1710245"
   const baseSlug = slugify(payload.title, { lower: true, strict: true });
-  payload.slug = `${baseSlug}-${Math.floor(Math.random() * 10000)}`;
+  // A Bangla title has no Latin letters to make an address from.
+  payload.slug = `${baseSlug || "book"}-${randomInt(100_000, 1_000_000)}`;
 
   // 3. Generate Professional SKU
   // Example: GB-PHYS-BOOKS-8832
   const shortType = payload.productType.substring(0, 1).toUpperCase();
   const shortCat = payload.category.substring(0, 3).toUpperCase();
-  const randomNum = Math.floor(1000 + Math.random() * 9000);
+  const randomNum = randomInt(100_000, 1_000_000);
   payload.sku = `GB-${shortType}${shortCat}-${randomNum}`;
 
   // 4. Data Consistency Logic

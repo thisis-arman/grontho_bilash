@@ -103,7 +103,7 @@ const DigitalFileInput = ({ value, onChange, error }: Props) => {
         ref={input}
         type="file"
         accept={ACCEPT}
-        className="sr-only"
+        className="peer sr-only"
         id="lp-digital-file"
         onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
       />
@@ -112,14 +112,14 @@ const DigitalFileInput = ({ value, onChange, error }: Props) => {
         <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
           <CheckCircle2 className="h-6 w-6 flex-shrink-0 text-emerald-600" aria-hidden="true" />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-stone-900">{value.originalName ?? "ফাইল আপলোড হয়েছে"}</p>
-            <p className="text-xs text-stone-600">
+            <p className="truncate text-base font-semibold text-stone-900">{value.originalName ?? "ফাইল আপলোড হয়েছে"}</p>
+            <p className="text-base text-stone-600">
               {(value.format ?? "").toUpperCase()}
-              {value.pages ? ` · ${bnNumber(value.pages)} পৃষ্ঠা` : ""}
-              {value.bytes ? ` · ${formatBytes(value.bytes)}` : ""}
+              {value.pages ? `, ${bnNumber(value.pages)} পৃষ্ঠা` : ""}
+              {value.bytes ? `, ${formatBytes(value.bytes)}` : ""}
             </p>
           </div>
-          <label htmlFor="lp-digital-file" className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-white">
+          <label htmlFor="lp-digital-file" className="inline-flex cursor-pointer items-center gap-1 min-h-11 rounded-lg px-3 text-base font-semibold text-stone-700 hover:bg-white">
             <RefreshCw size={14} aria-hidden="true" /> বদলাও
           </label>
         </div>
@@ -132,32 +132,32 @@ const DigitalFileInput = ({ value, onChange, error }: Props) => {
             const file = e.dataTransfer.files?.[0];
             if (file && !uploading) upload(file);
           }}
-          className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 py-8 text-center transition ${
-            error ? "border-red-300 bg-red-50/40" : "border-stone-200 hover:border-amber-400 hover:bg-amber-50/40"
+          className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 py-8 text-center transition-colors ${
+            error ? "border-red-500" : "border-stone-300 hover:border-stone-900"
           } ${uploading ? "pointer-events-none" : ""}`}
         >
           {uploading ? (
             <>
-              <Loader2 className="h-8 w-8 animate-spin text-amber-500" aria-hidden="true" />
-              <p className="text-sm font-semibold text-stone-800">আপলোড হচ্ছে… {bnNumber(progress ?? 0)}%</p>
+              <Loader2 className="h-8 w-8 animate-spin text-stone-700" aria-hidden="true" />
+              <p className="text-base font-semibold text-stone-800">আপলোড হচ্ছে… {bnNumber(progress ?? 0)}%</p>
               <div className="h-1.5 w-48 overflow-hidden rounded-full bg-stone-100">
-                <div className="h-full bg-amber-400 transition-all" style={{ width: `${progress}%` }} />
+                <div className="h-full bg-amber-400" style={{ width: `${progress}%` }} />
               </div>
             </>
           ) : (
             <>
-              <FileUp className="h-8 w-8 text-amber-500" aria-hidden="true" />
-              <p className="text-sm font-semibold text-stone-800">বইয়ের ফাইল আপলোড করো</p>
-              <p className="text-xs text-stone-500">PDF, EPUB বা ছবি · সর্বোচ্চ ১০ এমবি · টেনে এনে ছেড়েও দিতে পারো</p>
+              <FileUp className="h-8 w-8 text-stone-700" aria-hidden="true" />
+              <p className="text-base font-semibold text-stone-800">ফাইল আপলোড করো</p>
+              <p className="text-base text-stone-600">PDF, EPUB বা ছবি। সবচেয়ে বেশি ১০ এমবি।</p>
             </>
           )}
         </label>
       )}
 
-      {(problem || error) && <p className="mt-2 text-xs font-medium text-red-600">{problem || error}</p>}
-      <p className="mt-2 flex items-start gap-1.5 text-xs text-stone-500">
+      {(problem || error) && <p className="mt-2 text-base font-semibold text-red-700" role="alert" data-problem>{problem || error}</p>}
+      <p className="mt-2 flex items-start gap-1.5 text-base text-stone-600">
         <Lock size={13} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
-        ফাইলটি গোপন থাকে। পেমেন্ট নিশ্চিত হওয়া ক্রেতারাই শুধু গ্রন্থবিলাসে পড়তে বা ডাউনলোড করতে পারবে।
+        ফাইলটা কেউ এমনি দেখতে পাবে না। টাকা মেলানোর পর শুধু ক্রেতা খুলতে পারবে।
       </p>
     </div>
   );

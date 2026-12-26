@@ -21,10 +21,10 @@ const OTHER = "OTHER";
 const OTHER_COURSE = "__other__";
 
 const selectCls =
-  "block h-12 w-full cursor-pointer appearance-none rounded-xl border border-stone-200 bg-white px-3.5 pr-9 text-sm text-stone-900 transition focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-200 disabled:cursor-not-allowed disabled:bg-stone-50 disabled:text-stone-400";
+  "block h-12 w-full cursor-pointer appearance-none rounded-xl border border-stone-300 bg-white px-3.5 pr-9 text-base text-stone-900 transition-colors focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-200 disabled:cursor-not-allowed disabled:bg-stone-50 disabled:text-stone-500";
 const inputCls =
-  "block h-12 w-full rounded-xl border border-stone-200 bg-white px-3.5 text-sm text-stone-900 placeholder:text-stone-400 transition focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-200";
-const labelCls = "mb-1.5 block text-sm font-semibold text-stone-700";
+  "block h-12 w-full rounded-xl border border-stone-300 bg-white px-3.5 text-base text-stone-900 placeholder:text-stone-500 transition-colors focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-200";
+const labelCls = "mb-2 block text-base font-semibold text-stone-900";
 
 const Select = ({ id, label, value, onChange, disabled, children }: { id: string; label: string; value: string; onChange: (v: string) => void; disabled?: boolean; children: React.ReactNode }) => (
   <label htmlFor={id} className="block">
@@ -62,19 +62,19 @@ const CoursePicker = ({ value, onChange }: { value: AcademicChoice; onChange: (v
           disabled={isLoading}
           onChange={(program) => onChange({ program })}
         >
-          <option value="">{isLoading ? "লোড হচ্ছে…" : "প্রোগ্রাম বেছে নাও"}</option>
+          <option value="">{isLoading ? "লোড হচ্ছে…" : "একটা দাও"}</option>
           {programs.map((p) => (
             <option key={p} value={p}>
-              জাতীয় বিশ্ববিদ্যালয় – {programLabel(p)}
+              ন্যাশনাল ইউনিভার্সিটি, {programLabel(p)}
             </option>
           ))}
-          <option value={OTHER}>অন্যান্য (এসএসসি, এইচএসসি, অন্য প্রতিষ্ঠান)</option>
+          <option value={OTHER}>এসএসসি, এইচএসসি বা অন্য ভার্সিটি</option>
         </Select>
 
         {!isOther && (
           <Select
             id="cp-department"
-            label="বিভাগ"
+            label="ডিপার্টমেন্ট"
             value={value.curriculum ?? ""}
             disabled={!value.program}
             onChange={(id) => {
@@ -82,7 +82,7 @@ const CoursePicker = ({ value, onChange }: { value: AcademicChoice; onChange: (v
               onChange({ program: value.program, curriculum: id || undefined, curriculumSlug: d?.slug, departmentName: d?.department });
             }}
           >
-            <option value="">বিভাগ বেছে নাও</option>
+            <option value="">একটা দাও</option>
             {inProgram.map((d) => (
               <option key={d._id} value={d._id}>
                 {d.departmentBn ? `${d.departmentBn} (${d.department})` : d.department}
@@ -94,12 +94,12 @@ const CoursePicker = ({ value, onChange }: { value: AcademicChoice; onChange: (v
         {!isOther && (
           <Select
             id="cp-year"
-            label="বর্ষ"
+            label="ইয়ার"
             value={value.year ? String(value.year) : ""}
             disabled={!value.curriculum || loadingDept}
             onChange={(y) => onChange({ ...value, year: y ? Number(y) : undefined, courseCode: undefined, courseTitle: undefined, customCourse: false })}
           >
-            <option value="">{loadingDept ? "লোড হচ্ছে…" : "বর্ষ বেছে নাও"}</option>
+            <option value="">{loadingDept ? "লোড হচ্ছে…" : "একটা দাও"}</option>
             {years.map((y) => (
               <option key={y.year} value={y.year}>
                 {yearLabel(y.year)}
@@ -111,7 +111,7 @@ const CoursePicker = ({ value, onChange }: { value: AcademicChoice; onChange: (v
         {!isOther && (
           <Select
             id="cp-course"
-            label="কোর্স / বিষয়"
+            label="কোর্স"
             value={courseValue}
             disabled={!value.year}
             onChange={(v) => {
@@ -120,14 +120,14 @@ const CoursePicker = ({ value, onChange }: { value: AcademicChoice; onChange: (v
               onChange({ ...value, courseCode: c?.code, courseTitle: c?.title, customCourse: false });
             }}
           >
-            <option value="">কোর্স বেছে নাও (ঐচ্ছিক)</option>
+            <option value="">একটা দাও</option>
             {courses.map((c) => (
               <option key={`${c.code}-${c.title}`} value={c.code || c.title}>
-                {c.code ? `${c.code} · ` : ""}
+                {c.code ? `${c.code}, ` : ""}
                 {c.title}
               </option>
             ))}
-            <option value={OTHER_COURSE}>অন্য বিষয় (নিজে লিখি)</option>
+            <option value={OTHER_COURSE}>লিস্টে নেই, নিজে লিখব</option>
           </Select>
         )}
       </div>
@@ -136,29 +136,29 @@ const CoursePicker = ({ value, onChange }: { value: AcademicChoice; onChange: (v
         <div className="grid gap-4 sm:grid-cols-2">
           {isOther && (
             <label className="block">
-              <span className={labelCls}>শ্রেণি / বিভাগ</span>
+              <span className={labelCls}>ক্লাস বা ডিপার্টমেন্ট</span>
               <input
                 value={value.departmentName ?? ""}
                 onChange={(e) => onChange({ ...value, departmentName: e.target.value.slice(0, 120) })}
-                placeholder="যেমন এইচএসসি বিজ্ঞান, ঢাকা বিশ্ববিদ্যালয় ফিজিক্স"
+                placeholder="যেমন: এইচএসসি সায়েন্স"
                 className={inputCls}
               />
             </label>
           )}
           <label className={`block ${isOther ? "" : "sm:col-span-2"}`}>
-            <span className={labelCls}>বিষয়ের নাম</span>
+            <span className={labelCls}>সাবজেক্টের নাম</span>
             <input
               value={value.courseTitle ?? ""}
               onChange={(e) => onChange({ ...value, courseTitle: e.target.value.slice(0, 200) })}
-              placeholder="যেমন পদার্থবিজ্ঞান ১ম পত্র"
+              placeholder="যেমন: পদার্থবিজ্ঞান ১ম পত্র"
               className={inputCls}
             />
           </label>
         </div>
       )}
 
-      <p className="text-xs leading-relaxed text-stone-500">
-        কোন কোর্সের বই জানালে ঠিক সেই কোর্সের শিক্ষার্থীরা সহজে তোমার বই খুঁজে পাবে। কোর্স তালিকায় না থাকলে “অন্য বিষয়” বেছে লিখে দাও।
+      <p className="text-base leading-relaxed text-stone-600">
+        কোর্সটা বলে দিলে ওই কোর্সের সবাই তোমার বই সহজে খুঁজে পাবে।
       </p>
     </div>
   );
