@@ -1,3 +1,4 @@
+import { boardRoutes } from "../board/board.route";
 import { tuitionRoutes } from "../tuition/tuition.route";
 import express, { Router } from "express";
 import { userRoutes } from "../user/user.route";
@@ -97,6 +98,10 @@ const moduleRouter = [
   {
     path: "/tuitions",
     route: tuitionRoutes,
+  },
+  {
+    path: "/board",
+    route: boardRoutes,
   },
 
 ];

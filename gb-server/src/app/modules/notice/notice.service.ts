@@ -175,7 +175,7 @@ const listPublished = async (query: Record<string, unknown>) => {
 
 // The levels a person with this education can apply with: someone with HSC can
 // also take a job that asks for SSC.
-const QUALIFIES: Record<TJobEducation, TJobEducation[]> = {
+export const QUALIFIES: Record<TJobEducation, TJobEducation[]> = {
   "below-ssc": ["below-ssc"],
   ssc: ["ssc", "below-ssc"],
   hsc: ["hsc", "ssc", "below-ssc"],
@@ -185,7 +185,7 @@ const QUALIFIES: Record<TJobEducation, TJobEducation[]> = {
 };
 
 // Deadlines are stored as midnight UTC of a Dhaka calendar day.
-const dhakaToday = () => new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(Date.now())}T00:00:00Z`);
+export const dhakaToday = () => new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(Date.now())}T00:00:00Z`);
 
 export const openJobs = (): FilterQuery<TNotice> => ({
   status: "published",

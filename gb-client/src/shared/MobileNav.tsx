@@ -100,7 +100,7 @@ export const MobileNav = ({ signedIn, dashboard, profile, bagCount, onLogout }: 
           <ul className="grid grid-cols-2 gap-x-2">
             {signedIn && (
               <>
-                <Row icon={LayoutDashboard} label="ড্যাশবোর্ড" to={dashboard} />
+                <Row icon={LayoutDashboard} label={dashboard.startsWith("/user") ? "আমার বোর্ড" : "ড্যাশবোর্ড"} to={dashboard} />
                 <Row icon={Package} label="আমার অর্ডার" to="/user/my-orders" />
                 <Row icon={User} label="প্রোফাইল" to={profile} />
               </>

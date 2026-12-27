@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { bnNumber } from "../../i18n/labels";
 import { useGetJobQuery } from "../../redux/features/notice/noticeApi";
+import SaveButton from "../../components/SaveButton";
 import { usePageMeta } from "../../utils/usePageMeta";
 import { daysLeft, longDate } from "../notices/noticeDates";
 import { OrgLine, primary, secondary } from "./JobCard";
@@ -155,6 +156,7 @@ const JobDetail = () => {
           <a href={job.url} target="_blank" rel="noopener noreferrer" className={`${details?.applyUrl && !closed ? secondary : primary} !px-6 !py-3`}>
             মূল সার্কুলার{pdf ? " (PDF)" : ` (${hostOf(job.url)})`}
           </a>
+          {!closed && <SaveButton id={job._id} name={employerOf(job)} className={`${secondary} gap-2 !px-6 !py-3`} />}
         </div>
         <p className="mt-6 max-w-3xl text-base leading-relaxed text-stone-600">
           তথ্যগুলো মূল সার্কুলার থেকে তোলা। আবেদনের আগে সার্কুলারের সাথে মিলিয়ে নিও। গ্রন্থবিলাস চাকরি দেয় না, আবেদনের টাকাও নেয় না।

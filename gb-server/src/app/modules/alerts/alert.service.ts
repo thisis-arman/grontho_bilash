@@ -6,6 +6,7 @@ import { buildTextFilter, normalizeQuery, queryKey, textMatches } from "../../ut
 import { ProductModel } from "../book/product.model";
 import { FOR_SALE, PRODUCT_SEARCH_FIELDS } from "../search/search.service";
 import { User } from "../user/user.model";
+import { BoardModel } from "../board/board.model";
 import { BookAlertModel } from "./alert.model";
 
 const SITE_URL = "https://www.gronthobilash.com";
@@ -100,7 +101,9 @@ const notifyForListing = async (product: ListingLike | null | undefined) => {
       { $set: { status: "notified", notifiedAt: new Date(), matchedProduct: { title: product.title, slug: product.slug } } }
     );
 
-    const users = await User.find({ _id: { $in: matched.map((a) => a.user) }, isDeleted: false })
+    // Students who switched these emails off still see the book in their list.
+    const quiet = await BoardModel.distinct("user", { user: { $in: matched.map((a) => a.user) }, $or: [{ emailOn: false }, { "alerts.books": false }] });
+    const users = await User.find({ _id: { $in: matched.map((a) => a.user), $nin: quiet }, isDeleted: false })
       .select("email")
       .lean<{ _id: Types.ObjectId; email: string }[]>();
     const emailOf = new Map(users.map((u) => [String(u._id), u.email]));

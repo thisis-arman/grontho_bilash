@@ -15,7 +15,7 @@ const getTransporter = () =>
 export const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
 
-export const sendMail = async (mail: { to: string; subject: string; text: string; html: string }) => {
+export const sendMail = async (mail: { to: string; subject: string; text: string; html: string; headers?: Record<string, string> }) => {
   if (!config.email || !config.password) return false;
   try {
     await getTransporter().sendMail({ from: `"Grontho Bilash" <${config.email}>`, replyTo: config.support_email, ...mail });

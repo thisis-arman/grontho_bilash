@@ -33,6 +33,7 @@ const FAQ = lazy(() => import("../pages/faq/FAQ"));
 const ContactUs = lazy(() => import("../pages/contact/ContactUs"));
 const AboutUs = lazy(() => import("../pages/about/AboutUs"));
 const PrivacyPolicy = lazy(() => import("../pages/privacypolicy/PrivacyPolicy"));
+const EmailOff = lazy(() => import("../pages/email-off/EmailOff"));
 const TermsOfUse = lazy(() => import("../pages/Terms/TermsOfUse"));
 const Careers = lazy(() => import("../pages/careers/Careers"));
 const BlogList = lazy(() => import("../pages/blog/BlogList"));
@@ -161,6 +162,10 @@ const router = createBrowserRouter([
             {
                 path: '/careers',
                 element: <><PageMeta {...fixed("/careers")} /><Careers /></>
+            },
+            {
+                path: '/email-off',
+                element: <><PageMeta title="মেইল বন্ধ করো" noindex /><EmailOff /></>
             },
             {
                 path: '/terms',

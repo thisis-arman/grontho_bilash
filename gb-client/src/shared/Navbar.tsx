@@ -51,7 +51,7 @@ export function Nav() {
   const profilePath = user?.role === "user" ? "/user/user-profile" : "/admin/admin-profile";
 
   const accountLinks = [
-    { to: dashboardHome, label: "ড্যাশবোর্ড" },
+    { to: dashboardHome, label: user?.role === "user" ? "আমার বোর্ড" : "ড্যাশবোর্ড" },
     { to: profilePath, label: "প্রোফাইল" },
     { to: "/user/my-orders", label: "আমার অর্ডার" },
   ];
