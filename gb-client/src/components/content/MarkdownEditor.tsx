@@ -152,7 +152,7 @@ const MarkdownEditor = ({
           aria-label={label}
           placeholder={placeholder}
           rows={minRows}
-          className="block w-full resize-y border-0 px-4 py-4 font-mono text-sm leading-relaxed text-stone-800 placeholder:text-stone-400 focus:outline-none focus:ring-0"
+          className="block w-full resize-y border-0 bg-white px-4 py-4 text-base leading-relaxed text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-0"
         />
       ) : (
         <div className="min-h-[18rem] px-5 py-2 sm:px-8">
