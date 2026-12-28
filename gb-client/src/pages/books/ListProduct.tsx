@@ -363,7 +363,7 @@ const ListProduct = () => {
         ["বিবরণ", form.description.trim()],
         ["ফাইল", isDigital ? form.digitalFile?.originalName ?? (form.digitalFile ? "আপলোড হয়েছে" : link) : ""],
         ["ঠিকানা", isDigital ? "" : `${form.village.trim()}, ${areaLabel}`],
-        ["বই দেবে", isDigital ? "" : [form.allowShipping && "কুরিয়ারে", form.allowPickup && "হাতে হাতে"].filter(Boolean).join(", ")],
+        ["বই দেবে", isDigital ? "" : [form.allowShipping && "তুমি কুরিয়ারে পাঠাবে", form.allowPickup && "ক্রেতা এসে নিয়ে যাবে"].filter(Boolean).join(" বা ")],
         ["ফোন নম্বর", form.isContactHidden ? "ক্রেতা দেখবে না" : "ক্রেতা দেখতে পাবে"],
       ],
     },
@@ -625,7 +625,7 @@ const ListProduct = () => {
                 </Field>
                 <fieldset>
                   <legend className={labelClass}>বই কীভাবে দেবে?</legend>
-                  <Tick checked={form.allowShipping} onChange={(allowShipping) => set({ allowShipping })} title="কুরিয়ারে" />
+                  <Tick checked={form.allowShipping} onChange={(allowShipping) => set({ allowShipping })} title="কুরিয়ারে" hint="বিক্রি হলে তুমি নিজে প্যাক করে কুরিয়ারে দেবে। ক্রেতার ঠিকানা আমরা জানাব।" />
                   <Tick checked={form.allowPickup} onChange={(allowPickup) => set({ allowPickup })} title="হাতে হাতে" hint="ক্রেতা এসে নিয়ে যাবে" />
                   <Problem text={error("delivery")} />
                 </fieldset>
