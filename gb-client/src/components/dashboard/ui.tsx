@@ -1,6 +1,7 @@
-import { ReactNode, useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Search, X, type LucideIcon } from "lucide-react";
-import { bnNumber, orderStatusLabel, paymentStatusLabel } from "../../i18n/labels";
+import { ReactNode, useEffect } from "react";
+import { Search, X, type LucideIcon } from "lucide-react";
+import { orderStatusLabel, paymentStatusLabel } from "../../i18n/labels";
+import { useDashLang } from "./lang";
 
 /* ── Formatting ─────────────────────────────────────────────────────────── */
 
@@ -75,38 +76,13 @@ export const Panel = ({
 }) => (
   <section className={`min-w-0 rounded-2xl border border-stone-200 bg-white ${className}`}>
     {(title || action) && (
-      <div className="flex items-center justify-between gap-3 border-b border-stone-100 px-4 py-3.5 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-stone-100 px-4 py-3.5 sm:px-5">
         {title && <h2 className="font-display text-base font-bold text-stone-900">{title}</h2>}
         {action}
       </div>
     )}
     <div className={flush ? "" : "p-4 sm:p-5"}>{children}</div>
   </section>
-);
-
-export const StatCard = ({
-  label,
-  value,
-  icon: Icon,
-  hint,
-}: {
-  label: string;
-  value: ReactNode;
-  icon: LucideIcon;
-  hint?: string;
-}) => (
-  <div className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
-    <div className="flex items-start justify-between gap-2">
-      <p className="text-base font-semibold text-stone-600">{label}</p>
-      <Icon size={18} aria-hidden="true" className="mt-0.5 flex-shrink-0 text-stone-500" />
-    </div>
-    <p className="mt-2 truncate font-display text-2xl font-bold text-stone-900 sm:text-3xl">{value}</p>
-    {hint && <p className="mt-1 text-base text-stone-600">{hint}</p>}
-  </div>
-);
-
-export const StatGrid = ({ children }: { children: ReactNode }) => (
-  <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">{children}</div>
 );
 
 /* ── Status badges ──────────────────────────────────────────────────────── */
@@ -144,13 +120,18 @@ const PAYMENT_TONE: Record<string, Tone> = {
   failed: "red",
 };
 
-export const OrderStatusBadge = ({ status }: { status: string }) => (
-  <Badge tone={ORDER_TONE[status] ?? "stone"}>{orderStatusLabel(status)}</Badge>
-);
+// "partially-paid" → "Partially paid"
+export const plainStatus = (status = "") => status.charAt(0).toUpperCase() + status.slice(1).replace("-", " ");
 
-export const PaymentStatusBadge = ({ status }: { status: string }) => (
-  <Badge tone={PAYMENT_TONE[status] ?? "stone"}>{paymentStatusLabel(status)}</Badge>
-);
+export const OrderStatusBadge = ({ status }: { status: string }) => {
+  const lang = useDashLang();
+  return <Badge tone={ORDER_TONE[status] ?? "stone"}>{lang === "en" ? plainStatus(status) : orderStatusLabel(status)}</Badge>;
+};
+
+export const PaymentStatusBadge = ({ status }: { status: string }) => {
+  const lang = useDashLang();
+  return <Badge tone={PAYMENT_TONE[status] ?? "stone"}>{lang === "en" ? (status === "pending" ? "Not paid yet" : plainStatus(status)) : paymentStatusLabel(status)}</Badge>;
+};
 
 /* ── States ─────────────────────────────────────────────────────────────── */
 
@@ -174,7 +155,7 @@ export const EmptyState = ({
 );
 
 export const LoadingRows = ({ rows = 5 }: { rows?: number }) => (
-  <div className="divide-y divide-stone-100" aria-busy="true" aria-label="লোড হচ্ছে">
+  <div className="divide-y divide-stone-100" role="status" aria-busy="true" aria-label={useDashLang() === "en" ? "Loading" : "লোড হচ্ছে"}>
     {Array.from({ length: rows }).map((_, i) => (
       <div key={i} className="flex items-center gap-4 px-4 py-4 sm:px-5">
         <div className="h-10 w-10 flex-shrink-0 animate-pulse rounded-lg bg-stone-100" />
@@ -188,14 +169,17 @@ export const LoadingRows = ({ rows = 5 }: { rows?: number }) => (
   </div>
 );
 
-export const ErrorState = ({ onRetry }: { onRetry: () => void }) => (
-  <div className="px-4 py-12 text-center">
-    <p className="mb-4 text-base text-stone-600">লোড হলো না। নেট ঠিক আছে কিনা দেখো।</p>
-    <button type="button" onClick={onRetry} className={btn.secondary}>
-      আবার চেষ্টা করো
-    </button>
-  </div>
-);
+export const ErrorState = ({ onRetry }: { onRetry: () => void }) => {
+  const en = useDashLang() === "en";
+  return (
+    <div className="px-4 py-12 text-center">
+      <p className="mb-4 text-base text-stone-600">{en ? "This did not load. Check your connection." : "লোড হলো না। নেট ঠিক আছে কিনা দেখো।"}</p>
+      <button type="button" onClick={onRetry} className={btn.secondary}>
+        {en ? "Try again" : "আবার চেষ্টা করো"}
+      </button>
+    </div>
+  );
+};
 
 /* ── Inputs ─────────────────────────────────────────────────────────────── */
 
@@ -225,35 +209,6 @@ export const SearchInput = ({
   </div>
 );
 
-export const SelectFilter = ({
-  value,
-  onChange,
-  options,
-  label,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  options: { value: string; label: string }[];
-  label: string;
-}) => (
-  <select
-    value={value}
-    onChange={(e) => onChange(e.target.value)}
-    aria-label={label}
-    className={`${inputClass} w-full cursor-pointer sm:w-auto sm:min-w-[9.5rem]`}
-  >
-    {options.map((option) => (
-      <option key={option.value} value={option.value}>
-        {option.label}
-      </option>
-    ))}
-  </select>
-);
-
-export const Toolbar = ({ children }: { children: ReactNode }) => (
-  <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">{children}</div>
-);
-
 export const Field = ({
   label,
   hint,
@@ -269,134 +224,6 @@ export const Field = ({
     {hint && <span className="mt-1 block text-base text-stone-500">{hint}</span>}
   </label>
 );
-
-/* ── Responsive data list ───────────────────────────────────────────────── */
-
-export interface Column<T> {
-  header: string;
-  cell: (row: T) => ReactNode;
-  align?: "right";
-}
-
-// A table from the md breakpoint up; stacked cards below it, so nothing
-// ever needs horizontal scrolling on a phone.
-export function DataList<T>({
-  rows,
-  rowKey,
-  columns,
-  renderCard,
-}: {
-  rows: T[];
-  rowKey: (row: T) => string;
-  columns: Column<T>[];
-  renderCard: (row: T) => ReactNode;
-}) {
-  return (
-    <>
-      <div className="hidden overflow-x-auto md:block">
-        <table className="w-full text-left text-base">
-          <thead>
-            <tr className="border-b border-stone-100 text-base text-stone-600">
-              {columns.map((column) => (
-                <th
-                  key={column.header}
-                  scope="col"
-                  className={`whitespace-nowrap px-5 py-3 font-semibold ${column.align === "right" ? "text-right" : ""}`}
-                >
-                  {column.header}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-stone-100">
-            {rows.map((row) => (
-              <tr key={rowKey(row)} className="transition-colors hover:bg-stone-50/70">
-                {columns.map((column) => (
-                  <td
-                    key={column.header}
-                    className={`px-5 py-3.5 align-middle ${column.align === "right" ? "text-right" : ""}`}
-                  >
-                    {column.cell(row)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <ul className="divide-y divide-stone-100 md:hidden">
-        {rows.map((row) => (
-          <li key={rowKey(row)} className="p-4">
-            {renderCard(row)}
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
-/* ── Pagination ─────────────────────────────────────────────────────────── */
-
-export const Pagination = ({
-  page,
-  pageCount,
-  onChange,
-}: {
-  page: number;
-  pageCount: number;
-  onChange: (page: number) => void;
-}) => {
-  if (pageCount <= 1) return null;
-  return (
-    <nav
-      aria-label="পেজ বদলাও"
-      className="flex items-center justify-between gap-3 border-t border-stone-100 px-4 py-3 sm:px-5"
-    >
-      <p className="text-base text-stone-500">
-        পেজ <span className="font-semibold text-stone-900">{bnNumber(page)}</span> / {bnNumber(pageCount)}
-      </p>
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={() => onChange(page - 1)}
-          disabled={page <= 1}
-          aria-label="আগের পেজ"
-          className={`${btn.secondary} px-3`}
-        >
-          <ChevronLeft size={16} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          onClick={() => onChange(page + 1)}
-          disabled={page >= pageCount}
-          aria-label="পরের পেজ"
-          className={`${btn.secondary} px-3`}
-        >
-          <ChevronRight size={16} aria-hidden="true" />
-        </button>
-      </div>
-    </nav>
-  );
-};
-
-// Client-side paging for lists that arrive in one response.
-export function usePaged<T>(items: T[], pageSize = 10) {
-  const [page, setPage] = useState(1);
-  const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
-
-  // Filtering can shrink the list below the current page.
-  useEffect(() => {
-    if (page > pageCount) setPage(pageCount);
-  }, [page, pageCount]);
-
-  const pageItems = useMemo(
-    () => items.slice((page - 1) * pageSize, page * pageSize),
-    [items, page, pageSize]
-  );
-
-  return { page, setPage, pageCount, pageItems };
-}
 
 /* ── Modal ──────────────────────────────────────────────────────────────── */
 
@@ -416,6 +243,7 @@ export const Modal = ({
   footer?: ReactNode;
   wide?: boolean;
 }) => {
+  const lang = useDashLang();
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -443,7 +271,7 @@ export const Modal = ({
       >
         <div className="flex items-center justify-between gap-3 border-b border-stone-100 px-5 py-4">
           <h2 className="font-display text-lg font-bold text-stone-900">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="বন্ধ করো" className={btn.icon}>
+          <button type="button" onClick={onClose} aria-label={lang === "en" ? "Close" : "বন্ধ করো"} className={btn.icon}>
             <X size={18} aria-hidden="true" />
           </button>
         </div>
@@ -477,7 +305,9 @@ export const ConfirmDialog = ({
   loading?: boolean;
   // Red button for things that remove or cancel something.
   danger?: boolean;
-}) => (
+}) => {
+  const en = useDashLang() === "en";
+  return (
   <Modal
     open={open}
     onClose={onClose}
@@ -485,14 +315,15 @@ export const ConfirmDialog = ({
     footer={
       <>
         <button type="button" onClick={onClose} className={btn.secondary}>
-          ফিরে যাও
+          {en ? "Go back" : "ফিরে যাও"}
         </button>
         <button type="button" onClick={onConfirm} disabled={loading} className={danger ? btn.danger : btn.primary}>
-          {loading ? "একটু দাঁড়াও..." : confirmLabel}
+          {loading ? (en ? "One moment…" : "একটু দাঁড়াও...") : confirmLabel}
         </button>
       </>
     }
   >
     <p className="text-base leading-relaxed text-stone-600">{desc}</p>
   </Modal>
-);
+  );
+};

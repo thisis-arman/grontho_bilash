@@ -37,94 +37,27 @@ export interface DashboardPath {
   // Shorter label for the phone tab bar.
   shortName?: string;
   path: string;
+  // Heading above it in the sidebar.
+  group?: string;
+  // Shown in the phone tab bar.
+  inTabBar?: boolean;
   icon: JSX.Element;
   element: JSX.Element;
 }
 
-// The first four entries are the ones shown in the phone tab bar.
 export const adminPaths: DashboardPath[] = [
-  {
-    name: "Overview",
-    path: "dashboard",
-    icon: <LayoutDashboard size={18} />,
-    element: <AdminDashboard />,
-  },
-  {
-    name: "Orders",
-    path: "order-management",
-    icon: <ShoppingBag size={18} />,
-    element: <OrderManagement />,
-  },
-  {
-    name: "Products",
-    path: "product-management",
-    icon: <BookOpen size={18} />,
-    element: <ProductManagement />,
-  },
-  {
-    name: "Users",
-    path: "user-management",
-    icon: <Users size={18} />,
-    element: <UserManagement />,
-  },
-  {
-    name: "Notices",
-    path: "notices",
-    icon: <BellRing size={18} />,
-    element: <NoticeAdmin />,
-  },
-  {
-    name: "Tuitions",
-    path: "tuitions",
-    icon: <Presentation size={18} />,
-    element: <TuitionAdmin />,
-  },
-  {
-    name: "Admission rules",
-    path: "admission",
-    icon: <School size={18} />,
-    element: <AdmissionAdmin />,
-  },
-  {
-    name: "Suggestions",
-    path: "suggestions",
-    icon: <NotebookPen size={18} />,
-    element: <SuggestionAdmin />,
-  },
-  {
-    name: "Question bank",
-    path: "questions",
-    icon: <FileQuestion size={18} />,
-    element: <QuestionAdmin />,
-  },
-  {
-    name: "Courses & syllabus",
-    path: "curriculum",
-    icon: <GraduationCap size={18} />,
-    element: <CurriculumAdmin />,
-  },
-  {
-    name: "Book lists",
-    path: "booklists",
-    icon: <ListChecks size={18} />,
-    element: <BookListAdmin />,
-  },
-  {
-    name: "Search insights",
-    path: "search-insights",
-    icon: <SearchCheck size={18} />,
-    element: <SearchInsights />,
-  },
-  {
-    name: "Blog",
-    path: "blogs",
-    icon: <Newspaper size={18} />,
-    element: <BlogAdmin />,
-  },
-  {
-    name: "Profile",
-    path: "admin-profile",
-    icon: <UserCircle size={18} />,
-    element: <ProfilePage />,
-  },
+  { name: "Overview", path: "dashboard", icon: <LayoutDashboard size={18} />, element: <AdminDashboard />, inTabBar: true },
+  { group: "Shop", name: "Orders", path: "order-management", icon: <ShoppingBag size={18} />, element: <OrderManagement />, inTabBar: true },
+  { group: "Shop", name: "Products", path: "product-management", icon: <BookOpen size={18} />, element: <ProductManagement />, inTabBar: true },
+  { group: "Shop", name: "Search insights", path: "search-insights", icon: <SearchCheck size={18} />, element: <SearchInsights /> },
+  { group: "Students", name: "Users", path: "user-management", icon: <Users size={18} />, element: <UserManagement /> },
+  { group: "Students", name: "Notices", path: "notices", icon: <BellRing size={18} />, element: <NoticeAdmin />, inTabBar: true },
+  { group: "Students", name: "Tuitions", path: "tuitions", icon: <Presentation size={18} />, element: <TuitionAdmin /> },
+  { group: "Students", name: "Admission rules", path: "admission", icon: <School size={18} />, element: <AdmissionAdmin /> },
+  { group: "Content", name: "Blog", path: "blogs", icon: <Newspaper size={18} />, element: <BlogAdmin /> },
+  { group: "Content", name: "Suggestions", path: "suggestions", icon: <NotebookPen size={18} />, element: <SuggestionAdmin /> },
+  { group: "Content", name: "Question bank", path: "questions", icon: <FileQuestion size={18} />, element: <QuestionAdmin /> },
+  { group: "Content", name: "Courses & syllabus", path: "curriculum", icon: <GraduationCap size={18} />, element: <CurriculumAdmin /> },
+  { group: "Content", name: "Book lists", path: "booklists", icon: <ListChecks size={18} />, element: <BookListAdmin /> },
+  { group: "Account", name: "Profile", path: "admin-profile", icon: <UserCircle size={18} />, element: <ProfilePage /> },
 ];

@@ -160,6 +160,7 @@ export interface AdminPost extends Omit<TuitionPost, "open"> {
   reports: { _id: string; reason: string; detail?: string }[];
 }
 export interface AdminTutor extends Omit<Tutor, "name"> {
+  updatedAt: string;
   user: Person | null;
   contactNo: string;
   status: ReviewStatus;

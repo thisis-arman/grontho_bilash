@@ -1,7 +1,8 @@
+import { sortOf, statusCounts, TEXT_ORDER } from "../../utils/listSort";
 import httpStatus from "http-status";
 import { FilterQuery, Types } from "mongoose";
 import AppError from "../../errors/AppError";
-import { escapeRegex } from "../../utils/content";
+import { escapeRegex, pageMeta, pageParams } from "../../utils/content";
 import { readSource } from "./notice.collector";
 import {
   JOB_EDUCATION,
@@ -245,25 +246,39 @@ const getJob = async (id: string) => {
 
 // ── Admin ────────────────────────────────────────────────────────────────
 
+const ADMIN_SORT = { title: "title", sourceName: "sourceName", type: "type", noticeDate: "noticeDate", deadline: "deadline" };
+
 const listForAdmin = async (query: Record<string, unknown>) => {
   const status = oneOf(NOTICE_STATUSES, query.status) ?? "pending";
-  const page = pageNo(query.page);
+  const type = oneOf(NOTICE_TYPES, query.type);
+  const audience = oneOf(NOTICE_AUDIENCES, query.audience);
+  const { page, limit, skip } = pageParams(query, PAGE, 100);
   const q = typeof query.q === "string" ? query.q.trim().slice(0, 100) : "";
   const filter: FilterQuery<TNotice> = {
     status,
     ...(typeof query.source === "string" && query.source && { source: query.source }),
-    ...(query.jobs === "1" && { audiences: "job" }),
+    ...(type && { type }),
+    ...(audience && { audiences: audience }),
     ...(q && { title: { $regex: escapeRegex(q), $options: "i" } }),
   };
+  const sort = sortOf(query, ADMIN_SORT, { noticeDate: -1, _id: -1 });
   const [data, total, counts] = await Promise.all([
-    NoticeModel.find(filter).sort({ noticeDate: -1, _id: -1 }).skip((page - 1) * PAGE).limit(PAGE).lean(),
+    // Notices with no last date always go to the end of that column.
+    NoticeModel.aggregate<TNotice>([
+      { $match: filter },
+      ...(sort.deadline ? [{ $addFields: { noDeadline: { $eq: [{ $ifNull: ["$deadline", null] }, null] } } }] : []),
+      { $sort: { ...(sort.deadline && { noDeadline: 1 as const }), ...sort } },
+      { $skip: skip },
+      { $limit: limit },
+      { $project: { noDeadline: 0 } },
+    ]).collation(TEXT_ORDER),
     NoticeModel.countDocuments(filter),
-    NoticeModel.aggregate<{ _id: TNoticeStatus; n: number }>([{ $group: { _id: "$status", n: { $sum: 1 } } }]),
+    statusCounts(NoticeModel, filter),
   ]);
   return {
     data,
-    counts: Object.fromEntries(NOTICE_STATUSES.map((s) => [s, counts.find((c) => c._id === s)?.n ?? 0])),
-    meta: { page, total, totalPages: Math.ceil(total / PAGE) },
+    counts: Object.fromEntries(NOTICE_STATUSES.map((s) => [s, counts[s] ?? 0])),
+    meta: pageMeta(total, page, limit),
   };
 };
 

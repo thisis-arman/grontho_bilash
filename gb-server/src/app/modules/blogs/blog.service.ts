@@ -1,3 +1,4 @@
+import { sortOf, statusCounts, TEXT_ORDER } from "../../utils/listSort";
 import httpStatus from "http-status";
 import { Types } from "mongoose";
 import AppError from "../../errors/AppError";
@@ -125,23 +126,28 @@ const getPublishedBySlug = async (slug: string) => {
 
 // ── Admin ────────────────────────────────────────────────────────────────
 
+const ADMIN_SORT = { title: "title", status: "status", views: "views", updatedAt: "updatedAt" };
+
 const listForAdmin = async (query: Record<string, unknown>) => {
-  const { page, limit, skip } = pageParams(query, 20, 50);
+  const { page, limit, skip } = pageParams(query, 20, 100);
   const filter: Record<string, unknown> = { isDeleted: false };
   if (query.status === "draft" || query.status === "published") filter.status = query.status;
+  if (typeof query.category === "string" && query.category) filter.category = query.category;
   const search = String(query.search ?? "").trim().slice(0, 100);
   if (search) filter.title = { $regex: escapeRegex(search), $options: "i" };
 
-  const [data, total] = await Promise.all([
+  const [data, total, counts] = await Promise.all([
     BlogModel.find(filter)
       .select(LIST_FIELDS)
       .populate("author", AUTHOR_FIELDS)
-      .sort({ updatedAt: -1 })
+      .sort(sortOf(query, ADMIN_SORT, { updatedAt: -1, _id: -1 }))
+      .collation(TEXT_ORDER)
       .skip(skip)
       .limit(limit),
     BlogModel.countDocuments(filter),
+    statusCounts(BlogModel, filter),
   ]);
-  return { data, meta: pageMeta(total, page, limit) };
+  return { data, counts, meta: pageMeta(total, page, limit) };
 };
 
 const getForAdmin = (id: string) => getOwnedOrThrow(id);

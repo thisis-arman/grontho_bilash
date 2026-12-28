@@ -1,24 +1,9 @@
 import { useEffect, useState } from "react";
 import { BellRing, Check, ExternalLink, EyeOff, Pencil, Plus, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import {
-  Badge,
-  btn,
-  EmptyState,
-  errorMessage,
-  ErrorState,
-  Field,
-  formatDate,
-  inputClass,
-  LoadingRows,
-  Modal,
-  PageHeader,
-  Pagination,
-  Panel,
-  SearchInput,
-  SelectFilter,
-  Toolbar,
-} from "../../../../components/dashboard/ui";
+import { Badge, btn, EmptyState, errorMessage, ErrorState, Field, formatDate, inputClass, LoadingRows, Modal, PageHeader, Panel } from "../../../../components/dashboard/ui";
+import { DataTable, Stacked, StatusTabs, TableColumn, TableFilters } from "../../../../components/dashboard/table";
+import { pageQuery, useTableState } from "../../../../components/dashboard/useTableState";
 import {
   JOB_EDUCATION,
   JOB_SECTORS,
@@ -59,7 +44,7 @@ const time = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }) : "never";
 
 const audienceText = (n: Notice) =>
-  n.audiences.length ? n.audiences.map((a) => NOTICE_AUDIENCES.find((x) => x.value === a)?.en).join(", ") : "Everyone";
+  n.type === "job" ? "" : n.audiences.length ? n.audiences.map((a) => NOTICE_AUDIENCES.find((x) => x.value === a)?.en).join(", ") : "Everyone";
 
 type FormStart = { editing: Notice | null; sourceName: string; sector?: JobSector };
 type FormState = NoticeInput & { url: string; sourceName: string; noticeDate: string };
@@ -183,7 +168,7 @@ const NoticeForm = ({ editing, sourceName, sector, onClose }: FormStart & { onCl
                       onChange={(e) =>
                         set({ education: e.target.checked ? [...(form.education ?? []), level.value] : form.education?.filter((x) => x !== level.value) })
                       }
-                      className="h-4 w-4 accent-amber-500"
+                      className="h-5 w-5 accent-amber-500"
                     />
                     {level.en}
                   </label>
@@ -204,7 +189,7 @@ const NoticeForm = ({ editing, sourceName, sector, onClose }: FormStart & { onCl
                   onChange={(e) =>
                     set({ audiences: e.target.checked ? [...form.audiences, a.value] : form.audiences.filter((x) => x !== a.value) })
                   }
-                  className="h-4 w-4 accent-amber-500"
+                  className="h-5 w-5 accent-amber-500"
                 />
                 {a.en}
               </label>
@@ -216,27 +201,55 @@ const NoticeForm = ({ editing, sourceName, sector, onClose }: FormStart & { onCl
   );
 };
 
+const columnsFor = (actions: (n: Notice) => React.ReactNode): TableColumn<Notice>[] => [
+  { header: "Notice", sort: "title", cell: (n) => <NoticeTitle notice={n} /> },
+  { header: "Type", sort: "type", from: "2xl", cell: (n) => <Stacked title={noticeTypeLabel(n.type, "en")} sub={audienceText(n)} className="max-w-[11rem]" /> },
+  { header: "Date", sort: "noticeDate", kind: "date", from: "xl", cell: (n) => <span className="whitespace-nowrap">{formatDate(n.noticeDate)}</span> },
+  { header: "Last date", sort: "deadline", kind: "date", cell: (n) => <LastDate notice={n} /> },
+  { header: "Actions", align: "right", cell: actions },
+];
+
+const NoticeTitle = ({ notice: n }: { notice: Notice }) => (
+  <div className="min-w-0 md:min-w-[14rem]">
+    <a href={n.url} target="_blank" rel="noopener noreferrer" className="break-words text-base font-semibold text-stone-900 hover:underline">
+      {n.title} <ExternalLink size={14} aria-hidden="true" className="inline text-stone-500" />
+    </a>
+    <p className="mt-0.5 text-sm text-stone-600">
+      {n.sourceName}
+      <span className="2xl:hidden">
+        . {noticeTypeLabel(n.type, "en")}
+        {audienceText(n) && `, for ${audienceText(n).replace("Everyone", "everyone")}`}
+      </span>
+      {n.sector && `, ${JOB_SECTORS.find((s) => s.value === n.sector)?.en}`}
+      {n.autoHidden && ". Hidden automatically (office notice)"}
+    </p>
+  </div>
+);
+
+const LastDate = ({ notice: n }: { notice: Notice }) =>
+  n.deadline ? (
+    <span className="whitespace-nowrap font-semibold text-stone-900">{formatDate(n.deadline)}</span>
+  ) : n.type === "job" ? (
+    <span className="whitespace-nowrap font-semibold text-red-700">Add last date</span>
+  ) : (
+    <span className="text-stone-600">None</span>
+  );
+
 const NoticeAdmin = () => {
-  const [status, setStatus] = useState<NoticeStatus>("pending");
-  const [source, setSource] = useState("");
-  const [jobs, setJobs] = useState("");
-  const [searchInput, setSearchInput] = useState("");
-  const [q, setQ] = useState("");
-  const [page, setPage] = useState(1);
+  const table = useTableState({ sort: "noticeDate", size: 25, filters: { status: "pending", source: "", type: "", audience: "" } });
+  const { q, filters } = table;
+  const onSources = filters.status === "sources";
+  const status = (onSources ? "pending" : filters.status) as NoticeStatus;
   const [selected, setSelected] = useState<string[]>([]);
   const [form, setForm] = useState<FormStart | null>(null);
 
-  useEffect(() => {
-    const id = setTimeout(() => {
-      setQ(searchInput.trim());
-      setPage(1);
-    }, 350);
-    return () => clearTimeout(id);
-  }, [searchInput]);
-  useEffect(() => setSelected([]), [status, source, jobs, q, page]);
+  const query = { ...pageQuery(table), status, source: filters.source, type: filters.type, audience: filters.audience, q };
+  // What was ticked may not be on screen any more.
+  const view = JSON.stringify(query);
+  useEffect(() => setSelected([]), [view]);
 
-  const { data, isLoading, isFetching, isError, refetch } = useGetAdminNoticesQuery({ status, source, jobs, q, page });
-  const { data: sourceData } = useGetNoticeSourcesQuery();
+  const { data, isLoading, isFetching, isError, refetch } = useGetAdminNoticesQuery(query);
+  const { data: sourceData, isLoading: loadingSources, isError: sourcesFailed, refetch: refetchSources } = useGetNoticeSourcesQuery();
   const [collect, { isLoading: collecting }] = useCollectNoticesMutation();
   const [setNoticeStatus, { isLoading: saving }] = useSetNoticeStatusMutation();
 
@@ -248,11 +261,6 @@ const NoticeAdmin = () => {
   // Problems first: the list is long and most of it is fine.
   const order = { stopped: 0, new: 1, quiet: 2, ok: 3 };
   const sortedSources = [...sources].sort((a, b) => order[a.health] - order[b.health]);
-
-  // Approving the last page empties it: step back to one that has rows.
-  useEffect(() => {
-    if (meta && page > 1 && page > meta.totalPages) setPage(Math.max(1, meta.totalPages));
-  }, [meta, page]);
 
   const fetchNow = async () => {
     try {
@@ -280,7 +288,23 @@ const NoticeAdmin = () => {
     }
   };
 
-  const allSelected = rows.length > 0 && rows.every((r) => selected.includes(r._id));
+  const actions = (n: Notice) => (
+    <div className="flex items-center justify-end gap-1">
+      <button type="button" onClick={() => setForm({ editing: n, sourceName: "" })} aria-label={`Edit ${n.title}`} title="Edit" className={btn.icon}>
+        <Pencil size={16} aria-hidden="true" />
+      </button>
+      {n.status !== "hidden" && (
+        <button type="button" disabled={saving} onClick={() => change([n._id], "hidden")} aria-label={`Hide ${n.title}`} title="Hide" className={btn.icon}>
+          <EyeOff size={16} aria-hidden="true" />
+        </button>
+      )}
+      {n.status !== "published" && (
+        <button type="button" disabled={saving} onClick={() => change([n._id], "published")} className={`${btn.primary} ml-1`}>
+          <Check size={16} aria-hidden="true" /> Publish
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <div>
@@ -300,144 +324,87 @@ const NoticeAdmin = () => {
         }
       />
 
-      <div className="mb-4 flex flex-wrap gap-x-1 border-b border-stone-200">
-        {TABS.map((t) => (
-          <button
-            key={t.value}
-            type="button"
-            aria-pressed={status === t.value}
-            onClick={() => {
-              setStatus(t.value);
-              setPage(1);
-            }}
-            className={`min-h-11 whitespace-nowrap border-b-2 px-2 sm:px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-400 ${
-              status === t.value ? "border-amber-400 text-stone-900" : "border-transparent text-stone-500 hover:text-stone-900"
-            }`}
-          >
-            {t.label} ({counts?.[t.value] ?? 0})
-          </button>
-        ))}
-      </div>
-
-      <Toolbar>
-        <SearchInput value={searchInput} onChange={setSearchInput} placeholder="Search titles" />
-        <SelectFilter
-          value={jobs}
-          onChange={(v) => {
-            setJobs(v);
-            setPage(1);
-          }}
-          options={[
-            { value: "", label: "All notices" },
-            { value: "1", label: "Jobs only" },
-          ]}
-          label="Filter by jobs"
+      <Panel flush>
+        <StatusTabs
+          label="Which notices"
+          value={filters.status}
+          onChange={(value) => table.set({ status: value })}
+          tabs={[...TABS.map((t) => ({ ...t, count: counts?.[t.value] })), { value: "sources", label: "Sources", count: sourceData && sources.length }]}
         />
-        <SelectFilter
-          value={source}
-          onChange={(v) => {
-            setSource(v);
-            setPage(1);
-          }}
-          options={[{ value: "", label: "All sources" }, ...sources.map((s) => ({ value: s.key, label: s.name })), { value: "manual", label: "Added by hand" }]}
-          label="Filter by source"
-        />
-      </Toolbar>
-
-      <Panel flush className={isFetching && !isLoading ? "opacity-60 transition-opacity" : "transition-opacity"}>
-        {isLoading ? (
-          <LoadingRows />
-        ) : isError ? (
-          <ErrorState onRetry={refetch} />
-        ) : rows.length === 0 ? (
-          <EmptyState
-            icon={BellRing}
-            title={status === "pending" ? "Nothing is waiting" : "Nothing here"}
-            desc={status === "pending" ? "New notices show up here after each check." : undefined}
-          />
-        ) : (
+        {!onSources && (
           <>
-            <div className="flex flex-wrap items-center gap-2 border-b border-stone-100 px-4 py-3 sm:px-5">
-              <label className="mr-auto flex min-h-10 cursor-pointer items-center gap-3 text-sm text-stone-700">
-                <input type="checkbox" checked={allSelected} onChange={() => setSelected(allSelected ? [] : rows.map((r) => r._id))} className="h-4 w-4 accent-amber-500" />
-                {selected.length ? `${selected.length} selected` : "Select all on this page"}
-              </label>
-              {selected.length > 0 && (
-                <>
-                  {status !== "hidden" && (
-                    <button type="button" disabled={saving} onClick={() => change(selected, "hidden")} className={btn.secondary}>
-                      Hide
-                    </button>
-                  )}
-                  {status !== "published" && (
-                    <button type="button" disabled={saving} onClick={() => change(selected, "published")} className={btn.primary}>
-                      Publish
-                    </button>
-                  )}
-                </>
+            <TableFilters
+              state={table}
+              search="Search titles"
+              filters={[
+                { key: "type", label: "Type", options: [{ value: "", label: "Any type" }, ...NOTICE_TYPES.map((t) => ({ value: t.value, label: t.en }))] },
+                { key: "audience", label: "Who it is for", options: [{ value: "", label: "For anyone" }, ...NOTICE_AUDIENCES.map((a) => ({ value: a.value, label: a.en }))] },
+                { key: "source", label: "Source", options: [{ value: "", label: "Any source" }, ...sources.map((s) => ({ value: s.key, label: s.name })), { value: "manual", label: "Added by hand" }] },
+              ]}
+            />
+            <DataTable
+              label="Notices"
+              state={table}
+              rows={rows}
+              total={meta?.total ?? 0}
+              columns={columnsFor(actions)}
+              rowKey={(n) => n._id}
+              loading={isLoading}
+              updating={isFetching}
+              error={isError}
+              onRetry={refetch}
+              selection={{
+                ids: selected,
+                onChange: setSelected,
+                nameOf: (n) => `Select ${n.title}`,
+                actions: (
+                  <>
+                    {status !== "hidden" && (
+                      <button type="button" disabled={saving} onClick={() => change(selected, "hidden")} className={btn.secondary}>
+                        Hide
+                      </button>
+                    )}
+                    {status !== "published" && (
+                      <button type="button" disabled={saving} onClick={() => change(selected, "published")} className={btn.primary}>
+                        Publish
+                      </button>
+                    )}
+                  </>
+                ),
+              }}
+              empty={
+                <EmptyState
+                  icon={BellRing}
+                  title={table.isFiltered ? "No matching notices" : status === "pending" ? "Nothing is waiting" : "Nothing here"}
+                  desc={table.isFiltered ? "Try another search or filter." : status === "pending" ? "New notices show up here after each check." : undefined}
+                />
+              }
+              card={(n) => (
+                <div className="space-y-2">
+                  <NoticeTitle notice={n} />
+                  <p className="text-sm text-stone-600">
+                    {formatDate(n.noticeDate)}. Last date: <LastDate notice={n} />
+                  </p>
+                  {actions(n)}
+                </div>
               )}
-            </div>
-            <ul className="divide-y divide-stone-100">
-              {rows.map((n) => (
-                <li key={n._id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-start sm:px-5">
-                  <div className="flex min-w-0 flex-1 items-start gap-3">
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(n._id)}
-                      onChange={(e) => setSelected((s) => (e.target.checked ? [...s, n._id] : s.filter((id) => id !== n._id)))}
-                      aria-label={`Select ${n.title}`}
-                      className="mt-1 h-4 w-4 flex-shrink-0 accent-amber-500"
-                    />
-                    <div className="min-w-0">
-                      <a href={n.url} target="_blank" rel="noopener noreferrer" className="break-words text-sm font-semibold text-stone-900 hover:underline">
-                        {n.title} <ExternalLink size={13} aria-hidden="true" className="inline text-stone-400" />
-                      </a>
-                      <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-stone-500">
-                        <span>{formatDate(n.noticeDate)}</span>
-                        <span>{n.sourceName}</span>
-                        <span className="font-semibold text-stone-700">{noticeTypeLabel(n.type, "en")}</span>
-                        <span>For: {audienceText(n)}</span>
-                        {n.sector && <span>{JOB_SECTORS.find((s) => s.value === n.sector)?.en}</span>}
-                        {n.type === "job" && !n.deadline && <span className="font-semibold text-red-700">Add the last date</span>}
-                        {n.deadline && <span className="font-semibold text-amber-700">Last date: {formatDate(n.deadline)}</span>}
-                        {n.autoHidden && <span>Hidden automatically (office notice)</span>}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex flex-shrink-0 items-center justify-end gap-2">
-                    <button type="button" onClick={() => setForm({ editing: n, sourceName: "" })} aria-label={`Edit ${n.title}`} className={btn.icon}>
-                      <Pencil size={16} aria-hidden="true" />
-                    </button>
-                    {n.status !== "hidden" && (
-                      <button type="button" disabled={saving} onClick={() => change([n._id], "hidden")} className={btn.secondary}>
-                        <EyeOff size={16} aria-hidden="true" /> Hide
-                      </button>
-                    )}
-                    {n.status !== "published" && (
-                      <button type="button" disabled={saving} onClick={() => change([n._id], "published")} className={btn.primary}>
-                        <Check size={16} aria-hidden="true" /> Publish
-                      </button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
+            />
           </>
         )}
+        {onSources && (loadingSources ? <LoadingRows /> : sourcesFailed ? <ErrorState onRetry={refetchSources} /> : <p className="px-4 py-3 text-base text-stone-600 sm:px-5">Sites that need attention come first. Last check: {time(sourceData?.data.lastRunAt ?? null)}</p>)}
       </Panel>
-      {meta && <Pagination page={page} pageCount={meta.totalPages} onChange={setPage} />}
 
-      <div className="mt-8 grid items-start gap-6 lg:grid-cols-[2fr_1fr]">
-        <Panel title="Sources" flush>
-          <p className="border-b border-stone-100 px-4 py-3 text-sm text-stone-500 sm:px-5">Last check: {time(sourceData?.data.lastRunAt ?? null)}</p>
-          <ul className="max-h-[32rem] divide-y divide-stone-100 overflow-y-auto">
+      {onSources && sourceData && (
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[2fr_1fr]">
+        <Panel title="Checked automatically" flush>
+          <ul className="divide-y divide-stone-200">
             {sortedSources.map((s) => (
               <li key={s.key} className="flex items-center gap-3 px-4 py-3 sm:px-5">
                 <div className="min-w-0 flex-1">
-                  <a href={s.page} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-stone-900 hover:underline">
+                  <a href={s.page} target="_blank" rel="noopener noreferrer" className="text-base font-semibold text-stone-900 hover:underline">
                     {s.name}
                   </a>
-                  <p className="text-xs text-stone-500">
+                  <p className="text-sm text-stone-600">
                     {s.lastError ? `${s.lastError}. Last worked: ${time(s.lastOkAt)}` : s.newestNoticeAt ? `Newest notice: ${formatDate(s.newestNoticeAt)}` : "Press “Fetch now”"}
                   </p>
                 </div>
@@ -447,11 +414,11 @@ const NoticeAdmin = () => {
           </ul>
         </Panel>
         <Panel title="Check these yourself" flush>
-          <p className="border-b border-stone-100 px-4 py-3 text-sm text-stone-500 sm:px-5">These sites block automatic readers or need permission first. Open the site, copy the official link, then add it.</p>
-          <ul className="divide-y divide-stone-100">
+          <p className="border-b border-stone-200 px-4 py-3 text-base text-stone-600 sm:px-5">These sites block automatic readers or need permission first. Open the site, copy the official link, then add it.</p>
+          <ul className="divide-y divide-stone-200">
             {(sourceData?.data.manual ?? []).map((m) => (
               <li key={m.name} className="flex items-center gap-2 px-4 py-3 sm:px-5">
-                <a href={m.page} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 text-sm font-semibold text-stone-900 hover:underline">
+                <a href={m.page} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 text-base font-semibold text-stone-900 hover:underline">
                   {m.name} <ExternalLink size={13} aria-hidden="true" className="inline text-stone-400" />
                 </a>
                 <button type="button" onClick={() => setForm({ editing: null, sourceName: m.sector ? "" : m.name, sector: m.sector })} className={btn.secondary}>
@@ -462,6 +429,7 @@ const NoticeAdmin = () => {
           </ul>
         </Panel>
       </div>
+      )}
 
       {form && <NoticeForm {...form} onClose={() => setForm(null)} />}
     </div>

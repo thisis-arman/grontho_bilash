@@ -1,6 +1,6 @@
 import { FormEvent, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, ExternalLink, Eye, FileText, Package, Pencil, Plus, Trash2 } from "lucide-react";
+import { BookOpen, ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { selectCurrentUser, TUser } from "../../../redux/features/auth/authSlice";
 import {
@@ -10,42 +10,33 @@ import {
 } from "../../../redux/features/book/bookApi";
 import { useAppSelector } from "../../../redux/hooks";
 import { IProduct } from "../../../types/interface";
-import {
-    Badge,
-    btn,
-    ConfirmDialog,
-    DataList,
-    EmptyState,
-    errorMessage,
-    ErrorState,
-    Field,
-    inputClass,
-    LoadingRows,
-    Modal,
-    PageHeader,
-    Pagination,
-    Panel,
-    SearchInput,
-    SelectFilter,
-    StatCard,
-    StatGrid,
-    Toolbar,
-    usePaged,
-} from "../../../components/dashboard/ui";
+import { Badge, btn, ConfirmDialog, EmptyState, errorMessage, Field, formatDateBn, inputClass, Modal, PageHeader, Panel } from "../../../components/dashboard/ui";
+import { DataTable, StatusTabs, TableColumn, TableFilters } from "../../../components/dashboard/table";
+import { SortValue, timeOf, useSortedPage, useTableState } from "../../../components/dashboard/useTableState";
 import { bnNumber, categoryLabel, conditionLabel, taka } from "../../../i18n/labels";
 import AreaSelects from "../../../components/AreaSelects";
 import { Area } from "../../../utils/area";
 
-const FILTER_OPTIONS = [
-    { value: "all", label: "সব বই" },
-    { value: "published", label: "চালু" },
-    { value: "draft", label: "লুকানো" },
-    { value: "out", label: "স্টকে নেই" },
-];
+const TYPE_FILTER = { key: "type", label: "বইয়ের ধরন", options: [{ value: "", label: "ছাপা ও ডিজিটাল" }, { value: "Physical", label: "ছাপা বই" }, { value: "Digital", label: "ডিজিটাল" }] };
 
 const CONDITIONS = ["New", "Like New", "Used"];
 
 const isOut = (product: IProduct) => product.stockStatus === "Out of Stock";
+
+const TABS: { value: string; label: string; has: (product: IProduct) => boolean }[] = [
+    { value: "all", label: "সব", has: () => true },
+    { value: "published", label: "চালু", has: (p) => p.isPublished && !isOut(p) },
+    { value: "draft", label: "লুকানো", has: (p) => !p.isPublished },
+    { value: "out", label: "স্টকে নেই", has: isOut },
+];
+
+const SORT: Record<string, (product: IProduct) => SortValue> = {
+    title: (p) => p.title,
+    price: (p) => p.price?.basePrice,
+    stock: (p) => (p.productType === "Digital" ? null : p.inventory?.quantity ?? 0),
+    views: (p) => p.viewCount ?? 0,
+    createdAt: (p) => timeOf(p.createdAt),
+};
 
 // Also used by the admin product table, which stays in English, so the
 // Bangla text is opt-in through `bn`.
@@ -84,32 +75,23 @@ const MyProducts = () => {
     const [updateBook, { isLoading: isUpdating }] = useUpdateBookMutation();
     const [deleteBook, { isLoading: isDeleting }] = useDeleteBookMutation();
 
-    const [search, setSearch] = useState("");
-    const [filter, setFilter] = useState("all");
+    const table = useTableState({ sort: "createdAt", filters: { status: "all", type: "" } });
+    const { q, filters } = table;
     const [editing, setEditing] = useState<IProduct | null>(null);
     const [area, setArea] = useState<Area | null>(null);
     const [deleting, setDeleting] = useState<IProduct | null>(null);
 
     const products: IProduct[] = useMemo(() => data?.data ?? [], [data]);
 
-    const filtered = useMemo(() => {
-        const term = search.trim().toLowerCase();
-        return products.filter((product) => {
-            const matchesFilter =
-                filter === "all" ||
-                (filter === "published" && product.isPublished && !isOut(product)) ||
-                (filter === "draft" && !product.isPublished) ||
-                (filter === "out" && isOut(product));
-            const matchesSearch =
-                !term ||
-                product.title.toLowerCase().includes(term) ||
-                product.sku?.toLowerCase().includes(term) ||
-                product.bookMetadata?.author?.toLowerCase().includes(term);
-            return matchesFilter && matchesSearch;
-        });
-    }, [products, search, filter]);
-
-    const { page, setPage, pageCount, pageItems } = usePaged(filtered);
+    const matching = useMemo(() => {
+        const term = q.toLowerCase();
+        return products.filter(
+            (p) => (!filters.type || p.productType === filters.type) && (!term || [p.title, p.sku, p.bookMetadata?.author].some((text) => text?.toLowerCase().includes(term)))
+        );
+    }, [products, q, filters.type]);
+    const filtered = useMemo(() => matching.filter((TABS.find((t) => t.value === filters.status) ?? TABS[0]).has), [matching, filters.status]);
+    const { page, pageRows } = useSortedPage(filtered, table, SORT);
+    const views = products.reduce((sum, p) => sum + (p.viewCount ?? 0), 0);
 
     const handleUpdate = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -186,11 +168,22 @@ const MyProducts = () => {
         </div>
     );
 
+    const stock = (p: IProduct) => (p.productType === "Digital" ? "—" : `${bnNumber(p.inventory?.quantity ?? 0)}টা`);
+    const columns: TableColumn<IProduct>[] = [
+        { header: "বই", sort: "title", cell: (p) => <div className="max-w-md"><ListingCell product={p} bn /></div> },
+        { header: "দাম", sort: "price", kind: "number", align: "right", cell: (p) => <span className="font-semibold text-stone-900">{taka(p.price?.basePrice)}</span> },
+        { header: "স্টক", sort: "stock", kind: "number", align: "right", from: "xl", cell: stock },
+        { header: "কতবার দেখেছে", sort: "views", kind: "number", align: "right", from: "xl", cell: (p) => bnNumber(p.viewCount ?? 0) },
+        { header: "কবে দিয়েছ", sort: "createdAt", kind: "date", from: "2xl", cell: (p) => <span className="whitespace-nowrap">{formatDateBn(p.createdAt)}</span> },
+        { header: "অবস্থা", cell: (p) => <ListingStatus product={p} bn /> },
+        { header: "কাজ", align: "right", cell: actions },
+    ];
+
     return (
         <>
             <PageHeader
                 title="আমার বই"
-                desc="যেগুলো বিক্রির জন্য দিয়েছ।"
+                desc={`যেগুলো বিক্রির জন্য দিয়েছ।${views ? ` মোট ${bnNumber(views)} বার দেখা হয়েছে।` : ""}`}
                 action={
                     <Link to="/user/add-product" className={btn.primary}>
                         <Plus size={16} aria-hidden="true" /> আরেকটা বই দাও
@@ -198,66 +191,51 @@ const MyProducts = () => {
                 }
             />
 
-            <StatGrid>
-                <StatCard label="মোট বই" value={bnNumber(products.length)} icon={BookOpen} />
-                <StatCard label="বিক্রির জন্য আছে" value={bnNumber(products.filter((p) => p.isPublished && !isOut(p)).length)} icon={Eye} />
-                <StatCard label="স্টকে নেই" value={bnNumber(products.filter(isOut).length)} icon={Package} />
-                <StatCard label="কতবার দেখেছে" value={bnNumber(products.reduce((sum, p) => sum + (p.viewCount ?? 0), 0))} icon={FileText} />
-            </StatGrid>
-
-            <Toolbar>
-                <SearchInput value={search} onChange={setSearch} placeholder="বই বা লেখকের নাম" />
-                <SelectFilter value={filter} onChange={setFilter} options={FILTER_OPTIONS} label="লিস্টিং বাছাই করো" />
-            </Toolbar>
-
             <Panel flush>
-                {isLoading ? (
-                    <LoadingRows />
-                ) : isError ? (
-                    <ErrorState onRetry={refetch} />
-                ) : products.length === 0 ? (
-                    <EmptyState
-                        icon={BookOpen}
-                        title="এখনো কোনো বই দাওনি"
-                        desc="পড়া শেষ এমন একটা বই দিয়ে শুরু করো।"
-                        action={<Link to="/user/add-product" className={btn.primary}>প্রথম বইটা দাও</Link>}
-                    />
-                ) : filtered.length === 0 ? (
-                    <EmptyState icon={BookOpen} title="এমন কোনো বই নেই" desc="অন্যভাবে লিখে দেখো।" />
-                ) : (
-                    <>
-                        <DataList
-                            rows={pageItems}
-                            rowKey={(product) => product._id}
-                            columns={[
-                                { header: "বই", cell: (product) => <ListingCell product={product} bn /> },
-                                { header: "দাম", cell: (product) => <span className="font-semibold text-stone-900">{taka(product.price?.basePrice)}</span> },
-                                {
-                                    header: "স্টক",
-                                    cell: (product) =>
-                                        product.productType === "Digital" ? "—" : `${bnNumber(product.inventory?.quantity ?? 0)}টি বাকি`,
-                                },
-                                { header: "কতবার দেখেছে", cell: (product) => bnNumber(product.viewCount ?? 0) },
-                                { header: "অবস্থা", cell: (product) => <ListingStatus product={product} bn /> },
-                                { header: "কাজ", align: "right", cell: actions },
-                            ]}
-                            renderCard={(product) => (
-                                <div className="space-y-3">
-                                    <ListingCell product={product} bn />
-                                    <div className="flex items-center justify-between gap-2">
-                                        <div className="flex flex-wrap items-center gap-2 text-base text-stone-500">
-                                            <span className="text-base font-bold text-stone-900">{taka(product.price?.basePrice)}</span>
-                                            <ListingStatus product={product} bn />
-                                            {product.productType !== "Digital" && <span>{bnNumber(product.inventory?.quantity ?? 0)}টি বাকি</span>}
-                                        </div>
-                                        {actions(product)}
-                                    </div>
-                                </div>
-                            )}
-                        />
-                        <Pagination page={page} pageCount={pageCount} onChange={setPage} />
-                    </>
-                )}
+                <StatusTabs
+                    label="কোন বইগুলো দেখবে"
+                    value={filters.status}
+                    onChange={(status) => table.set({ status })}
+                    tabs={TABS.map((t) => ({ value: t.value, label: t.label, count: matching.filter(t.has).length }))}
+                />
+                <TableFilters state={table} search="বই বা লেখকের নাম" filters={[TYPE_FILTER]} />
+                <DataTable
+                    label="আমার বই"
+                    state={table}
+                    rows={pageRows}
+                    total={filtered.length}
+                    page={page}
+                    columns={columns}
+                    rowKey={(p) => p._id}
+                    loading={isLoading}
+                    error={isError}
+                    onRetry={refetch}
+                    empty={
+                        products.length ? (
+                            <EmptyState icon={BookOpen} title="এমন কোনো বই নেই" desc="অন্যভাবে লিখে দেখো।" />
+                        ) : (
+                            <EmptyState
+                                icon={BookOpen}
+                                title="এখনো কোনো বই দাওনি"
+                                desc="পড়া শেষ এমন একটা বই দিয়ে শুরু করো।"
+                                action={<Link to="/user/add-product" className={btn.primary}>প্রথম বইটা দাও</Link>}
+                            />
+                        )
+                    }
+                    card={(p) => (
+                        <div className="space-y-3">
+                            <ListingCell product={p} bn />
+                            <p className="text-base text-stone-600">
+                                {p.productType !== "Digital" && `স্টকে ${stock(p)}, `}{bnNumber(p.viewCount ?? 0)} বার দেখা হয়েছে
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-base font-bold text-stone-900">{taka(p.price?.basePrice)}</span>
+                                <ListingStatus product={p} bn />
+                                <div className="ml-auto">{actions(p)}</div>
+                            </div>
+                        </div>
+                    )}
+                />
             </Panel>
 
             <Modal open={!!editing} onClose={() => setEditing(null)} title="বইয়ের তথ্য বদলাও" wide>

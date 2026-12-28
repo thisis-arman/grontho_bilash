@@ -9,27 +9,9 @@ import {
     useUpdateOrderMutation,
 } from "../../../redux/features/order/orderApi";
 import { useAppSelector } from "../../../redux/hooks";
-import {
-    btn,
-    ConfirmDialog,
-    EmptyState,
-    errorMessage,
-    ErrorState,
-    Field,
-    formatDateBn,
-    inputClass,
-    LoadingRows,
-    Modal,
-    OrderStatusBadge,
-    PageHeader,
-    Pagination,
-    Panel,
-    PaymentStatusBadge,
-    SearchInput,
-    SelectFilter,
-    Toolbar,
-    usePaged,
-} from "../../../components/dashboard/ui";
+import { btn, ConfirmDialog, EmptyState, errorMessage, ErrorState, Field, formatDateBn, inputClass, LoadingRows, Modal, OrderStatusBadge, PageHeader, Panel, PaymentStatusBadge } from "../../../components/dashboard/ui";
+import { StatusTabs, TableFilters, TableFooter } from "../../../components/dashboard/table";
+import { SortDir, SortValue, timeOf, useSortedPage, useTableState } from "../../../components/dashboard/useTableState";
 import { bnNumber, orderStatusLabel, paymentMethodLabel, taka } from "../../../i18n/labels";
 
 interface Order {
@@ -47,13 +29,16 @@ interface Order {
     recipientName?: string;
 }
 
-const STATUS_OPTIONS = [
-    { value: "all", label: "সব অর্ডার" },
-    ...["pending", "confirmed", "shipped", "delivered", "cancelled"].map((value) => ({
-        value,
-        label: orderStatusLabel(value),
-    })),
-];
+const TABS = [{ value: "all", label: "সব" }, ...["pending", "confirmed", "shipped", "delivered", "cancelled"].map((value) => ({ value, label: orderStatusLabel(value) }))];
+
+// Orders stay as cards, so sorting is a menu instead of table headings.
+const ORDER_BY: Record<string, { label: string; sort: string; dir: SortDir }> = {
+    new: { label: "নতুন আগে", sort: "createdAt", dir: "desc" },
+    old: { label: "পুরনো আগে", sort: "createdAt", dir: "asc" },
+    high: { label: "দাম বেশি আগে", sort: "total", dir: "desc" },
+    low: { label: "দাম কম আগে", sort: "total", dir: "asc" },
+};
+const SORT: Record<string, (order: Order) => SortValue> = { createdAt: (o) => timeOf(o.createdAt), total: (o) => o.totalAmount };
 
 // Mirrors the server rule: a buyer can change or cancel an order only while
 // it is still pending and unpaid.
@@ -65,25 +50,19 @@ const MyOrders = () => {
     const [updateOrder, { isLoading: isUpdating }] = useUpdateOrderMutation();
     const [cancelOrder, { isLoading: isCancelling }] = useDeleteOrderMutation();
 
-    const [search, setSearch] = useState("");
-    const [status, setStatus] = useState("all");
+    const table = useTableState({ sort: "createdAt", filters: { status: "all", by: "new" } });
+    const { q, filters } = table;
     const [editing, setEditing] = useState<Order | null>(null);
     const [cancelling, setCancelling] = useState<Order | null>(null);
 
     const orders: Order[] = useMemo(() => data?.data ?? [], [data]);
 
-    const filtered = useMemo(() => {
-        const term = search.trim().toLowerCase();
-        return orders.filter(
-            (order) =>
-                (status === "all" || order.orderStatus === status) &&
-                (!term ||
-                    order.orderId?.toLowerCase().includes(term) ||
-                    order.books?.some((item) => item.bookTitle?.toLowerCase().includes(term)))
-        );
-    }, [orders, search, status]);
-
-    const { page, setPage, pageCount, pageItems } = usePaged(filtered, 8);
+    const matching = useMemo(() => {
+        const term = q.toLowerCase();
+        return orders.filter((o) => !term || o.orderId?.toLowerCase().includes(term) || o.books?.some((item) => item.bookTitle?.toLowerCase().includes(term)));
+    }, [orders, q]);
+    const filtered = useMemo(() => (filters.status === "all" ? matching : matching.filter((o) => o.orderStatus === filters.status)), [matching, filters.status]);
+    const { page, pageRows: pageItems } = useSortedPage(filtered, { ...table, ...(ORDER_BY[filters.by] ?? ORDER_BY.new) }, SORT);
 
     const handleEdit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -119,10 +98,23 @@ const MyOrders = () => {
         <>
             <PageHeader title="আমার অর্ডার" desc="কনফার্ম হওয়ার আগে ঠিকানা বদলানো বা অর্ডার বাতিল করা যায়।" />
 
-            <Toolbar>
-                <SearchInput value={search} onChange={setSearch} placeholder="অর্ডার আইডি বা বইয়ের নাম" />
-                <SelectFilter value={status} onChange={setStatus} options={STATUS_OPTIONS} label="অর্ডারের অবস্থা দিয়ে বাছাই করো" />
-            </Toolbar>
+            {orders.length > 0 && (
+                <Panel flush className="mb-4">
+                    <StatusTabs
+                        label="অর্ডারের অবস্থা"
+                        value={filters.status}
+                        onChange={(status) => table.set({ status })}
+                        tabs={TABS.map((t) => ({ ...t, count: t.value === "all" ? matching.length : matching.filter((o) => o.orderStatus === t.value).length }))}
+                    />
+                    <div className="[&>div]:border-b-0">
+                        <TableFilters
+                            state={table}
+                            search="অর্ডার আইডি বা বইয়ের নাম"
+                            filters={[{ key: "by", label: "সাজাও", options: Object.entries(ORDER_BY).map(([value, o]) => ({ value, label: o.label })) }]}
+                        />
+                    </div>
+                </Panel>
+            )}
 
             {isLoading ? (
                 <Panel flush><LoadingRows /></Panel>
@@ -231,11 +223,9 @@ const MyOrders = () => {
                             </li>
                         ))}
                     </ul>
-                    {pageCount > 1 && (
-                        <div className="mt-4 overflow-hidden rounded-2xl border border-stone-200 bg-white [&>nav]:border-t-0">
-                            <Pagination page={page} pageCount={pageCount} onChange={setPage} />
-                        </div>
-                    )}
+                    <div className="mt-4 rounded-2xl border border-stone-200 bg-white [&>div]:border-t-0">
+                        <TableFooter state={table} page={page} total={filtered.length} />
+                    </div>
                 </>
             )}
 

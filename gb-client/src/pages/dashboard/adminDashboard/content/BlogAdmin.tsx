@@ -4,6 +4,7 @@ import {
   BlogPost,
   useDeleteBlogPostMutation,
   useGetAdminBlogPostsQuery,
+  useGetBlogCategoriesQuery,
   useImportGuidesMutation,
 } from "../../../../redux/features/content/contentApi";
 import { btn, errorMessage } from "../../../../components/dashboard/ui";
@@ -32,7 +33,9 @@ const PublishGuides = () => {
   );
 };
 
-const BlogAdmin = () => (
+const BlogAdmin = () => {
+  const { data } = useGetBlogCategoriesQuery();
+  return (
   <ContentAdminList<BlogPost>
     title="Blog"
     description="Write book reviews, study tips and guides. Drafts stay private until you publish."
@@ -43,8 +46,10 @@ const BlogAdmin = () => (
     useList={useGetAdminBlogPostsQuery}
     useDelete={useDeleteBlogPostMutation}
     extraAction={<PublishGuides />}
-    subtitle={(post) => `${post.category} · ${post.readingTime} min read`}
+    groupBy={{ key: "category", label: "Category", values: data?.data ?? [] }}
+    subtitle={(post) => `${post.category}, ${post.readingTime} min read`}
   />
-);
+  );
+};
 
 export default BlogAdmin;

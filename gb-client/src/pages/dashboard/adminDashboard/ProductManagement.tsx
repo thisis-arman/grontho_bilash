@@ -1,6 +1,6 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, ExternalLink, Eye, EyeOff, FileText, Pencil, Trash2 } from "lucide-react";
+import { BookOpen, ExternalLink, Eye, EyeOff, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
     useDeleteBookMutation,
@@ -9,73 +9,32 @@ import {
 } from "../../../redux/features/book/bookApi";
 import { IProduct } from "../../../types/interface";
 import { ListingCell, ListingStatus } from "../userDashboard/MyProducts";
-import {
-    btn,
-    ConfirmDialog,
-    DataList,
-    EmptyState,
-    errorMessage,
-    ErrorState,
-    Field,
-    formatDate,
-    inputClass,
-    LoadingRows,
-    Modal,
-    money,
-    PageHeader,
-    Pagination,
-    Panel,
-    SearchInput,
-    SelectFilter,
-    StatCard,
-    StatGrid,
-    Toolbar,
-} from "../../../components/dashboard/ui";
+import { btn, ConfirmDialog, EmptyState, errorMessage, Field, formatDate, inputClass, Modal, money, PageHeader, Panel } from "../../../components/dashboard/ui";
+import { DataTable, Stacked, StatusTabs, TableColumn, TableFilters } from "../../../components/dashboard/table";
+import { pageQuery, useTableState } from "../../../components/dashboard/useTableState";
 
 type AdminProduct = Omit<IProduct, "seller"> & {
     seller?: { name?: string; email?: string; contactNo?: string } | null;
 };
 
-const PAGE_SIZE = 12;
-
-const TYPE_OPTIONS = [
-    { value: "all", label: "All types" },
-    { value: "Physical", label: "Physical" },
-    { value: "Digital", label: "Digital" },
-];
-
-const STATUS_OPTIONS = [
-    { value: "all", label: "Published and hidden" },
-    { value: "published", label: "Published" },
-    { value: "draft", label: "Hidden" },
-];
+const TYPE_FILTER = { key: "type", label: "Type", options: [{ value: "", label: "Any type" }, { value: "Physical", label: "Physical" }, { value: "Digital", label: "Digital" }] };
+const STOCK_FILTER = { key: "stock", label: "Stock", options: [{ value: "", label: "Any stock" }, { value: "in", label: "In stock" }, { value: "out", label: "Out of stock" }] };
 
 const STOCK_STATUSES = ["In Stock", "Out of Stock", "Pre-order"];
 
 const ProductManagement = () => {
-    const [searchInput, setSearchInput] = useState("");
-    const [search, setSearch] = useState("");
-    const [type, setType] = useState("all");
-    const [status, setStatus] = useState("all");
-    const [page, setPage] = useState(1);
+    const table = useTableState({ sort: "createdAt", filters: { status: "all", type: "", category: "", stock: "" } });
+    const { q, filters } = table;
     const [editing, setEditing] = useState<AdminProduct | null>(null);
     const [deleting, setDeleting] = useState<AdminProduct | null>(null);
 
-    // Search runs on the server, so wait for a pause in typing.
-    useEffect(() => {
-        const id = setTimeout(() => {
-            setSearch(searchInput.trim());
-            setPage(1);
-        }, 350);
-        return () => clearTimeout(id);
-    }, [searchInput]);
-
     const { data, isLoading, isFetching, isError, refetch } = useGetAdminProductsQuery({
-        page,
-        limit: PAGE_SIZE,
-        ...(search ? { search } : {}),
-        ...(type !== "all" ? { productType: type } : {}),
-        ...(status !== "all" ? { status } : {}),
+        ...pageQuery(table),
+        ...(q ? { search: q } : {}),
+        ...(filters.type ? { productType: filters.type } : {}),
+        ...(filters.category ? { category: filters.category } : {}),
+        ...(filters.stock ? { stock: filters.stock } : {}),
+        ...(filters.status !== "all" ? { status: filters.status } : {}),
     });
     const [updateBook, { isLoading: isUpdating }] = useUpdateBookMutation();
     const [deleteBook, { isLoading: isDeleting }] = useDeleteBookMutation();
@@ -83,12 +42,8 @@ const ProductManagement = () => {
     const products: AdminProduct[] = data?.data?.data ?? [];
     const meta = data?.data?.meta;
     const summary = data?.data?.summary;
-    const isFiltered = !!search || type !== "all" || status !== "all";
-
-    const changeFilter = (setter: (value: string) => void) => (value: string) => {
-        setter(value);
-        setPage(1);
-    };
+    const categories: string[] = data?.data?.categories ?? [];
+    const isFiltered = table.isFiltered || filters.status !== "all";
 
     const handleUpdate = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -163,74 +118,73 @@ const ProductManagement = () => {
         </div>
     );
 
+    const asListing = (product: AdminProduct) => product as unknown as IProduct;
+    const columns: TableColumn<AdminProduct>[] = [
+        { header: "Listing", sort: "title", cell: (p) => <div className="max-w-md"><ListingCell product={asListing(p)} /></div> },
+        { header: "Seller", from: "xl", cell: (p) => <Stacked title={p.seller?.name ?? "—"} sub={p.seller?.contactNo} className="max-w-[12rem]" /> },
+        { header: "Price", sort: "price", kind: "number", align: "right", cell: (p) => <span className="font-semibold tabular-nums text-stone-900">{money(p.price?.basePrice)}</span> },
+        { header: "Views", sort: "viewCount", kind: "number", align: "right", from: "2xl", cell: (p) => <span className="tabular-nums">{p.viewCount ?? 0}</span> },
+        { header: "Listed", sort: "createdAt", kind: "date", from: "2xl", cell: (p) => <span className="whitespace-nowrap">{formatDate(p.createdAt)}</span> },
+        { header: "Status", cell: (p) => <ListingStatus product={asListing(p)} /> },
+        { header: "Actions", align: "right", cell: actions },
+    ];
+
     return (
         <>
             <PageHeader title="Products" desc="Every listing on the marketplace, including hidden and out-of-stock ones." />
 
-            <StatGrid>
-                <StatCard label="All listings" value={summary?.all ?? "…"} icon={BookOpen} />
-                <StatCard label="Published" value={summary?.published ?? "…"} icon={Eye} />
-                <StatCard label="Hidden" value={summary?.drafts ?? "…"} icon={EyeOff} />
-                <StatCard label="Digital" value={summary?.digital ?? "…"} icon={FileText} hint={`${summary?.physical ?? 0} physical`} />
-            </StatGrid>
-
-            <Toolbar>
-                <SearchInput value={searchInput} onChange={setSearchInput} placeholder="Search by title, SKU or category" />
-                <SelectFilter value={type} onChange={changeFilter(setType)} options={TYPE_OPTIONS} label="Filter by type" />
-                <SelectFilter value={status} onChange={changeFilter(setStatus)} options={STATUS_OPTIONS} label="Filter by visibility" />
-            </Toolbar>
-
-            <Panel flush className={isFetching && !isLoading ? "opacity-60 transition-opacity" : "transition-opacity"}>
-                {isLoading ? (
-                    <LoadingRows />
-                ) : isError ? (
-                    <ErrorState onRetry={refetch} />
-                ) : products.length === 0 ? (
-                    <EmptyState
-                        icon={BookOpen}
-                        title={isFiltered ? "No matching listings" : "No listings yet"}
-                        desc={isFiltered ? "Try a different search or filter." : "Listings appear here as sellers add them."}
-                    />
-                ) : (
-                    <>
-                        <DataList
-                            rows={products}
-                            rowKey={(product) => product._id}
-                            columns={[
-                                { header: "Listing", cell: (product) => <ListingCell product={product as unknown as IProduct} /> },
-                                {
-                                    header: "Seller",
-                                    cell: (product) => (
-                                        <div className="min-w-0">
-                                            <p className="max-w-[11rem] truncate text-sm text-stone-900">{product.seller?.name ?? "—"}</p>
-                                            <p className="max-w-[11rem] truncate text-xs text-stone-500">{product.seller?.contactNo}</p>
-                                        </div>
-                                    ),
-                                },
-                                { header: "Price", cell: (product) => <span className="font-semibold text-stone-900">{money(product.price?.basePrice)}</span> },
-                                { header: "Listed", cell: (product) => <span className="whitespace-nowrap">{formatDate(product.createdAt)}</span> },
-                                { header: "Status", cell: (product) => <ListingStatus product={product as unknown as IProduct} /> },
-                                { header: "Actions", align: "right", cell: actions },
-                            ]}
-                            renderCard={(product) => (
-                                <div className="space-y-3">
-                                    <ListingCell product={product as unknown as IProduct} />
-                                    <p className="truncate text-xs text-stone-500">
-                                        Seller: {product.seller?.name ?? "—"} · {formatDate(product.createdAt)}
-                                    </p>
-                                    <div className="flex items-center justify-between gap-2">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <span className="text-sm font-bold text-stone-900">{money(product.price?.basePrice)}</span>
-                                            <ListingStatus product={product as unknown as IProduct} />
-                                        </div>
-                                        {actions(product)}
-                                    </div>
-                                </div>
-                            )}
+            <Panel flush>
+                <StatusTabs
+                    label="Visibility"
+                    value={filters.status}
+                    onChange={(status) => table.set({ status })}
+                    tabs={[
+                        { value: "all", label: "All", count: summary?.all },
+                        { value: "published", label: "Published", count: summary?.published },
+                        { value: "draft", label: "Hidden", count: summary?.drafts },
+                    ]}
+                />
+                <TableFilters
+                    state={table}
+                    search="Title, SKU or category"
+                    filters={[
+                        { key: "category", label: "Category", options: [{ value: "", label: "Any category" }, ...categories.map((c) => ({ value: c, label: c }))] },
+                        TYPE_FILTER,
+                        STOCK_FILTER,
+                    ]}
+                />
+                <DataTable
+                    label="Products"
+                    state={table}
+                    rows={products}
+                    total={meta?.total ?? 0}
+                    columns={columns}
+                    rowKey={(p) => p._id}
+                    loading={isLoading}
+                    updating={isFetching}
+                    error={isError}
+                    onRetry={refetch}
+                    empty={
+                        <EmptyState
+                            icon={BookOpen}
+                            title={isFiltered ? "No matching listings" : "No listings yet"}
+                            desc={isFiltered ? "Try a different search or filter." : "Listings appear here as sellers add them."}
                         />
-                        <Pagination page={meta?.page ?? page} pageCount={meta?.totalPages ?? 1} onChange={setPage} />
-                    </>
-                )}
+                    }
+                    card={(p) => (
+                        <div className="space-y-3">
+                            <ListingCell product={asListing(p)} />
+                            <p className="text-sm text-stone-600">
+                                {p.seller?.name ?? "No seller"}, listed {formatDate(p.createdAt)}, {p.viewCount ?? 0} views
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-base font-semibold tabular-nums text-stone-900">{money(p.price?.basePrice)}</span>
+                                <ListingStatus product={asListing(p)} />
+                            </div>
+                            {actions(p)}
+                        </div>
+                    )}
+                />
             </Panel>
 
             <Modal open={!!editing} onClose={() => setEditing(null)} title="Edit listing">

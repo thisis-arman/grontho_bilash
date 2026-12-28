@@ -1,104 +1,91 @@
+import { useMemo } from "react";
 import { BellRing, SearchX, TrendingUp } from "lucide-react";
-import { EmptyState, ErrorState, formatDate, LoadingRows, PageHeader, Panel, StatCard, StatGrid } from "../../../components/dashboard/ui";
-import { useGetSearchInsightsQuery } from "../../../redux/features/hub/hubApi";
+import { EmptyState, formatDate, PageHeader, Panel } from "../../../components/dashboard/ui";
+import { DataTable, StatusTabs, TableColumn, TableFilters } from "../../../components/dashboard/table";
+import { SortValue, timeOf, useSortedPage, useTableState } from "../../../components/dashboard/useTableState";
+import { SearchInsights as Insights, useGetSearchInsightsQuery } from "../../../redux/features/hub/hubApi";
+
+interface Row {
+  id: string;
+  text: string;
+  times: number;
+  found?: number;
+  date: string;
+}
+
+const SORT: Record<string, (row: Row) => SortValue> = {
+  text: (r) => r.text,
+  times: (r) => r.times,
+  found: (r) => r.found,
+  date: (r) => timeOf(r.date),
+};
+
+const TABS = {
+  missing: { label: "Not found", times: "Searches", date: "Last searched", icon: SearchX, empty: "Searches with no results will appear here." },
+  waiting: { label: "Students waiting", times: "Students", date: "Waiting since", icon: BellRing, empty: "When a student taps “notify me”, the book shows up here." },
+  top: { label: "Most searched", times: "Searches", date: "Last searched", icon: TrendingUp, empty: "Searches from the shop page will appear here." },
+};
+type Tab = keyof typeof TABS;
+
+const rowsOf = (insights: Insights | undefined): Record<Tab, Row[]> => ({
+  missing: (insights?.notFound ?? []).map((r) => ({ id: r._id, text: r.display, times: r.zeroCount, date: r.lastSearchedAt })),
+  waiting: (insights?.openAlerts ?? []).map((r) => ({ id: r.query, text: r.query, times: r.people, date: r.since })),
+  top: (insights?.top ?? []).map((r) => ({ id: r._id, text: r.display, times: r.count, found: r.lastResults, date: r.lastSearchedAt })),
+});
 
 // What students search for, and above all what they search for and don't
 // find: the list of books worth sourcing next.
 const SearchInsights = () => {
   const { data, isLoading, isError, refetch } = useGetSearchInsightsQuery(undefined, { refetchOnMountOrArgChange: 60 });
-  const insights = data?.data;
+  const table = useTableState({ sort: "times", filters: { status: "missing" } });
+  const tab: Tab = table.filters.status in TABS ? (table.filters.status as Tab) : "missing";
+  const t = TABS[tab];
+  const all = useMemo(() => rowsOf(data?.data), [data]);
+  const rows = useMemo(() => all[tab].filter((r) => r.text.toLowerCase().includes(table.q.toLowerCase())), [all, tab, table.q]);
+  const { page, pageRows } = useSortedPage(rows, table, SORT);
+
+  const found = (r: Row) => (r.found ? <span className="tabular-nums">{r.found}</span> : <span className="font-semibold text-red-700">None</span>);
+  const columns: TableColumn<Row>[] = [
+    { header: tab === "waiting" ? "Book" : "Search", sort: "text", cell: (r) => <span className="break-words font-semibold text-stone-900">{r.text}</span> },
+    { header: t.times, sort: "times", kind: "number", align: "right", cell: (r) => <span className="tabular-nums">{r.times}</span> },
+    ...(tab === "top" ? [{ header: "Books found", sort: "found", kind: "number" as const, align: "right" as const, cell: found }] : []),
+    { header: t.date, sort: "date", kind: "date", align: "right", cell: (r) => <span className="whitespace-nowrap">{formatDate(r.date)}</span> },
+  ];
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Search insights"
-        desc="Searches that found nothing, the most common searches, and books students asked to be notified about. Source these books first."
-      />
-
-      {isLoading ? (
-        <Panel flush>
-          <LoadingRows rows={6} />
-        </Panel>
-      ) : isError || !insights ? (
-        <Panel flush>
-          <ErrorState onRetry={refetch} />
-        </Panel>
-      ) : (
-        <>
-          <StatGrid>
-            <StatCard label="Different searches" value={insights.totals.distinctSearches} icon={TrendingUp} />
-            <StatCard label="Waiting for a book" value={insights.totals.openAlerts} icon={BellRing} />
-            <StatCard label="Alerts sent" value={insights.totals.notifiedAlerts} icon={BellRing} />
-          </StatGrid>
-
-          <div className="grid gap-6 xl:grid-cols-2">
-            <Panel title="Searched but not found" flush>
-              {insights.notFound.length === 0 ? (
-                <EmptyState icon={SearchX} title="Nothing yet" desc="Searches with no results will appear here." />
-              ) : (
-                <table className="w-full text-sm">
-                  <thead className="text-left text-xs text-stone-500">
-                    <tr>
-                      <th className="px-4 py-2.5 font-semibold sm:px-5">Search</th>
-                      <th className="px-2 py-2.5 text-right font-semibold">Times</th>
-                      <th className="px-4 py-2.5 text-right font-semibold sm:px-5">Last</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {insights.notFound.map((row) => (
-                      <tr key={row._id} className="border-t border-stone-100">
-                        <td className="px-4 py-2.5 font-medium text-stone-900 sm:px-5">{row.display}</td>
-                        <td className="px-2 py-2.5 text-right text-stone-700">{row.zeroCount}</td>
-                        <td className="whitespace-nowrap px-4 py-2.5 text-right text-stone-500 sm:px-5">{formatDate(row.lastSearchedAt)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </Panel>
-
-            <Panel title="Students waiting to be notified" flush>
-              {insights.openAlerts.length === 0 ? (
-                <EmptyState icon={BellRing} title="No open alerts" desc="When a student taps “notify me”, the book shows up here." />
-              ) : (
-                <table className="w-full text-sm">
-                  <thead className="text-left text-xs text-stone-500">
-                    <tr>
-                      <th className="px-4 py-2.5 font-semibold sm:px-5">Book</th>
-                      <th className="px-2 py-2.5 text-right font-semibold">Students</th>
-                      <th className="px-4 py-2.5 text-right font-semibold sm:px-5">Since</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {insights.openAlerts.map((row) => (
-                      <tr key={row.query} className="border-t border-stone-100">
-                        <td className="px-4 py-2.5 font-medium text-stone-900 sm:px-5">{row.query}</td>
-                        <td className="px-2 py-2.5 text-right text-stone-700">{row.people}</td>
-                        <td className="whitespace-nowrap px-4 py-2.5 text-right text-stone-500 sm:px-5">{formatDate(row.since)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </Panel>
-          </div>
-
-          <Panel title="Most searched" flush>
-            {insights.top.length === 0 ? (
-              <EmptyState icon={TrendingUp} title="No searches yet" desc="Searches from the shop page will appear here." />
-            ) : (
-              <ul className="flex flex-wrap gap-2 p-4 sm:p-5">
-                {insights.top.map((row) => (
-                  <li key={row._id} className={`rounded-full border px-3 py-1.5 text-sm ${row.lastResults ? "border-stone-200 text-stone-700" : "border-red-200 bg-red-50 text-red-700"}`}>
-                    {row.display} <span className="text-stone-400">· {row.count}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-        </>
-      )}
-    </div>
+    <>
+      <PageHeader title="Search insights" desc="Books students looked for. Get the ones they could not find first." />
+      <Panel flush>
+        <StatusTabs
+          label="Which list"
+          value={tab}
+          onChange={(status) => table.set({ status, sort: "times", dir: "desc" })}
+          tabs={(Object.keys(TABS) as Tab[]).map((value) => ({ value, label: TABS[value].label, count: data && all[value].length }))}
+        />
+        <TableFilters state={table} search="Search these words" />
+        <DataTable
+          label={t.label}
+          state={table}
+          rows={pageRows}
+          total={rows.length}
+          page={page}
+          columns={columns}
+          rowKey={(r) => r.id}
+          loading={isLoading}
+          error={isError}
+          onRetry={refetch}
+          empty={<EmptyState icon={t.icon} title={table.q ? "No match" : "Nothing yet"} desc={table.q ? "Try another word." : t.empty} />}
+          card={(r) => (
+            <div className="space-y-1">
+              <p className="break-words font-semibold text-stone-900">{r.text}</p>
+              <p className="text-base text-stone-600">
+                {t.times}: {r.times}{tab === "top" && <>. Books found: {found(r)}</>}. {t.date}: {formatDate(r.date)}
+              </p>
+            </div>
+          )}
+        />
+      </Panel>
+    </>
   );
 };
 

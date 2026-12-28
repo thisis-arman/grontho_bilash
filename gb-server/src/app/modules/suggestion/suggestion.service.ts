@@ -1,3 +1,4 @@
+import { sortOf, statusCounts, TEXT_ORDER } from "../../utils/listSort";
 import httpStatus from "http-status";
 import { Types } from "mongoose";
 import AppError from "../../errors/AppError";
@@ -225,21 +226,26 @@ const importPractice = async (authorId: string) => {
 
 // ── Admin ────────────────────────────────────────────────────────────────
 
+const ADMIN_SORT = { title: "title", status: "status", views: "views", updatedAt: "updatedAt" };
+
 const listForAdmin = async (query: Record<string, unknown>) => {
-  const { page, limit, skip } = pageParams(query, 20, 50);
+  const { page, limit, skip } = pageParams(query, 20, 100);
   const filter: Record<string, unknown> = { isDeleted: false, ...kindFilter(query.kind) };
   if (query.status === "draft" || query.status === "published") filter.status = query.status;
+  if (typeof query.level === "string" && query.level) filter.level = query.level;
   const search = String(query.search ?? "").trim().slice(0, 100);
   if (search) {
     const pattern = escapeRegex(search);
     filter.$or = [{ title: { $regex: pattern, $options: "i" } }, { subject: { $regex: pattern, $options: "i" } }];
   }
 
-  const [data, total] = await Promise.all([
-    SuggestionModel.find(filter).select(LIST_FIELDS).sort({ updatedAt: -1 }).skip(skip).limit(limit),
+  const [data, total, counts] = await Promise.all([
+    SuggestionModel.find(filter).select(LIST_FIELDS).sort(sortOf(query, ADMIN_SORT, { updatedAt: -1, _id: -1 }))
+      .collation(TEXT_ORDER).skip(skip).limit(limit),
     SuggestionModel.countDocuments(filter),
+    statusCounts(SuggestionModel, filter),
   ]);
-  return { data, meta: pageMeta(total, page, limit) };
+  return { data, counts, meta: pageMeta(total, page, limit) };
 };
 
 export const suggestionService = {

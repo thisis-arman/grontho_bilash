@@ -1,3 +1,4 @@
+import { sortOf, TEXT_ORDER } from "../../utils/listSort";
 import { randomInt } from "crypto";
 import httpStatus from "http-status";
 import AppError from "../../errors/AppError";
@@ -368,6 +369,9 @@ const getShopFacetsFromDb = async () => {
 
 // Admin view of the catalogue: unlike the public list it includes drafts
 // and out-of-stock listings, so they can be moderated.
+const ADMIN_SORT = { title: "title", price: "price.basePrice", viewCount: "viewCount", createdAt: "createdAt", category: "category" };
+const ADMIN_MAX_LIMIT = 100;
+
 const getProductsForAdminFromDb = async (query: Record<string, unknown>) => {
   const filter: Record<string, unknown> = { isDeleted: false };
 
@@ -376,6 +380,9 @@ const getProductsForAdminFromDb = async (query: Record<string, unknown>) => {
   }
   if (query.status === "published") filter.isPublished = true;
   if (query.status === "draft") filter.isPublished = false;
+  if (query.stock === "out") filter.stockStatus = "Out of Stock";
+  if (query.stock === "in") filter.stockStatus = { $ne: "Out of Stock" };
+  if (typeof query.category === "string" && query.category) filter.category = query.category;
 
   const search = String(query.search ?? "").trim();
   if (search) {
@@ -388,19 +395,22 @@ const getProductsForAdminFromDb = async (query: Record<string, unknown>) => {
   }
 
   const pageNum = Math.max(1, Number(query.page) || 1);
-  const limitNum = Math.min(MAX_LIMIT, Math.max(1, Number(query.limit) || DEFAULT_LIMIT));
+  const limitNum = Math.min(ADMIN_MAX_LIMIT, Math.max(1, Number(query.limit) || DEFAULT_LIMIT));
 
-  const [data, total, published, physical] = await Promise.all([
+  const [data, total, published, physical, outOfStock, categories, all] = await Promise.all([
     ProductModel.find(filter)
       .populate("seller", "name email contactNo")
-      .sort({ createdAt: -1, _id: -1 })
+      .sort(sortOf(query, ADMIN_SORT, { createdAt: -1, _id: -1 }))
+      .collation(TEXT_ORDER)
       .skip((pageNum - 1) * limitNum)
       .limit(limitNum),
     ProductModel.countDocuments(filter),
     ProductModel.countDocuments({ isDeleted: false, isPublished: true }),
     ProductModel.countDocuments({ isDeleted: false, productType: "Physical" }),
+    ProductModel.countDocuments({ isDeleted: false, stockStatus: "Out of Stock" }),
+    ProductModel.distinct("category", { isDeleted: false }),
+    ProductModel.countDocuments({ isDeleted: false }),
   ]);
-  const all = await ProductModel.countDocuments({ isDeleted: false });
 
   return {
     data,
@@ -411,7 +421,8 @@ const getProductsForAdminFromDb = async (query: Record<string, unknown>) => {
       totalPages: Math.max(1, Math.ceil(total / limitNum)),
     },
     // Catalogue-wide counts for the summary cards (not affected by filters).
-    summary: { all, published, drafts: all - published, physical, digital: all - physical },
+    summary: { all, published, drafts: all - published, physical, digital: all - physical, outOfStock },
+    categories: categories.filter(Boolean).sort(),
   };
 };
 

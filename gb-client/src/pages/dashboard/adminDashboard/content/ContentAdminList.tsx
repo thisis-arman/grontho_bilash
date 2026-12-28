@@ -1,24 +1,10 @@
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
-import { ExternalLink, Eye, FileText, Pencil, Plus, Trash2, type LucideIcon } from "lucide-react";
+import { ExternalLink, FileText, Pencil, Plus, Trash2, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
-import {
-  Badge,
-  btn,
-  ConfirmDialog,
-  DataList,
-  EmptyState,
-  errorMessage,
-  ErrorState,
-  formatDate,
-  LoadingRows,
-  PageHeader,
-  Pagination,
-  Panel,
-  SearchInput,
-  SelectFilter,
-  Toolbar,
-} from "../../../../components/dashboard/ui";
+import { Badge, btn, ConfirmDialog, EmptyState, errorMessage, formatDate, PageHeader, Panel } from "../../../../components/dashboard/ui";
+import { DataTable, Stacked, StatusTabs, TableColumn, TableFilters } from "../../../../components/dashboard/table";
+import { pageQuery, useTableState } from "../../../../components/dashboard/useTableState";
 import type { ContentStatus, PageMeta } from "../../../../redux/features/content/contentApi";
 
 export interface ContentRow {
@@ -30,14 +16,8 @@ export interface ContentRow {
   views: number;
 }
 
-const STATUS_OPTIONS = [
-  { value: "", label: "All statuses" },
-  { value: "published", label: "Published" },
-  { value: "draft", label: "Drafts" },
-];
-
-// Shared admin list for blog posts and suggestions: search, status filter,
-// server-side paging, and edit / view / delete actions.
+// Shared admin table for blog posts, suggestions, questions and book lists.
+// The server does the sorting, searching and paging.
 function ContentAdminList<T extends ContentRow>({
   title,
   description,
@@ -49,6 +29,7 @@ function ContentAdminList<T extends ContentRow>({
   useDelete,
   subtitle,
   extraAction,
+  groupBy,
 }: {
   title: string;
   description: string;
@@ -57,7 +38,7 @@ function ContentAdminList<T extends ContentRow>({
   publicPath: string; // e.g. /blogs
   icon: LucideIcon;
   useList: (params: Record<string, string | number | undefined>) => {
-    data?: { data: { data: T[]; meta: PageMeta } };
+    data?: { data: { data: T[]; counts?: Partial<Record<ContentStatus, number>>; meta: PageMeta } };
     isLoading: boolean;
     isFetching: boolean;
     isError: boolean;
@@ -67,26 +48,25 @@ function ContentAdminList<T extends ContentRow>({
   subtitle: (row: T) => ReactNode;
   // Optional extra header button (e.g. an import).
   extraAction?: ReactNode;
+  // The one extra filter: blog posts have a category, the rest a level.
+  groupBy: { key: "category" | "level"; label: string; values: string[] };
 }) {
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
+  const table = useTableState({ sort: "updatedAt", filters: { status: "all", group: "" } });
+  const { q, filters } = table;
   const [deleting, setDeleting] = useState<T | null>(null);
 
-  useEffect(() => {
-    const id = setTimeout(() => {
-      setSearch(searchInput.trim());
-      setPage(1);
-    }, 350);
-    return () => clearTimeout(id);
-  }, [searchInput]);
-
-  const { data, isLoading, isFetching, isError, refetch } = useList({ page, limit: 20, search, status });
+  const { data, isLoading, isFetching, isError, refetch } = useList({
+    ...pageQuery(table),
+    search: q,
+    status: filters.status === "all" ? "" : filters.status,
+    [groupBy.key]: filters.group,
+  });
   const [remove, { isLoading: isDeleting }] = useDelete();
 
   const rows = data?.data.data ?? [];
   const meta = data?.data.meta;
+  const counts = data?.data.counts;
+  const isFiltered = table.isFiltered || filters.status !== "all";
 
   const handleDelete = async () => {
     if (!deleting) return;
@@ -124,14 +104,15 @@ function ContentAdminList<T extends ContentRow>({
     <Badge tone={row.status === "published" ? "green" : "stone"}>{row.status === "published" ? "Published" : "Draft"}</Badge>
   );
 
-  const titleCell = (row: T) => (
-    <div className="min-w-0">
-      <Link to={`${basePath}/${row._id}/edit`} className="block truncate text-sm font-semibold text-stone-900 hover:text-amber-700">
-        {row.title}
-      </Link>
-      <p className="truncate text-xs text-stone-500">{subtitle(row)}</p>
-    </div>
-  );
+  const titleCell = (row: T) => <Stacked title={row.title} sub={subtitle(row)} to={`${basePath}/${row._id}/edit`} className="md:max-w-xl" />;
+
+  const columns: TableColumn<T>[] = [
+    { header: "Title", sort: "title", cell: titleCell },
+    { header: "Status", cell: statusBadge },
+    { header: "Views", sort: "views", kind: "number", align: "right", cell: (row) => <span className="tabular-nums">{row.views ?? 0}</span> },
+    { header: "Last edited", sort: "updatedAt", kind: "date", from: "xl", cell: (row) => <span className="whitespace-nowrap">{formatDate(row.updatedAt)}</span> },
+    { header: "Actions", align: "right", cell: actions },
+  ];
 
   return (
     <>
@@ -148,72 +129,60 @@ function ContentAdminList<T extends ContentRow>({
         }
       />
 
-      <Toolbar>
-        <SearchInput value={searchInput} onChange={setSearchInput} placeholder="Search by title" />
-        <SelectFilter
-          value={status}
-          onChange={(value) => {
-            setStatus(value);
-            setPage(1);
-          }}
-          options={STATUS_OPTIONS}
-          label="Filter by status"
+      <Panel flush>
+        <StatusTabs
+          label="Status"
+          value={filters.status}
+          onChange={(status) => table.set({ status })}
+          tabs={[
+            { value: "all", label: "All", count: counts && (counts.published ?? 0) + (counts.draft ?? 0) },
+            { value: "published", label: "Published", count: counts && (counts.published ?? 0) },
+            { value: "draft", label: "Drafts", count: counts && (counts.draft ?? 0) },
+          ]}
         />
-      </Toolbar>
-
-      <Panel flush className={isFetching && !isLoading ? "opacity-60 transition-opacity" : "transition-opacity"}>
-        {isLoading ? (
-          <LoadingRows />
-        ) : isError ? (
-          <ErrorState onRetry={refetch} />
-        ) : rows.length === 0 ? (
-          <EmptyState
-            icon={search || status ? FileText : icon}
-            title={search || status ? "Nothing matches" : "Nothing here yet"}
-            desc={search || status ? "Try another search or status." : "Create the first one to get started."}
-            action={
-              !search && !status ? (
-                <Link to={`${basePath}/new`} className={btn.primary}>
-                  <Plus size={16} aria-hidden="true" /> {newLabel}
-                </Link>
-              ) : undefined
-            }
-          />
-        ) : (
-          <>
-            <DataList
-              rows={rows}
-              rowKey={(row) => row._id}
-              columns={[
-                { header: "Title", cell: titleCell },
-                { header: "Status", cell: statusBadge },
-                {
-                  header: "Views",
-                  cell: (row) => (
-                    <span className="flex items-center gap-1 text-stone-600">
-                      <Eye size={14} aria-hidden="true" /> {row.views}
-                    </span>
-                  ),
-                },
-                { header: "Last edited", cell: (row) => <span className="whitespace-nowrap">{formatDate(row.updatedAt)}</span> },
-                { header: "Actions", align: "right", cell: actions },
-              ]}
-              renderCard={(row) => (
-                <div className="space-y-3">
-                  {titleCell(row)}
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs text-stone-500">
-                      {statusBadge(row)}
-                      <span>{formatDate(row.updatedAt)}</span>
-                    </div>
-                    {actions(row)}
-                  </div>
-                </div>
-              )}
+        <TableFilters
+          state={table}
+          search="Search titles"
+          filters={[{ key: "group", label: groupBy.label, options: [{ value: "", label: `Any ${groupBy.label.toLowerCase()}` }, ...groupBy.values.map((v) => ({ value: v, label: v }))] }]}
+        />
+        <DataTable
+          label={title}
+          state={table}
+          rows={rows}
+          total={meta?.total ?? 0}
+          columns={columns}
+          rowKey={(row) => row._id}
+          loading={isLoading}
+          updating={isFetching}
+          error={isError}
+          onRetry={refetch}
+          empty={
+            <EmptyState
+              icon={isFiltered ? FileText : icon}
+              title={isFiltered ? "Nothing matches" : "Nothing here yet"}
+              desc={isFiltered ? "Try another search or filter." : "Create the first one to get started."}
+              action={
+                isFiltered ? undefined : (
+                  <Link to={`${basePath}/new`} className={btn.primary}>
+                    <Plus size={16} aria-hidden="true" /> {newLabel}
+                  </Link>
+                )
+              }
             />
-            <Pagination page={meta?.page ?? 1} pageCount={meta?.totalPages ?? 1} onChange={setPage} />
-          </>
-        )}
+          }
+          card={(row) => (
+            <div className="space-y-2">
+              {titleCell(row)}
+              <p className="text-sm text-stone-600">
+                Edited {formatDate(row.updatedAt)}, {row.views ?? 0} views
+              </p>
+              <div className="flex items-center justify-between gap-2">
+                {statusBadge(row)}
+                {actions(row)}
+              </div>
+            </div>
+          )}
+        />
       </Panel>
 
       <ConfirmDialog

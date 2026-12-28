@@ -1,32 +1,12 @@
 import { FormEvent, useMemo, useState } from "react";
-import { Ban, Pencil, ShieldCheck, UserCheck, Users } from "lucide-react";
+import { Ban, Pencil, UserCheck, Users } from "lucide-react";
 import { toast } from "sonner";
 import { selectCurrentUser, TUser } from "../../../redux/features/auth/authSlice";
 import { useGetUsersQuery, useUpdateUserInfoMutation } from "../../../redux/features/user/userApi";
 import { useAppSelector } from "../../../redux/hooks";
-import {
-    Badge,
-    btn,
-    ConfirmDialog,
-    DataList,
-    EmptyState,
-    errorMessage,
-    ErrorState,
-    Field,
-    formatDate,
-    inputClass,
-    LoadingRows,
-    Modal,
-    PageHeader,
-    Pagination,
-    Panel,
-    SearchInput,
-    SelectFilter,
-    StatCard,
-    StatGrid,
-    Toolbar,
-    usePaged,
-} from "../../../components/dashboard/ui";
+import { Badge, btn, ConfirmDialog, EmptyState, errorMessage, Field, formatDate, inputClass, Modal, PageHeader, Panel } from "../../../components/dashboard/ui";
+import { DataTable, Stacked, StatusTabs, TableColumn, TableFilters } from "../../../components/dashboard/table";
+import { SortValue, timeOf, useSortedPage, useTableState, withinDays } from "../../../components/dashboard/useTableState";
 
 interface Member {
     _id: string;
@@ -38,25 +18,23 @@ interface Member {
     createdAt?: string;
 }
 
-const FILTER_OPTIONS = [
-    { value: "all", label: "Everyone" },
-    { value: "admin", label: "Admins" },
-    { value: "user", label: "Members" },
-    { value: "blocked", label: "Blocked" },
+const FILTERS = [
+    { key: "role", label: "Role", options: [{ value: "", label: "Any role" }, { value: "user", label: "Members" }, { value: "admin", label: "Admins" }] },
+    { key: "days", label: "Join date", options: [{ value: "", label: "Joined any time" }, { value: "7", label: "Last 7 days" }, { value: "30", label: "Last 30 days" }, { value: "90", label: "Last 90 days" }] },
 ];
+
+const SORT: Record<string, (member: Member) => SortValue> = {
+    name: (m) => m.name,
+    role: (m) => m.role,
+    createdAt: (m) => timeOf(m.createdAt),
+};
 
 const MemberCell = ({ member, isSelf }: { member: Member; isSelf: boolean }) => (
     <div className="flex min-w-0 items-center gap-3">
         <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-amber-100 text-sm font-bold text-amber-700">
             {member.name?.charAt(0)?.toUpperCase() || "U"}
         </span>
-        <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-stone-900">
-                {member.name}
-                {isSelf && <span className="ml-1.5 text-xs font-normal text-stone-500">(you)</span>}
-            </p>
-            <p className="truncate text-xs text-stone-500">{member.email}</p>
-        </div>
+        <Stacked title={isSelf ? `${member.name} (you)` : member.name} sub={member.email} />
     </div>
 );
 
@@ -65,29 +43,24 @@ const UserManagement = () => {
     const { data, isLoading, isError, refetch } = useGetUsersQuery(undefined);
     const [updateUserInfo, { isLoading: isUpdating }] = useUpdateUserInfoMutation();
 
-    const [search, setSearch] = useState("");
-    const [filter, setFilter] = useState("all");
+    const table = useTableState({ sort: "createdAt", filters: { status: "all", role: "", days: "" } });
+    const { q, filters } = table;
     const [editing, setEditing] = useState<Member | null>(null);
     const [toggling, setToggling] = useState<Member | null>(null);
 
     const members: Member[] = useMemo(() => data?.data ?? [], [data]);
 
-    const filtered = useMemo(() => {
-        const term = search.trim().toLowerCase();
-        return members.filter((member) => {
-            const matchesFilter =
-                filter === "all" ||
-                (filter === "blocked" ? member.status === "blocked" : member.role === filter);
-            const matchesSearch =
-                !term ||
-                member.name?.toLowerCase().includes(term) ||
-                member.email?.toLowerCase().includes(term) ||
-                member.contactNo?.includes(term);
-            return matchesFilter && matchesSearch;
-        });
-    }, [members, search, filter]);
-
-    const { page, setPage, pageCount, pageItems } = usePaged(filtered);
+    const matching = useMemo(() => {
+        const term = q.toLowerCase();
+        return members.filter(
+            (m) =>
+                (!filters.role || m.role === filters.role) &&
+                withinDays(m.createdAt, filters.days) &&
+                (!term || [m.name, m.email, m.contactNo].some((text) => text?.toLowerCase().includes(term)))
+        );
+    }, [members, q, filters.role, filters.days]);
+    const filtered = useMemo(() => (filters.status === "all" ? matching : matching.filter((m) => m.status === filters.status)), [matching, filters.status]);
+    const { page, pageRows } = useSortedPage(filtered, table, SORT);
 
     const handleEdit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -123,12 +96,8 @@ const UserManagement = () => {
         }
     };
 
-    const badges = (member: Member) => (
-        <div className="flex flex-wrap gap-1.5">
-            <Badge tone={member.role === "admin" ? "amber" : "stone"}>{member.role === "admin" ? "Admin" : "Member"}</Badge>
-            <Badge tone={member.status === "active" ? "green" : "red"}>{member.status}</Badge>
-        </div>
-    );
+    const role = (m: Member) => <Badge tone={m.role === "admin" ? "amber" : "stone"}>{m.role === "admin" ? "Admin" : "Member"}</Badge>;
+    const status = (m: Member) => <Badge tone={m.status === "active" ? "green" : "red"}>{m.status === "active" ? "Active" : "Blocked"}</Badge>;
 
     const actions = (member: Member) => {
         const isSelf = member.email === me.email;
@@ -153,57 +122,55 @@ const UserManagement = () => {
 
     const editingSelf = editing?.email === me.email;
 
+    const columns: TableColumn<Member>[] = [
+        { header: "User", sort: "name", cell: (m) => <div className="max-w-sm"><MemberCell member={m} isSelf={m.email === me.email} /></div> },
+        { header: "Phone", from: "xl", cell: (m) => <span className="whitespace-nowrap tabular-nums">{m.contactNo}</span> },
+        { header: "Joined", sort: "createdAt", kind: "date", cell: (m) => <span className="whitespace-nowrap">{formatDate(m.createdAt)}</span> },
+        { header: "Role", sort: "role", from: "xl", cell: role },
+        { header: "Status", cell: status },
+        { header: "Actions", align: "right", cell: actions },
+    ];
+    const count = (value: Member["status"]) => matching.filter((m) => m.status === value).length;
+
     return (
         <>
             <PageHeader title="Users" desc="Everyone registered on Grontho Bilash." />
 
-            <StatGrid>
-                <StatCard label="Total users" value={members.length} icon={Users} />
-                <StatCard label="Admins" value={members.filter((m) => m.role === "admin").length} icon={ShieldCheck} />
-                <StatCard label="Active" value={members.filter((m) => m.status === "active").length} icon={UserCheck} />
-                <StatCard label="Blocked" value={members.filter((m) => m.status === "blocked").length} icon={Ban} />
-            </StatGrid>
-
-            <Toolbar>
-                <SearchInput value={search} onChange={setSearch} placeholder="Search by name, email or phone" />
-                <SelectFilter value={filter} onChange={setFilter} options={FILTER_OPTIONS} label="Filter users" />
-            </Toolbar>
-
             <Panel flush>
-                {isLoading ? (
-                    <LoadingRows />
-                ) : isError ? (
-                    <ErrorState onRetry={refetch} />
-                ) : filtered.length === 0 ? (
-                    <EmptyState icon={Users} title="No matching users" desc="Try a different search or filter." />
-                ) : (
-                    <>
-                        <DataList
-                            rows={pageItems}
-                            rowKey={(member) => member._id}
-                            columns={[
-                                { header: "User", cell: (member) => <MemberCell member={member} isSelf={member.email === me.email} /> },
-                                { header: "Phone", cell: (member) => <span className="whitespace-nowrap">{member.contactNo}</span> },
-                                { header: "Joined", cell: (member) => <span className="whitespace-nowrap">{formatDate(member.createdAt)}</span> },
-                                { header: "Role and status", cell: badges },
-                                { header: "Actions", align: "right", cell: actions },
-                            ]}
-                            renderCard={(member) => (
-                                <div className="space-y-3">
-                                    <MemberCell member={member} isSelf={member.email === me.email} />
-                                    <p className="text-xs text-stone-500">
-                                        {member.contactNo} · Joined {formatDate(member.createdAt)}
-                                    </p>
-                                    <div className="flex items-center justify-between gap-2">
-                                        {badges(member)}
-                                        {actions(member)}
-                                    </div>
-                                </div>
-                            )}
-                        />
-                        <Pagination page={page} pageCount={pageCount} onChange={setPage} />
-                    </>
-                )}
+                <StatusTabs
+                    label="Account status"
+                    value={filters.status}
+                    onChange={(value) => table.set({ status: value })}
+                    tabs={[
+                        { value: "all", label: "Everyone", count: matching.length },
+                        { value: "active", label: "Active", count: count("active") },
+                        { value: "blocked", label: "Blocked", count: count("blocked") },
+                    ]}
+                />
+                <TableFilters state={table} search="Name, email or phone" filters={FILTERS} />
+                <DataTable
+                    label="Users"
+                    state={table}
+                    rows={pageRows}
+                    total={filtered.length}
+                    page={page}
+                    columns={columns}
+                    rowKey={(m) => m._id}
+                    loading={isLoading}
+                    error={isError}
+                    onRetry={refetch}
+                    empty={<EmptyState icon={Users} title="No matching users" desc="Try a different search or filter." />}
+                    card={(m) => (
+                        <div className="space-y-3">
+                            <MemberCell member={m} isSelf={m.email === me.email} />
+                            <p className="text-sm text-stone-600">{m.contactNo}, joined {formatDate(m.createdAt)}</p>
+                            <div className="flex items-center justify-between gap-2">
+                                <div className="flex flex-wrap gap-1.5">{role(m)}{status(m)}</div>
+                                {actions(m)}
+                            </div>
+                        </div>
+                    )}
+                />
             </Panel>
 
             <Modal open={!!editing} onClose={() => setEditing(null)} title="Edit user">

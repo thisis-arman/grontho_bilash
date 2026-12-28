@@ -1,172 +1,141 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, Clock, ShoppingBag, Users, Wallet } from "lucide-react";
+import { BellRing, ChevronRight, Flag, Presentation, ShoppingBag, UserCheck } from "lucide-react";
 import { useGetAdminProductsQuery } from "../../../redux/features/book/bookApi";
+import { useGetAdminNoticesQuery } from "../../../redux/features/notice/noticeApi";
 import { useGetOrdersQuery } from "../../../redux/features/order/orderApi";
+import { useGetAdminTuitionsQuery } from "../../../redux/features/tuition/tuitionApi";
 import { useGetUsersQuery } from "../../../redux/features/user/userApi";
-import {
-    EmptyState,
-    formatDate,
-    LoadingRows,
-    money,
-    OrderStatusBadge,
-    PageHeader,
-    Panel,
-    StatCard,
-    StatGrid,
-} from "../../../components/dashboard/ui";
+import { EmptyState, ErrorState, formatDate, LoadingRows, money, OrderStatusBadge, PageHeader, Panel, plainStatus } from "../../../components/dashboard/ui";
+import { Stacked } from "../../../components/dashboard/table";
+import OrdersChart from "./OrdersChart";
 
 interface OrderSummary {
-    _id: string;
-    orderId: string;
-    createdAt: string;
-    orderStatus: string;
-    totalAmount: number;
-    email: string;
-    books: unknown[];
-    bought_by?: { name?: string }[];
+  _id: string;
+  orderId: string;
+  createdAt: string;
+  orderStatus: string;
+  totalAmount: number;
+  email: string;
+  books: unknown[];
+  bought_by?: { name?: string }[];
 }
 
-const STATUSES = ["pending", "confirmed", "shipped", "delivered", "cancelled"] as const;
-
-const BAR_COLOR: Record<string, string> = {
-    pending: "bg-amber-400",
-    confirmed: "bg-sky-400",
-    shipped: "bg-sky-600",
-    delivered: "bg-emerald-500",
-    cancelled: "bg-red-400",
-};
-
-const viewAll = "text-sm font-semibold text-amber-600 hover:text-amber-700";
+const STATUSES = ["pending", "confirmed", "shipped", "delivered", "cancelled"];
+const link = "inline-flex min-h-11 items-center whitespace-nowrap text-base font-semibold text-stone-900 underline underline-offset-4";
 
 const AdminDashboard = () => {
-    const { data: usersData, isLoading: usersLoading } = useGetUsersQuery(undefined);
-    const { data: ordersData, isLoading: ordersLoading } = useGetOrdersQuery(undefined);
-    // Only the catalogue counts are needed here, so ask for a single row.
-    const { data: productsData, isLoading: productsLoading } = useGetAdminProductsQuery({ limit: 1 });
+  const users = useGetUsersQuery(undefined);
+  const orderList = useGetOrdersQuery(undefined);
+  // Only the counts are needed from these, so ask for a single row.
+  const products = useGetAdminProductsQuery({ limit: 1 });
+  const notices = useGetAdminNoticesQuery({ status: "pending", limit: 1 });
+  const tuitions = useGetAdminTuitionsQuery({ status: "pending", limit: 1 });
 
-    const orders: OrderSummary[] = useMemo(() => ordersData?.data ?? [], [ordersData]);
-    const users: { status: string }[] = usersData?.data ?? [];
-    const summary = productsData?.data?.summary;
+  const orders: OrderSummary[] = useMemo(() => orderList.data?.data ?? [], [orderList.data]);
+  const members: { status: string }[] = users.data?.data ?? [];
+  const catalogue = products.data?.data?.summary;
+  const count = (status: string) => orders.filter((o) => o.orderStatus === status).length;
+  const orderValue = orders.reduce((sum, o) => sum + (o.orderStatus === "cancelled" ? 0 : o.totalAmount ?? 0), 0);
+  const waiting = tuitions.data?.data.counts;
 
-    const { orderValue, byStatus } = useMemo(() => {
-        const counts: Record<string, number> = {};
-        let value = 0;
-        for (const order of orders) {
-            counts[order.orderStatus] = (counts[order.orderStatus] ?? 0) + 1;
-            // Cancelled orders bring in nothing.
-            if (order.orderStatus !== "cancelled") value += order.totalAmount ?? 0;
-        }
-        return { orderValue: value, byStatus: counts };
-    }, [orders]);
+  // undefined: still loading. null: could not be read.
+  const tell = (query: { isError: boolean; isLoading: boolean }, n: number | undefined) => (query.isError ? null : query.isLoading ? undefined : n ?? 0);
+  const todo = [
+    { icon: ShoppingBag, label: "Orders to confirm", n: tell(orderList, count("pending")), to: "/admin/order-management?status=pending" },
+    { icon: BellRing, label: "Notices to check", n: tell(notices, notices.data?.data.counts.pending), to: "/admin/notices" },
+    { icon: Presentation, label: "Tuition posts to approve", n: tell(tuitions, waiting?.pending), to: "/admin/tuitions" },
+    { icon: UserCheck, label: "Tutors to approve", n: tell(tuitions, waiting?.tutors), to: "/admin/tuitions?status=tutors&sort=updatedAt" },
+    { icon: Flag, label: "Reported posts", n: tell(tuitions, waiting?.reported), to: "/admin/tuitions?status=reported&dir=desc" },
+  ];
 
-    const loadingValue = "…";
+  const figures = [
+    { label: "Order value", value: tell(orderList, 1) && money(orderValue), hint: "Without cancelled orders" },
+    { label: "Orders", value: tell(orderList, orders.length), hint: `${count("delivered")} delivered` },
+    { label: "Listings", value: tell(products, catalogue?.all), hint: `${catalogue?.published ?? 0} published` },
+    { label: "Users", value: tell(users, members.length), hint: `${members.filter((m) => m.status === "blocked").length} blocked` },
+  ];
+  const show = (value: string | number | null | undefined) => (value === null ? "—" : value ?? "…");
 
-    return (
-        <>
-            <PageHeader title="Overview" desc="How the marketplace is doing right now." />
+  return (
+    <>
+      <PageHeader title="Overview" />
 
-            <StatGrid>
-                <StatCard
-                    label="Order value"
-                    value={ordersLoading ? loadingValue : money(orderValue)}
-                    icon={Wallet}
-                    hint="All orders except cancelled"
-                />
-                <StatCard
-                    label="Orders"
-                    value={ordersLoading ? loadingValue : orders.length}
-                    icon={ShoppingBag}
-                    hint={`${byStatus.pending ?? 0} waiting for confirmation`}
-                />
-                <StatCard
-                    label="Listings"
-                    value={productsLoading ? loadingValue : summary?.all ?? 0}
-                    icon={BookOpen}
-                    hint={`${summary?.published ?? 0} published`}
-                />
-                <StatCard
-                    label="Users"
-                    value={usersLoading ? loadingValue : users.length}
-                    icon={Users}
-                    hint={`${users.filter((u) => u.status === "blocked").length} blocked`}
-                />
-            </StatGrid>
+      <div className="grid gap-6 xl:grid-cols-[22rem_minmax(0,1fr)]">
+        <Panel title="Waiting for you" flush>
+          <ul className="divide-y divide-stone-200">
+            {todo.map(({ icon: Icon, label, n, to }) => (
+              <li key={label}>
+                <Link to={to} className="flex min-h-14 items-center gap-3 px-4 transition-colors hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-400 sm:px-5">
+                  <Icon size={18} aria-hidden="true" className="flex-shrink-0 text-stone-600" />
+                  <span className={`flex-1 text-base ${n ? "font-semibold text-stone-900" : "text-stone-600"}`}>{label}</span>
+                  <span className={`tabular-nums ${n ? "rounded-full bg-amber-400 px-2.5 py-0.5 font-semibold text-stone-950" : "text-stone-600"}`}>{show(n)}</span>
+                  <ChevronRight size={16} aria-hidden="true" className="flex-shrink-0 text-stone-500" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+        {orderList.isError ? (
+          <Panel title="Orders over time" flush>
+            <ErrorState onRetry={orderList.refetch} />
+          </Panel>
+        ) : (
+          <OrdersChart orders={orders} />
+        )}
+      </div>
 
-            <div className="grid gap-6 lg:grid-cols-3 lg:items-start">
-                <Panel
-                    title="Latest orders"
-                    flush
-                    className="lg:col-span-2"
-                    action={<Link to="/admin/order-management" className={viewAll}>Manage orders</Link>}
-                >
-                    {ordersLoading ? (
-                        <LoadingRows />
-                    ) : orders.length === 0 ? (
-                        <EmptyState icon={ShoppingBag} title="No orders yet" desc="New orders will appear here as customers place them." />
-                    ) : (
-                        <ul className="divide-y divide-stone-100">
-                            {orders.slice(0, 6).map((order) => (
-                                <li key={order._id} className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
-                                    <div className="min-w-0">
-                                        <p className="truncate text-sm font-semibold text-stone-900">
-                                            {order.bought_by?.[0]?.name || order.email}
-                                        </p>
-                                        <p className="mt-0.5 truncate text-xs text-stone-500">
-                                            <span className="font-mono">{order.orderId}</span> · {formatDate(order.createdAt)} ·{" "}
-                                            {order.books?.length ?? 0} item{order.books?.length === 1 ? "" : "s"}
-                                        </p>
-                                    </div>
-                                    <div className="flex flex-shrink-0 flex-col items-end gap-1">
-                                        <span className="text-sm font-bold text-stone-900">{money(order.totalAmount)}</span>
-                                        <OrderStatusBadge status={order.orderStatus} />
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </Panel>
+      <dl className="my-6 grid grid-cols-2 rounded-2xl border border-stone-200 bg-white lg:grid-cols-4">
+        {figures.map((f, i) => (
+          <div key={f.label} className={`min-w-0 border-stone-200 p-4 sm:p-5 ${i % 2 ? "border-l" : ""} ${i > 1 ? "border-t lg:border-t-0" : ""} ${i ? "lg:border-l" : ""}`}>
+            <dt className="text-base text-stone-600">{f.label}</dt>
+            <dd className="mt-1 truncate font-display text-2xl font-bold tabular-nums text-stone-900">{show(f.value)}</dd>
+            <dd className="text-sm text-stone-600">{f.hint}</dd>
+          </div>
+        ))}
+      </dl>
 
-                <Panel title="Orders by status">
-                    {ordersLoading ? (
-                        <div className="h-40 animate-pulse rounded-xl bg-stone-100" />
-                    ) : orders.length === 0 ? (
-                        <p className="py-6 text-center text-sm text-stone-500">Nothing to show yet.</p>
-                    ) : (
-                        <ul className="space-y-4">
-                            {STATUSES.map((status) => {
-                                const count = byStatus[status] ?? 0;
-                                return (
-                                    <li key={status}>
-                                        <div className="mb-1.5 flex justify-between text-sm">
-                                            <span className="font-medium capitalize text-stone-700">{status}</span>
-                                            <span className="font-semibold text-stone-900">{count}</span>
-                                        </div>
-                                        <div className="h-2 overflow-hidden rounded-full bg-stone-100">
-                                            <div
-                                                className={`h-full rounded-full ${BAR_COLOR[status]}`}
-                                                style={{ width: `${(count / orders.length) * 100}%` }}
-                                            />
-                                        </div>
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    )}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
+        <Panel title="Latest orders" flush action={<Link to="/admin/order-management" className={link}>All orders</Link>}>
+          {orderList.isLoading ? (
+            <LoadingRows />
+          ) : orderList.isError ? (
+            <ErrorState onRetry={orderList.refetch} />
+          ) : orders.length === 0 ? (
+            <EmptyState icon={ShoppingBag} title="No orders yet" desc="New orders will appear here as customers place them." />
+          ) : (
+            <ul className="divide-y divide-stone-200">
+              {orders.slice(0, 6).map((o) => (
+                <li key={o._id} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
+                  <Stacked title={o.bought_by?.[0]?.name || o.email} sub={`${o.orderId}, ${formatDate(o.createdAt)}, ${o.books?.length ?? 0} item${o.books?.length === 1 ? "" : "s"}`} />
+                  <div className="flex flex-shrink-0 flex-col items-end gap-1 sm:flex-row-reverse sm:items-center sm:gap-4">
+                    <span className="w-20 text-right font-semibold tabular-nums text-stone-900">{money(o.totalAmount)}</span>
+                    <OrderStatusBadge status={o.orderStatus} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
 
-                    {(byStatus.pending ?? 0) > 0 && (
-                        <Link
-                            to="/admin/order-management"
-                            className="mt-5 flex items-center gap-2 rounded-xl bg-amber-50 px-3.5 py-3 text-sm font-semibold text-amber-800 transition hover:bg-amber-100"
-                        >
-                            <Clock size={16} aria-hidden="true" />
-                            {byStatus.pending} order{byStatus.pending === 1 ? "" : "s"} need confirming
-                        </Link>
-                    )}
-                </Panel>
-            </div>
-        </>
-    );
+        <Panel title="Orders by status" flush>
+          <ul className="divide-y divide-stone-200">
+            {STATUSES.map((s) => (
+              <li key={s}>
+                <Link to={`/admin/order-management?status=${s}`} className="grid min-h-14 grid-cols-[6rem_minmax(0,1fr)_2.5rem] items-center gap-3 px-4 transition-colors hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-400 sm:px-5">
+                  <span className="text-base text-stone-700">{plainStatus(s)}</span>
+                  <span aria-hidden="true" className="h-2 rounded-full bg-stone-100">
+                    <span className="block h-2 rounded-full bg-amber-600" style={{ width: `${orders.length ? (count(s) / orders.length) * 100 : 0}%` }} />
+                  </span>
+                  <span className="text-right font-semibold tabular-nums text-stone-900">{orderList.isLoading ? "…" : count(s)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      </div>
+    </>
+  );
 };
 
 export default AdminDashboard;

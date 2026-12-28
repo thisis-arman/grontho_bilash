@@ -1,6 +1,8 @@
+import { sortOf, TEXT_ORDER } from "../../utils/listSort";
 import httpStatus from "http-status";
 import { FilterQuery, Types } from "mongoose";
 import AppError from "../../errors/AppError";
+import { escapeRegex, pageMeta, pageParams } from "../../utils/content";
 import { cleanArea, IArea } from "../../utils/area";
 import { User } from "../user/user.model";
 import {
@@ -391,18 +393,31 @@ const report = async (userId: string, id: string, input: Pick<TTuitionReport, "r
 
 const PERSON = "name email contactNo status";
 
+const POST_SORT = { pay: "pay", daysPerWeek: "daysPerWeek", createdAt: "createdAt" };
+const TUTOR_SORT = { department: "department", experienceYears: "experienceYears", updatedAt: "updatedAt" };
+
+const matching = (query: Query, fields: string[]) => {
+  const q = typeof query.q === "string" ? query.q.trim().slice(0, 100) : "";
+  return q ? { $or: fields.map((f) => ({ [f]: { $regex: escapeRegex(q), $options: "i" } })) } : {};
+};
+
 const adminPosts = async (query: Query) => {
-  const page = pageOf(query);
+  const { page, limit, skip } = pageParams(query, PAGE, 100);
   const reported = await TuitionReportModel.distinct("post");
   const status = oneOf(["pending", "published", "rejected", "closed"] as const, query.status) ?? "pending";
-  const filter: FilterQuery<TTuitionPost> = query.status === "reported" ? { _id: { $in: reported }, status: { $ne: "rejected" } } : { status };
+  const classLevel = typeof query.classLevel === "string" && query.classLevel;
+  const filter: FilterQuery<TTuitionPost> = {
+    ...(query.status === "reported" ? { _id: { $in: reported }, status: { $ne: "rejected" } } : { status }),
+    ...(classLevel && { classLevel }),
+    ...matching(query, ["contactNo", "note", "area.district", "area.upazila"]),
+  };
   const [rows, total, grouped, reportedCount, tutorsWaiting] = await Promise.all([
     TuitionPostModel.find(filter)
       .select("+contactNo")
       .populate("poster", PERSON)
-      .sort({ createdAt: status === "pending" ? 1 : -1 })
-      .skip((page - 1) * PAGE)
-      .limit(PAGE)
+      .sort(sortOf(query, POST_SORT, { createdAt: status === "pending" ? 1 : -1, _id: -1 }))
+      .skip(skip)
+      .limit(limit)
       .lean(),
     TuitionPostModel.countDocuments(filter),
     TuitionPostModel.aggregate<{ _id: string; n: number }>([{ $group: { _id: "$status", n: { $sum: 1 } } }]),
@@ -413,7 +428,7 @@ const adminPosts = async (query: Query) => {
   return {
     data: rows.map((r) => ({ ...r, reports: reports.filter((x) => String(x.post) === String(r._id)) })),
     counts: { pending: 0, published: 0, rejected: 0, closed: 0, ...Object.fromEntries(grouped.map((g) => [g._id, g.n])), reported: reportedCount, tutors: tutorsWaiting },
-    meta: metaOf(total, page),
+    meta: pageMeta(total, page, limit),
   };
 };
 
@@ -431,14 +446,14 @@ const reviewPost = async (id: string, status: "published" | "rejected", rejectRe
 };
 
 const adminTutors = async (query: Query) => {
-  const page = pageOf(query);
+  const { page, limit, skip } = pageParams(query, PAGE, 100);
   const status = oneOf(["pending", "published", "rejected"] as const, query.status) ?? "pending";
-  const filter: FilterQuery<TTutorProfile> = { listed: true, status };
+  const filter: FilterQuery<TTutorProfile> = { listed: true, status, ...matching(query, ["contactNo", "department", "institution", "area.district", "area.upazila"]) };
   const [data, total] = await Promise.all([
-    TutorProfileModel.find(filter).select("+contactNo").populate("user", PERSON).sort({ updatedAt: 1 }).skip((page - 1) * PAGE).limit(PAGE).lean(),
+    TutorProfileModel.find(filter).select("+contactNo").populate("user", PERSON).sort(sortOf(query, TUTOR_SORT, { updatedAt: 1, _id: -1 })).collation(TEXT_ORDER).skip(skip).limit(limit).lean(),
     TutorProfileModel.countDocuments(filter),
   ]);
-  return { data, meta: metaOf(total, page) };
+  return { data, meta: pageMeta(total, page, limit) };
 };
 
 const reviewTutor = async (id: string, status: "published" | "rejected", rejectReason?: string) => {

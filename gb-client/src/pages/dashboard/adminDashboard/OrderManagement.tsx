@@ -1,5 +1,5 @@
 import { FormEvent, useMemo, useState } from "react";
-import { CheckCircle2, Clock, Eye, MessageCircle, ShoppingBag, Trash2, Wallet } from "lucide-react";
+import { Eye, MessageCircle, ShoppingBag, Trash2 } from "lucide-react";
 import { whatsappLinkTo } from "../../../components/WhatsAppButton";
 import { orderStatusLabel } from "../../../i18n/labels";
 import { toast } from "sonner";
@@ -8,31 +8,9 @@ import {
     useGetOrdersQuery,
     useUpdateOrderMutation,
 } from "../../../redux/features/order/orderApi";
-import {
-    btn,
-    ConfirmDialog,
-    DataList,
-    EmptyState,
-    errorMessage,
-    ErrorState,
-    Field,
-    formatDate,
-    inputClass,
-    LoadingRows,
-    Modal,
-    money,
-    OrderStatusBadge,
-    PageHeader,
-    Pagination,
-    Panel,
-    PaymentStatusBadge,
-    SearchInput,
-    SelectFilter,
-    StatCard,
-    StatGrid,
-    Toolbar,
-    usePaged,
-} from "../../../components/dashboard/ui";
+import { btn, ConfirmDialog, EmptyState, errorMessage, Field, formatDate, inputClass, Modal, money, OrderStatusBadge, PageHeader, Panel, PaymentStatusBadge, plainStatus } from "../../../components/dashboard/ui";
+import { DataTable, Stacked, StatusTabs, TableColumn, TableFilters } from "../../../components/dashboard/table";
+import { SortValue, timeOf, useSortedPage, useTableState, withinDays } from "../../../components/dashboard/useTableState";
 
 interface Order {
     _id: string;
@@ -58,15 +36,39 @@ interface Order {
 const ORDER_STATUSES = ["pending", "confirmed", "shipped", "delivered", "cancelled"];
 const PAYMENT_STATUSES = ["pending", "partially-paid", "paid", "failed"];
 
-const STATUS_OPTIONS = [
-    { value: "all", label: "All statuses" },
-    ...ORDER_STATUSES.map((status) => ({ value: status, label: status[0].toUpperCase() + status.slice(1) })),
+const FILTERS = [
+    {
+        key: "payment",
+        label: "Payment status",
+        options: [{ value: "", label: "Any payment" }, { value: "pending", label: "Not paid yet" }, ...PAYMENT_STATUSES.slice(1).map((value) => ({ value, label: plainStatus(value) }))],
+    },
+    {
+        key: "method",
+        label: "Payment method",
+        options: [{ value: "", label: "Any method" }, { value: "cod", label: "Cash on delivery" }, { value: "bkash", label: "bKash" }],
+    },
+    {
+        key: "days",
+        label: "Order date",
+        options: [{ value: "", label: "Any date" }, { value: "7", label: "Last 7 days" }, { value: "30", label: "Last 30 days" }, { value: "90", label: "Last 90 days" }],
+    },
 ];
 
 const buyerName = (order: Order) => order.bought_by?.[0]?.name || order.email;
 
+const itemsText = (order: Order) => `${order.books?.[0]?.bookTitle ?? ""}${order.books?.length > 1 ? ` and ${order.books.length - 1} more` : ""}`;
+
+const SORT: Record<string, (order: Order) => SortValue> = {
+    createdAt: (o) => timeOf(o.createdAt),
+    buyer: buyerName,
+    items: itemsText,
+    total: (o) => o.totalAmount,
+    payment: (o) => PAYMENT_STATUSES.indexOf(o.paymentStatus),
+    status: (o) => ORDER_STATUSES.indexOf(o.orderStatus),
+};
+
 const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
-    <div className="flex justify-between gap-4 py-1.5 text-sm">
+    <div className="flex justify-between gap-4 py-1.5 text-base">
         <dt className="flex-shrink-0 text-stone-500">{label}</dt>
         <dd className="min-w-0 break-words text-right font-medium text-stone-900">{children}</dd>
     </div>
@@ -77,8 +79,8 @@ const OrderManagement = () => {
     const [updateOrder, { isLoading: isUpdating }] = useUpdateOrderMutation();
     const [deleteOrder, { isLoading: isDeleting }] = useDeleteOrderMutation();
 
-    const [search, setSearch] = useState("");
-    const [status, setStatus] = useState("all");
+    const table = useTableState({ sort: "createdAt", filters: { status: "all", payment: "", method: "", days: "" } });
+    const { q, filters } = table;
     const [viewingId, setViewingId] = useState<string | null>(null);
     const [deleting, setDeleting] = useState<Order | null>(null);
 
@@ -86,24 +88,23 @@ const OrderManagement = () => {
     // Looked up from the live list so the dialog reflects a saved change.
     const viewing = orders.find((order) => order._id === viewingId) ?? null;
 
-    const filtered = useMemo(() => {
-        const term = search.trim().toLowerCase();
+    // Everything except the status tab, so each tab can show its count.
+    const matching = useMemo(() => {
+        const term = q.toLowerCase();
         return orders.filter(
             (order) =>
-                (status === "all" || order.orderStatus === status) &&
+                (!filters.payment || order.paymentStatus === filters.payment) &&
+                (!filters.method || order.paymentMethod === filters.method) &&
+                withinDays(order.createdAt, filters.days) &&
                 (!term ||
-                    order.orderId?.toLowerCase().includes(term) ||
-                    buyerName(order)?.toLowerCase().includes(term) ||
-                    order.email?.toLowerCase().includes(term) ||
-                    order.phoneNumber?.includes(term) ||
-                    order.books?.some((item) => item.bookTitle?.toLowerCase().includes(term)))
+                    [order.orderId, buyerName(order), order.recipientName, order.email, order.phoneNumber, ...(order.books ?? []).map((b) => b.bookTitle)].some((text) =>
+                        text?.toLowerCase().includes(term)
+                    ))
         );
-    }, [orders, search, status]);
-
-    const { page, setPage, pageCount, pageItems } = usePaged(filtered);
-
-    const active = orders.filter((order) => order.orderStatus !== "cancelled");
-    const orderValue = active.reduce((sum, order) => sum + (order.totalAmount ?? 0), 0);
+    }, [orders, q, filters.payment, filters.method, filters.days]);
+    const filtered = useMemo(() => (filters.status === "all" ? matching : matching.filter((o) => o.orderStatus === filters.status)), [matching, filters.status]);
+    const { page, pageRows } = useSortedPage(filtered, table, SORT);
+    const value = filtered.reduce((sum, order) => sum + (order.orderStatus === "cancelled" ? 0 : order.totalAmount ?? 0), 0);
 
     const handleUpdate = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -150,94 +151,82 @@ const OrderManagement = () => {
         </div>
     );
 
-    const buyerCell = (order: Order) => (
-        <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-stone-900">{buyerName(order)}</p>
-            <p className="truncate text-xs text-stone-500">{order.phoneNumber}</p>
-        </div>
-    );
+    const columns: TableColumn<Order>[] = [
+        {
+            header: "Order",
+            sort: "createdAt",
+            kind: "date",
+            cell: (o) => (
+                <button type="button" onClick={() => setViewingId(o._id)} className="rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
+                    <span className="block whitespace-nowrap text-base font-semibold text-stone-900 hover:underline">{o.orderId}</span>
+                    <span className="block whitespace-nowrap text-sm text-stone-600">{formatDate(o.createdAt)}</span>
+                </button>
+            ),
+        },
+        { header: "Buyer", sort: "buyer", cell: (o) => <Stacked title={buyerName(o)} sub={o.phoneNumber} className="max-w-[13rem]" /> },
+        { header: "Books", sort: "items", from: "2xl", cell: (o) => <p className="line-clamp-2 max-w-[18rem] break-words">{itemsText(o)}</p> },
+        { header: "Total", sort: "total", kind: "number", align: "right", cell: (o) => <span className="font-semibold tabular-nums text-stone-900">{money(o.totalAmount)}</span> },
+        { header: "Payment", sort: "payment", from: "xl", cell: (o) => <PaymentStatusBadge status={o.paymentStatus} /> },
+        { header: "Status", sort: "status", cell: (o) => <OrderStatusBadge status={o.orderStatus} /> },
+        { header: "Actions", align: "right", cell: actions },
+    ];
 
     return (
         <>
             <PageHeader title="Orders" desc="Confirm, ship and track every order." />
 
-            <StatGrid>
-                <StatCard label="Total orders" value={orders.length} icon={ShoppingBag} />
-                <StatCard label="Order value" value={money(orderValue)} icon={Wallet} hint="Excludes cancelled" />
-                <StatCard label="Pending" value={orders.filter((o) => o.orderStatus === "pending").length} icon={Clock} />
-                <StatCard label="Delivered" value={orders.filter((o) => o.orderStatus === "delivered").length} icon={CheckCircle2} />
-            </StatGrid>
-
-            <Toolbar>
-                <SearchInput value={search} onChange={setSearch} placeholder="Search by order ID, buyer, phone or book" />
-                <SelectFilter value={status} onChange={setStatus} options={STATUS_OPTIONS} label="Filter by order status" />
-            </Toolbar>
-
             <Panel flush>
-                {isLoading ? (
-                    <LoadingRows />
-                ) : isError ? (
-                    <ErrorState onRetry={refetch} />
-                ) : orders.length === 0 ? (
-                    <EmptyState icon={ShoppingBag} title="No orders yet" desc="New orders will appear here as customers place them." />
-                ) : filtered.length === 0 ? (
-                    <EmptyState icon={ShoppingBag} title="No matching orders" desc="Try a different search or status." />
-                ) : (
-                    <>
-                        <DataList
-                            rows={pageItems}
-                            rowKey={(order) => order._id}
-                            columns={[
-                                {
-                                    header: "Order",
-                                    cell: (order) => (
-                                        <>
-                                            <p className="font-mono text-xs font-semibold text-stone-900">{order.orderId}</p>
-                                            <p className="text-xs text-stone-500">{formatDate(order.createdAt)}</p>
-                                        </>
-                                    ),
-                                },
-                                { header: "Buyer", cell: buyerCell },
-                                {
-                                    header: "Items",
-                                    cell: (order) => (
-                                        <p className="max-w-[14rem] truncate text-sm text-stone-700">
-                                            {order.books?.[0]?.bookTitle}
-                                            {order.books?.length > 1 && ` +${order.books.length - 1}`}
-                                        </p>
-                                    ),
-                                },
-                                { header: "Total", cell: (order) => <span className="font-bold text-stone-900">{money(order.totalAmount)}</span> },
-                                { header: "Payment", cell: (order) => <PaymentStatusBadge status={order.paymentStatus} /> },
-                                { header: "Status", cell: (order) => <OrderStatusBadge status={order.orderStatus} /> },
-                                { header: "Actions", align: "right", cell: actions },
-                            ]}
-                            renderCard={(order) => (
-                                <div className="space-y-3">
-                                    <div className="flex items-start justify-between gap-3">
-                                        {buyerCell(order)}
-                                        <span className="flex-shrink-0 font-bold text-stone-900">{money(order.totalAmount)}</span>
-                                    </div>
-                                    <p className="truncate text-sm text-stone-700">
-                                        {order.books?.[0]?.bookTitle}
-                                        {order.books?.length > 1 && ` +${order.books.length - 1}`}
-                                    </p>
-                                    <div className="flex items-center justify-between gap-2">
-                                        <div className="flex flex-wrap gap-1.5">
-                                            <OrderStatusBadge status={order.orderStatus} />
-                                            <PaymentStatusBadge status={order.paymentStatus} />
-                                        </div>
-                                        {actions(order)}
-                                    </div>
-                                    <p className="text-xs text-stone-500">
-                                        <span className="font-mono">{order.orderId}</span> · {formatDate(order.createdAt)}
-                                    </p>
-                                </div>
-                            )}
-                        />
-                        <Pagination page={page} pageCount={pageCount} onChange={setPage} />
-                    </>
+                <StatusTabs
+                    label="Order status"
+                    value={filters.status}
+                    onChange={(status) => table.set({ status })}
+                    tabs={[
+                        { value: "all", label: "All", count: matching.length },
+                        ...ORDER_STATUSES.map((s) => ({ value: s, label: plainStatus(s), count: matching.filter((o) => o.orderStatus === s).length })),
+                    ]}
+                />
+                <TableFilters state={table} search="Order ID, buyer, phone or book" filters={FILTERS} />
+                {filtered.length > 0 && (
+                    <p className="border-b border-stone-200 px-4 py-2.5 text-base text-stone-600 sm:px-5">
+                        Worth <span className="font-semibold tabular-nums text-stone-900">{money(value)}</span>, cancelled orders left out
+                    </p>
                 )}
+                <DataTable
+                    label="Orders"
+                    state={table}
+                    rows={pageRows}
+                    total={filtered.length}
+                    page={page}
+                    columns={columns}
+                    rowKey={(o) => o._id}
+                    loading={isLoading}
+                    error={isError}
+                    onRetry={refetch}
+                    empty={
+                        orders.length ? (
+                            <EmptyState icon={ShoppingBag} title="No matching orders" desc="Try another status, search or filter." />
+                        ) : (
+                            <EmptyState icon={ShoppingBag} title="No orders yet" desc="New orders will appear here as customers place them." />
+                        )
+                    }
+                    card={(o) => (
+                        <div className="space-y-2">
+                            <div className="flex items-start justify-between gap-3">
+                                <Stacked title={buyerName(o)} sub={o.phoneNumber} />
+                                <span className="flex-shrink-0 font-semibold tabular-nums text-stone-900">{money(o.totalAmount)}</span>
+                            </div>
+                            <p className="line-clamp-2 break-words text-base text-stone-700">{itemsText(o)}</p>
+                            <p className="text-sm text-stone-600">{o.orderId}, {formatDate(o.createdAt)}</p>
+                            <div className="flex items-center justify-between gap-2">
+                                <div className="flex flex-wrap gap-1.5">
+                                    <OrderStatusBadge status={o.orderStatus} />
+                                    <PaymentStatusBadge status={o.paymentStatus} />
+                                </div>
+                                {actions(o)}
+                            </div>
+                        </div>
+                    )}
+                />
             </Panel>
 
             <Modal open={!!viewing} onClose={() => setViewingId(null)} title={viewing ? `Order ${viewing.orderId}` : "Order"} wide>
@@ -258,7 +247,7 @@ const OrderManagement = () => {
 
                         <div className="grid gap-6 sm:grid-cols-2">
                             <dl>
-                                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-500">Delivery</p>
+                                <p className="mb-1 font-semibold text-stone-900">Delivery</p>
                                 <Row label="Buyer">{buyerName(viewing)}</Row>
                                 {viewing.recipientName && <Row label="Deliver to">{viewing.recipientName}</Row>}
                                 <Row label="Phone">
@@ -275,7 +264,7 @@ const OrderManagement = () => {
                                             href={link}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#25D366] px-3 text-xs font-semibold text-[#073b1c] hover:bg-[#1ebe5a]"
+                                            className="my-1.5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#25D366] px-4 text-base font-semibold text-[#073b1c] hover:bg-[#1ebe5a]"
                                         >
                                             <MessageCircle size={14} aria-hidden="true" /> Message buyer on WhatsApp
                                         </a>
@@ -291,7 +280,7 @@ const OrderManagement = () => {
                                 {viewing.comment && <Row label="Note">{viewing.comment}</Row>}
                             </dl>
                             <dl>
-                                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-stone-500">Payment</p>
+                                <p className="mb-1 font-semibold text-stone-900">Payment</p>
                                 <Row label="Method">{viewing.paymentMethod === "bkash" ? "bKash" : "Cash on delivery"}</Row>
                                 {viewing.transactionId && viewing.transactionId !== "N/A" && (
                                     <Row label="Transaction ID"><span className="font-mono">{viewing.transactionId}</span></Row>
@@ -315,16 +304,16 @@ const OrderManagement = () => {
                             >
                                 <div className="grid gap-4 sm:grid-cols-2">
                                     <Field label="Order status">
-                                        <select name="orderStatus" defaultValue={viewing.orderStatus} className={`${inputClass} cursor-pointer capitalize`}>
+                                        <select name="orderStatus" defaultValue={viewing.orderStatus} className={`${inputClass} cursor-pointer`}>
                                             {ORDER_STATUSES.map((value) => (
-                                                <option key={value} value={value}>{value}</option>
+                                                <option key={value} value={value}>{plainStatus(value)}</option>
                                             ))}
                                         </select>
                                     </Field>
                                     <Field label="Payment status">
-                                        <select name="paymentStatus" defaultValue={viewing.paymentStatus} className={`${inputClass} cursor-pointer capitalize`}>
+                                        <select name="paymentStatus" defaultValue={viewing.paymentStatus} className={`${inputClass} cursor-pointer`}>
                                             {PAYMENT_STATUSES.map((value) => (
-                                                <option key={value} value={value}>{value.replace("-", " ")}</option>
+                                                <option key={value} value={value}>{value === "pending" ? "Not paid yet" : plainStatus(value)}</option>
                                             ))}
                                         </select>
                                     </Field>

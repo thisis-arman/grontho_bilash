@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useState } from 'react';
+import { DashLang } from '../dashboard/lang';
 import Loader from '../ui/Loader';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, Home, LogOut, Menu, X } from 'lucide-react';
@@ -14,6 +15,11 @@ const LOGO = '/logo-96.png';
 // How many destinations fit in the phone tab bar next to "More".
 const TAB_BAR_ITEMS = 4;
 
+const TEXT = {
+  en: { area: 'Admin', nav: 'Dashboard', other: 'My account', home: 'Go to the site', logout: 'Log out', open: 'Open menu', close: 'Close menu', quick: 'Quick links', more: 'More', you: 'You' },
+  bn: { area: 'আমার অ্যাকাউন্ট', nav: 'ড্যাশবোর্ড', other: 'অ্যাডমিন প্যানেল', home: 'হোমে যাও', logout: 'লগআউট', open: 'মেনু খোলো', close: 'মেনু বন্ধ করো', quick: 'দ্রুত যাও', more: 'আরও', you: 'তুমি' },
+};
+
 const sideLink = ({ isActive }: { isActive: boolean }) =>
   `flex items-center gap-3 rounded-xl min-h-11 px-3 py-2.5 text-base font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
     isActive ? 'bg-amber-400 text-stone-950' : 'text-stone-300 hover:bg-white/10 hover:text-white'
@@ -28,14 +34,17 @@ const Dashboard = () => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  usePageMeta(pathname.startsWith('/admin') ? 'অ্যাডমিন ড্যাশবোর্ড' : 'আমার অ্যাকাউন্ট', undefined, undefined, { noindex: true });
+  usePageMeta(pathname.startsWith('/admin') ? 'Admin dashboard' : 'আমার অ্যাকাউন্ট', undefined, undefined, { noindex: true });
 
   // The section comes from the URL, not the role: an admin can also use the
   // seller pages under /user.
   const isAdminArea = pathname.startsWith('/admin');
+  const lang = isAdminArea ? 'en' : 'bn';
+  const t = TEXT[lang];
   const isAdmin = user?.role !== 'user';
   const prefix = isAdminArea ? '/admin' : '/user';
   const navPaths = isAdminArea ? adminPaths : userPaths;
+  const tabItems = isAdminArea ? navPaths.filter((item) => item.inTabBar) : navPaths.slice(0, TAB_BAR_ITEMS);
 
   useEffect(() => setDrawerOpen(false), [pathname]);
 
@@ -47,15 +56,20 @@ const Dashboard = () => {
   // Shared by the desktop sidebar and the phone drawer.
   const navigation = (
     <>
-      <nav aria-label="ড্যাশবোর্ড" className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+      <nav aria-label={t.nav} className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
         <p className="px-3 pb-2 text-base font-semibold text-stone-400">
-          {isAdminArea ? 'অ্যাডমিন' : 'আমার অ্যাকাউন্ট'}
+          {t.area}
         </p>
-        {navPaths.map((item) => (
-          <NavLink key={item.path} to={`${prefix}/${item.path}`} className={sideLink}>
-            {item.icon}
-            {item.name}
-          </NavLink>
+        {navPaths.map((item, i) => (
+          <div key={item.path}>
+            {item.group && item.group !== navPaths[i - 1]?.group && (
+              <p className="px-3 pb-1 pt-5 text-sm font-semibold text-stone-400">{item.group}</p>
+            )}
+            <NavLink to={`${prefix}/${item.path}`} className={sideLink}>
+              {item.icon}
+              {item.name}
+            </NavLink>
+          </div>
         ))}
       </nav>
 
@@ -63,16 +77,16 @@ const Dashboard = () => {
         {isAdmin && (
           <Link to={isAdminArea ? '/user/dashboard' : '/admin/dashboard'} className={quietLink}>
             <ArrowLeftRight size={18} aria-hidden="true" />
-            {isAdminArea ? 'নিজের অ্যাকাউন্ট' : 'অ্যাডমিন প্যানেল'}
+            {t.other}
           </Link>
         )}
         <Link to="/" className={quietLink}>
           <Home size={18} aria-hidden="true" />
-          হোমে যাও
+          {t.home}
         </Link>
         <button type="button" onClick={handleLogout} className={`${quietLink} hover:!bg-red-500/15 hover:!text-red-300`}>
           <LogOut size={18} aria-hidden="true" />
-          লগআউট
+          {t.logout}
         </button>
 
         <div className="mt-2 flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2.5">
@@ -80,7 +94,7 @@ const Dashboard = () => {
             {user?.name?.charAt(0)?.toUpperCase() || 'U'}
           </span>
           <span className="min-w-0">
-            <span className="block truncate text-base font-semibold text-white">{user?.name || 'তুমি'}</span>
+            <span className="block truncate text-base font-semibold text-white">{user?.name || t.you}</span>
             <span className="block truncate text-sm text-stone-300">{user?.email}</span>
           </span>
         </div>
@@ -98,6 +112,7 @@ const Dashboard = () => {
   );
 
   return (
+    <DashLang.Provider value={lang}>
     <div className="min-h-screen bg-stone-50 font-sans text-stone-900">
       {/* Desktop sidebar */}
       <aside className="scheme-fixed fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-white/10 bg-stone-950 lg:flex">
@@ -116,7 +131,7 @@ const Dashboard = () => {
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
-          aria-label="মেনু খোলো"
+          aria-label={t.open}
           aria-expanded={drawerOpen}
           className="flex h-11 w-11 items-center justify-center rounded-lg text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
         >
@@ -146,7 +161,7 @@ const Dashboard = () => {
             <button
               type="button"
               onClick={() => setDrawerOpen(false)}
-              aria-label="মেনু বন্ধ করো"
+              aria-label={t.close}
               className="flex h-11 w-11 items-center justify-center rounded-lg text-white transition-colors hover:bg-white/10"
             >
               <X size={22} aria-hidden="true" />
@@ -157,7 +172,7 @@ const Dashboard = () => {
       </div>
 
       <main className="pb-24 lg:pb-10 lg:pl-64">
-        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <div className={`mx-auto ${isAdminArea ? 'max-w-screen-2xl' : 'max-w-6xl'} px-4 py-6 sm:px-6 lg:px-8 lg:py-8`}>
           {/* Pages are lazy-loaded; keep the shell on screen while one arrives. */}
           <Suspense
             fallback={<Loader size="section" delay={200} />}
@@ -169,11 +184,11 @@ const Dashboard = () => {
 
       {/* Phone / tablet tab bar */}
       <nav
-        aria-label="দ্রুত যাও"
+        aria-label={t.quick}
         className="fixed inset-x-0 bottom-0 z-40 flex border-t border-stone-200 bg-white lg:hidden"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        {navPaths.slice(0, TAB_BAR_ITEMS).map((item) => (
+        {tabItems.map((item) => (
           <NavLink
             key={item.path}
             to={`${prefix}/${item.path}`}
@@ -193,10 +208,11 @@ const Dashboard = () => {
           className="flex min-h-[56px] min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-[13px] font-semibold text-stone-600"
         >
           <Menu size={18} aria-hidden="true" />
-          আরও
+          {t.more}
         </button>
       </nav>
     </div>
+    </DashLang.Provider>
   );
 };
 

@@ -7,6 +7,7 @@ import {
   useImportPracticeSetsMutation,
 } from "../../../../redux/features/content/contentApi";
 import { btn, errorMessage } from "../../../../components/dashboard/ui";
+import { EXAM_LEVEL_LABELS } from "../../../../i18n/labels";
 import ContentAdminList from "./ContentAdminList";
 
 // Adds the team-written BCS preliminary practice sets as drafts to review.
@@ -46,10 +47,11 @@ const SuggestionAdmin = () => (
     useList={useGetAdminSuggestionsQuery}
     useDelete={useDeleteSuggestionMutation}
     extraAction={<ImportPractice />}
+    groupBy={{ key: "level", label: "Level", values: Object.keys(EXAM_LEVEL_LABELS) }}
     subtitle={(item) =>
       [item.level, item.subjectCode || item.subject, `${item.attachments.length} file${item.attachments.length === 1 ? "" : "s"}`]
         .filter(Boolean)
-        .join(" · ")
+        .join(", ")
     }
   />
 );
