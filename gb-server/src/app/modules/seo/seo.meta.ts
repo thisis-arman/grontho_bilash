@@ -1,3 +1,4 @@
+import { districtBn } from "../../utils/area";
 import { escapeHtml } from "../../utils/mailer";
 
 // Title, description and link preview of the pages that come from the
@@ -83,6 +84,15 @@ export const bookListMeta = (l: BookList): PageMeta => ({
   description: `${[l.institution, l.program, l.department, l.academicYear].filter(Boolean).join(", ")}: কোন ${(l.books?.length ?? 0).toLocaleString("bn-BD")}টি বই লাগবে তার তালিকা, পুরনো কপির দামসহ। ${l.description ?? ""}`,
   path: `/booklists/${l.slug}`,
   image: card("booklists"),
+  type: "website",
+});
+
+type BookRequest = { _id: unknown; title: string; author: string; maxPrice: number; people: number; area: { district: string } };
+export const bookRequestMeta = (r: BookRequest): PageMeta => ({
+  title: `বই চাই: ${r.title}`,
+  description: `${r.author ? `${r.author}। ` : ""}${districtBn(r.area.district)}, ৳${r.maxPrice.toLocaleString("bn-BD")} পর্যন্ত, ${r.people.toLocaleString("bn-BD")} জনের লাগবে। বইটা তোমার কাছে থাকলে পোস্ট করো।`,
+  path: `/book-requests/${r._id}`,
+  image: card("book-requests"),
   type: "website",
 });
 

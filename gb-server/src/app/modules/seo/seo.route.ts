@@ -10,7 +10,8 @@ import { noticeService, openJobs } from "../notice/notice.service";
 import { blogService } from "../blogs/blog.service";
 import { blogPageHtml, getShell, renderMarkdown } from "../blogs/blog.page";
 import { escapeHtml } from "../../utils/mailer";
-import { bookListMeta, courseMeta, departmentMeta, jobMeta, PageMeta, productMeta, SITE_URL, suggestionMeta, withMeta } from "./seo.meta";
+import { bookRequestService } from "../bookRequest/bookRequest.service";
+import { bookListMeta, bookRequestMeta, courseMeta, departmentMeta, jobMeta, PageMeta, productMeta, SITE_URL, suggestionMeta, withMeta } from "./seo.meta";
 
 const router = Router();
 
@@ -21,6 +22,7 @@ const STATIC_PAGES: [string, string][] = [
   ["/jobs", "0.8"],
   ["/tuitions", "0.8"],
   ["/books", "0.9"],
+  ["/book-requests", "0.7"],
   ["/suggestions", "0.8"],
   ["/chapters/hsc-ict", "0.8"],
   ["/questions", "0.8"],
@@ -151,6 +153,13 @@ const findMeta = async (section: string, slug: string, code: string, year: numbe
     });
     return job && jobMeta(job);
   }
+  if (section === "book-requests") {
+    const request = await bookRequestService.getOne(slug).catch((error) => {
+      if (error?.statusCode === 404) return null;
+      throw error;
+    });
+    return request && bookRequestMeta(request);
+  }
   const live = { slug, isDeleted: false, status: "published" };
   if (section === "products") {
     const product = await ProductModel.findOne({ slug, isDeleted: false, isPublished: true }).lean();
@@ -171,7 +180,7 @@ const findMeta = async (section: string, slug: string, code: string, year: numbe
 };
 
 router.get(
-  "/page/:section(products|suggestions|questions|booklists|courses|jobs)/:slug/:code?",
+  "/page/:section(products|suggestions|questions|booklists|courses|jobs|book-requests)/:slug/:code?",
   catchAsync(async (req, res) => {
     const slug = String(req.params.slug).toLowerCase().slice(0, 200);
     const shell = await getShell();

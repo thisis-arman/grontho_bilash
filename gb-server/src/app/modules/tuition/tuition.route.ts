@@ -4,6 +4,7 @@ import { z } from "zod";
 import { Auth } from "../../middlewares/auth";
 import validateRequest from "../../middlewares/validateRequest";
 import catchAsync from "../../utils/catchAsync";
+import { asciiDigits, CONTACT_MESSAGE, noContact } from "../../utils/publicText";
 import sendResponse from "../../utils/sendResponse";
 import { USER_ROLE } from "../user/user.interface";
 import { REPORT_REASONS, TUITION_CLASSES, TUITION_MODES, TUITION_SUBJECTS, TUITION_TIMES, TUTOR_PREFERENCES } from "./tuition.model";
@@ -25,21 +26,14 @@ const writeLimiter = rateLimit({
 
 // ── Checks ───────────────────────────────────────────────────────────────
 
-const asciiDigits = (value: string) => value.replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)));
-
 // Saved as 01XXXXXXXXX, however it was typed.
 const phone = z
   .string()
   .transform((v) => asciiDigits(v).replace(/[^\d]/g, "").replace(/^88(?=01)/, ""))
   .refine((v) => /^01[3-9]\d{8}$/.test(v), "সঠিক মোবাইল নম্বর দাও, যেমন 01712345678");
 
-// Public text must not carry a phone number, email or link: that would go
-// around the rule that numbers are shared only after a tutor is chosen.
-const noContact = (value: string) => {
-  const digits = asciiDigits(value);
-  return !/(\d[\s().+-]*){9,}/.test(digits) && !/@|https?:|www\.|\.(com|me|net|org|bd)\b/i.test(value);
-};
-const CONTACT_MESSAGE = "এখানে ফোন নম্বর, ইমেইল বা লিংক লেখা যাবে না।";
+// Public text never carries contact details: numbers are shared only after a
+// tutor is chosen.
 const text = (max: number) => z.string().trim().max(max, "লেখাটা একটু ছোট করো").refine(noContact, CONTACT_MESSAGE);
 const required = (max: number, message: string) => z.string().trim().min(2, message).max(max, "লেখাটা একটু ছোট করো").refine(noContact, CONTACT_MESSAGE);
 const area = z.object({ district: z.string().max(40), upazila: z.string().max(60).optional() });

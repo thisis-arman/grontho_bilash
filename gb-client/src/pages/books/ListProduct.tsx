@@ -1,5 +1,5 @@
 import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -12,6 +12,7 @@ import DigitalFileInput, { type DigitalFile } from "../../components/digital/Dig
 import AreaSelects from "../../components/AreaSelects";
 import { errorMessage } from "../../components/dashboard/ui";
 import { chip, focus, inputClass } from "../../components/ui/page";
+import { useGetBookRequestQuery } from "../../redux/features/bookRequest/bookRequestApi";
 import { useCreateProductMutation } from "../../redux/features/book/bookApi";
 import { Area, districtBn, upazilaBn, useMyArea } from "../../utils/area";
 import { bnNumber, categoryLabel, conditionLabel, taka } from "../../i18n/labels";
@@ -129,11 +130,17 @@ const ListProduct = () => {
   const home = useMyArea();
   const [createProduct, { isLoading: posting }] = useCreateProductMutation();
 
+  // Came from a "বই চাই" post: this listing answers it.
+  const [params, setParams] = useSearchParams();
+  const requestId = params.get("request") ?? "";
+  const { data: requestData } = useGetBookRequestQuery(requestId, { skip: !requestId });
+  const wanted = requestId ? requestData?.data : undefined;
+
   const [form, setForm] = useState<Form>(readDraft);
   const [step, setStep] = useState(0);
   const [tried, setTried] = useState(false);
   const [uploading, setUploading] = useState(0);
-  const [posted, setPosted] = useState<{ title: string; slug?: string } | null>(null);
+  const [posted, setPosted] = useState<{ title: string; slug?: string; told?: number } | null>(null);
   const top = useRef<HTMLHeadingElement>(null);
 
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
@@ -151,6 +158,11 @@ const ListProduct = () => {
       // Private mode: the draft just isn't kept across reloads.
     }
   }, [form]);
+
+  // Fills in the name they asked for, but never over a half-written post.
+  useEffect(() => {
+    if (wanted) setForm((f) => (f.title.trim() || f.images.length ? f : { ...f, title: wanted.title }));
+  }, [wanted]);
 
   /* ── What is still missing, per step ─────────────────────────────────── */
 
@@ -240,6 +252,7 @@ const ListProduct = () => {
     const { academic } = form;
     const title = form.title.trim();
     const payload = {
+      ...(wanted?.open && { requestId: wanted._id }),
       title,
       description: form.description.trim(),
       productType: form.productType,
@@ -287,7 +300,9 @@ const ListProduct = () => {
 
     try {
       const response = await createProduct(payload).unwrap();
-      setPosted({ title, slug: response?.data?.slug });
+      setPosted({ title, slug: response?.data?.slug, told: wanted?.open ? wanted.people : 0 });
+      // The next book is a new one, not another answer to the same post.
+      if (requestId) setParams({}, { replace: true });
       // Someone clearing a shelf posts several books from the same place.
       setForm({ ...EMPTY, area: form.area, village: form.village, isContactHidden: form.isContactHidden });
       goTo(0);
@@ -311,6 +326,7 @@ const ListProduct = () => {
         <p className="mt-3 text-base leading-relaxed text-stone-700">
           “{posted.title}” এখন সবাই দেখতে পাচ্ছে। অর্ডার এলে “আমার বিক্রি” পেজে পাবে।
         </p>
+        {!!posted.told && <p className="mt-2 text-base leading-relaxed text-stone-700">যে {bnNumber(posted.told)} জন বইটা চেয়েছিল, তাদের জানিয়ে দিচ্ছি।</p>}
         <div className="mt-6 flex flex-wrap gap-3">
           <button type="button" onClick={() => setPosted(null)} className={primary}>আরেকটা বই দাও</button>
           {posted.slug && <Link to={`/products/${posted.slug}`} className={secondary}>বইটা দেখো</Link>}
@@ -357,6 +373,16 @@ const ListProduct = () => {
     <div className="mx-auto max-w-3xl">
       <h1 className="font-display text-3xl font-bold text-stone-900">বই বিক্রি করো</h1>
       <p className="mt-2 text-base text-stone-600">পোস্ট করতে টাকা লাগে না।</p>
+
+      {wanted?.open && (
+        <div className="mt-5 rounded-2xl border border-stone-300 bg-white p-4 sm:p-5">
+          <p className="break-words text-base font-semibold text-stone-900">“{wanted.title}” {bnNumber(wanted.people)} জনের লাগবে</p>
+          <p className="mt-1 text-base text-stone-700">{taka(wanted.maxPrice)} পর্যন্ত দিতে চায়, {districtBn(wanted.area.district)} থেকে। পোস্ট করলেই তাদের জানাব।</p>
+          {form.title.trim() !== wanted.title && (
+            <button type="button" onClick={() => set({ title: wanted.title })} className={plainButton}>এই নামটা বসাও</button>
+          )}
+        </div>
+      )}
 
       <ol className="mt-6 grid grid-cols-3 gap-2" aria-label="ধাপ">
         {STEPS.map((name, i) => (

@@ -7,6 +7,7 @@ import { ProductModel } from "../book/product.model";
 import { FOR_SALE, PRODUCT_SEARCH_FIELDS } from "../search/search.service";
 import { User } from "../user/user.model";
 import { BoardModel } from "../board/board.model";
+import { bookRequestService } from "../bookRequest/bookRequest.service";
 import { BookAlertModel } from "./alert.model";
 
 const SITE_URL = "https://www.gronthobilash.com";
@@ -60,6 +61,7 @@ type ListingLike = {
   _id: unknown;
   title: string;
   slug: string;
+  seller?: unknown;
   category?: string;
   isPublished?: boolean;
   isDeleted?: boolean;
@@ -69,7 +71,8 @@ type ListingLike = {
 
 const alertEmail = (query: string, product: ListingLike) => {
   const url = `${SITE_URL}/products/${encodeURIComponent(product.slug)}`;
-  const price = product.price?.discountPrice || product.price?.basePrice;
+  // What the buyer pays. discountPrice is the earlier, higher price.
+  const price = product.price?.basePrice;
   return {
     subject: `তোমার খোঁজা বই পাওয়া গেছে: ${product.title}`,
     text: `তুমি "${query}" খুঁজছিলে। গ্রন্থবিলাসে এখন "${product.title}" পাওয়া যাচ্ছে${price ? ` (৳${price})` : ""}। দেখো: ${url}`,
@@ -85,25 +88,32 @@ const alertEmail = (query: string, product: ListingLike) => {
   };
 };
 
-// Called when a listing becomes visible in the shop. Never throws: a
+// Called when a listing becomes visible in the shop: tells everyone who saved
+// a search for it or asked for it on the "বই চাই" board. `requestId` is the
+// post the seller is answering, if they came from one. Never throws: a
 // listing must not fail because a notification did.
-const notifyForListing = async (product: ListingLike | null | undefined) => {
+const notifyForListing = async (product: ListingLike | null | undefined, requestId?: string) => {
   try {
     if (!product || product.isDeleted || !product.isPublished) return 0;
     const text = [product.title, product.bookMetadata?.author, product.category].filter(Boolean).join(" ");
 
     const open = await BookAlertModel.find({ status: "open" }).select("user query").limit(5000).lean();
-    const matched = open.filter((alert) => textMatches(alert.query, text));
+    const alerts = open.filter((alert) => textMatches(alert.query, text));
+    if (alerts.length) {
+      await BookAlertModel.updateMany(
+        { _id: { $in: alerts.map((a) => a._id) }, status: "open" },
+        { $set: { status: "notified", notifiedAt: new Date(), matchedProduct: { title: product.title, slug: product.slug } } }
+      );
+    }
+    // One email each, however many ways a person asked. The seller gets none.
+    const wanted = new Map([...alerts, ...(await bookRequestService.matchListing(product, text, requestId))].map((a) => [String(a.user), a]));
+    wanted.delete(String(product.seller));
+    const matched = [...wanted.values()];
     if (!matched.length) return 0;
-
-    await BookAlertModel.updateMany(
-      { _id: { $in: matched.map((a) => a._id) }, status: "open" },
-      { $set: { status: "notified", notifiedAt: new Date(), matchedProduct: { title: product.title, slug: product.slug } } }
-    );
 
     // Students who switched these emails off still see the book in their list.
     const quiet = await BoardModel.distinct("user", { user: { $in: matched.map((a) => a.user) }, $or: [{ emailOn: false }, { "alerts.books": false }] });
-    const users = await User.find({ _id: { $in: matched.map((a) => a.user), $nin: quiet }, isDeleted: false })
+    const users = await User.find({ _id: { $in: matched.map((a) => a.user), $nin: quiet }, isDeleted: false, status: { $ne: "blocked" } })
       .select("email")
       .lean<{ _id: Types.ObjectId; email: string }[]>();
     const emailOf = new Map(users.map((u) => [String(u._id), u.email]));

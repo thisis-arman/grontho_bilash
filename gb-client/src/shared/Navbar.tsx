@@ -6,7 +6,7 @@ import { ShoppingCart, LogOut, LogIn, User } from "lucide-react";
 
 import { Navbar, NavBody, NavItems, NavbarButton } from "../components/ui/resizable-navbar";
 import { MobileNav } from "./MobileNav";
-import { BOOKS, JOBS, STUDY, TUITIONS, type MenuLink } from "./menu";
+import { BOOKS, JOBS, STUDY, TUITIONS, WANTED, type MenuLink } from "./menu";
 
 import { signOut, selectCurrentUser, TUser } from "../redux/features/auth/authSlice";
 import { useAppDispatch, useAppSelector } from "../redux/hooks";
@@ -23,6 +23,7 @@ const [notices, ...otherStudy] = STUDY;
 const publicNav = [
   { name: "হোম", link: "/" },
   { name: BOOKS.name, link: BOOKS.link },
+  { name: WANTED.name, link: WANTED.link },
   { name: TUITIONS.name, link: TUITIONS.link },
   { name: "পড়াশোনা", link: "/booklists", children: [notices, JOBS, ...otherStudy].map(withIcon) },
   {

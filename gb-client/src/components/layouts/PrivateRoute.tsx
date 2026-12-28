@@ -11,7 +11,7 @@ const PrivateRoute = ({ children, roles }: { children: ReactNode; roles?: string
     const location = useLocation();
 
     // Remember where the visitor was heading so Login can send them back.
-    const toLogin = <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    const toLogin = <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
 
     if (!token) {
         return toLogin;

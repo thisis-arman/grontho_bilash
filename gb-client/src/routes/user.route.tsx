@@ -7,7 +7,8 @@ import {
   UserCircle,
   BellRing,
   Library,
-  Presentation
+  Presentation,
+  BookPlus
 } from "lucide-react";
 import { lazy } from "react";
 import type { DashboardPath } from "./admin.route";
@@ -22,6 +23,7 @@ const ProfilePage = lazy(() => import("../pages/dashboard/ProfilePage"));
 const ListProduct = lazy(() => import("../pages/books/ListProduct"));
 const MyAlerts = lazy(() => import("../pages/dashboard/userDashboard/MyAlerts"));
 const MyTuitions = lazy(() => import("../pages/tuitions/MyTuitions"));
+const MyRequests = lazy(() => import("../pages/bookRequests/MyRequests"));
 const MyLibrary = lazy(() => import("../pages/library/MyLibrary"));
 
 // The first four entries are the ones shown in the phone tab bar.
@@ -74,6 +76,13 @@ export const userPaths: DashboardPath[] = [
         path: "tuitions",
         icon: <Presentation size={18} />,
         element: <MyTuitions />,
+    },
+    {
+        name: "আমার চাওয়া বই",
+        shortName: "বই চাই",
+        path: "book-requests",
+        icon: <BookPlus size={18} />,
+        element: <MyRequests />,
     },
     {
         name: "যে বই খুঁজছি",

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import "@testing-library/jest-dom";
 import ListProduct from "./ListProduct";
@@ -9,6 +9,11 @@ const create = vi.fn();
 vi.mock("../../redux/hooks", () => ({ useAppSelector: vi.fn(() => "token") }));
 vi.mock("../../redux/features/book/bookApi", () => ({ useCreateProductMutation: vi.fn(() => [create, { isLoading: false }]) }));
 vi.mock("../../redux/features/content/contentApi", () => ({ useGetUploadSignatureMutation: vi.fn(() => [vi.fn(), { isLoading: false }]) }));
+vi.mock("../../redux/features/bookRequest/bookRequestApi", () => ({
+  useGetBookRequestQuery: vi.fn((id: string) => ({
+    data: id ? { data: { _id: id, title: "Higher Math 2nd Paper", author: "", maxPrice: 250, people: 3, area: { district: "Chattogram" }, open: true } } : undefined,
+  })),
+}));
 vi.mock("../../redux/features/hub/hubApi", () => ({
   useGetCurriculaQuery: vi.fn(() => ({
     data: { data: [{ _id: "c1", slug: "nu-honours-bba-accounting", program: "BBA", department: "Accounting", years: [{ year: 1 }] }] },
@@ -21,9 +26,9 @@ window.scrollTo = vi.fn() as never;
 Element.prototype.scrollIntoView = vi.fn();
 
 const PHOTO = "https://example.com/cover.webp";
-const show = (draft: object = {}) => {
+const show = (draft: object = {}, url = "/") => {
   sessionStorage.setItem("gb_sell_draft", JSON.stringify(draft));
-  return render(<MemoryRouter><ListProduct /></MemoryRouter>);
+  return render(<MemoryRouter initialEntries={[url]}><ListProduct /></MemoryRouter>);
 };
 const type = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name: RegExp | string) => fireEvent.click(screen.getByRole("button", { name }));
@@ -45,6 +50,17 @@ describe("Sell a book", () => {
     expect(screen.getByText("অন্তত একটা ছবি দাও।")).toBeInTheDocument();
     expect(screen.getByText("বইয়ের নাম লেখো।")).toBeInTheDocument();
     expect(screen.queryByLabelText(/কত টাকায়/)).not.toBeInTheDocument();
+  });
+
+  it("fills in the book someone asked for, but keeps a half-written post", () => {
+    show({}, "/?request=r1");
+    expect(screen.getByLabelText(/বইয়ের নাম/)).toHaveValue("Higher Math 2nd Paper");
+    expect(screen.getByText(/৩ জনের লাগবে/)).toBeInTheDocument();
+    cleanup();
+    show(BOOK, "/?request=r1");
+    expect(screen.getByLabelText(/বইয়ের নাম/)).toHaveValue(BOOK.title);
+    press("এই নামটা বসাও");
+    expect(screen.getByLabelText(/বইয়ের নাম/)).toHaveValue("Higher Math 2nd Paper");
   });
 
   it("moves on when the first step is filled, without needing an author", () => {

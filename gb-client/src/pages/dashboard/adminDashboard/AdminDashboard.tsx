@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { BellRing, ChevronRight, Flag, Presentation, ShoppingBag, UserCheck } from "lucide-react";
+import { BellRing, BookPlus, ChevronRight, Flag, Presentation, ShoppingBag, UserCheck } from "lucide-react";
+import { useGetAdminBookRequestsQuery } from "../../../redux/features/bookRequest/bookRequestApi";
 import { useGetAdminProductsQuery } from "../../../redux/features/book/bookApi";
 import { useGetAdminNoticesQuery } from "../../../redux/features/notice/noticeApi";
 import { useGetOrdersQuery } from "../../../redux/features/order/orderApi";
@@ -32,6 +33,8 @@ const AdminDashboard = () => {
   const notices = useGetAdminNoticesQuery({ status: "pending", limit: 1 });
   const tuitions = useGetAdminTuitionsQuery({ status: "pending", limit: 1 });
 
+  const wanted = useGetAdminBookRequestsQuery({ status: "pending", limit: 1 });
+
   const orders: OrderSummary[] = useMemo(() => orderList.data?.data ?? [], [orderList.data]);
   const members: { status: string }[] = users.data?.data ?? [];
   const catalogue = products.data?.data?.summary;
@@ -44,6 +47,7 @@ const AdminDashboard = () => {
   const todo = [
     { icon: ShoppingBag, label: "Orders to confirm", n: tell(orderList, count("pending")), to: "/admin/order-management?status=pending" },
     { icon: BellRing, label: "Notices to check", n: tell(notices, notices.data?.data.counts.pending), to: "/admin/notices" },
+    { icon: BookPlus, label: "Book requests to approve", n: tell(wanted, wanted.data?.data.counts.pending), to: "/admin/book-requests" },
     { icon: Presentation, label: "Tuition posts to approve", n: tell(tuitions, waiting?.pending), to: "/admin/tuitions" },
     { icon: UserCheck, label: "Tutors to approve", n: tell(tuitions, waiting?.tutors), to: "/admin/tuitions?status=tutors&sort=updatedAt" },
     { icon: Flag, label: "Reported posts", n: tell(tuitions, waiting?.reported), to: "/admin/tuitions?status=reported&dir=desc" },

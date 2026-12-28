@@ -61,7 +61,8 @@ const getOwnedProduct = async (productId: string, requester: TRequester) => {
   return product;
 };
 
-const createProductIntoDB = async (payload: IProduct) => {
+// `requestId`: the "বই চাই" post this listing answers, if any.
+const createProductIntoDB = async (payload: IProduct, requestId?: string) => {
   if (!payload.title || !payload.productType || !payload.category) {
     throw new AppError(
       httpStatus.BAD_REQUEST,
@@ -112,7 +113,7 @@ const createProductIntoDB = async (payload: IProduct) => {
   const result = await ProductModel.create(payload);
 
   // 6. Tell students who asked to be notified about this book.
-  await alertService.notifyForListing(result);
+  await alertService.notifyForListing(result, requestId);
   return result;
 };
 

@@ -4,7 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import { BookOpen, BriefcaseBusiness, Home, LayoutDashboard, LogIn, LogOut, Menu, Moon, Package, ShoppingCart, Sun, User, X, GraduationCap, type LucideIcon } from "lucide-react";
 import { TOOLS } from "../pages/tools/toolsList";
 import { useTheme } from "../theme/ThemeProvider";
-import { STUDY, TUITIONS } from "./menu";
+import { STUDY, TUITIONS, WANTED } from "./menu";
 
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500";
 const under = (pathname: string, link: string) => pathname === link || pathname.startsWith(`${link}/`);
@@ -28,7 +28,7 @@ export const MobileNav = ({ signedIn, dashboard, profile, bagCount, onLogout }: 
   useEffect(close, [pathname]);
 
   const isStudy = STUDY.some((s) => under(pathname, s.link.split("?")[0]));
-  const inMenu = under(pathname, "/tools") || under(pathname, TUITIONS.link);
+  const inMenu = under(pathname, "/tools") || under(pathname, TUITIONS.link) || under(pathname, WANTED.link);
   // The book page has its own bottom bar with the price and the buy button.
   const hasOwnBar = pathname.startsWith("/products/");
 
@@ -105,6 +105,7 @@ export const MobileNav = ({ signedIn, dashboard, profile, bagCount, onLogout }: 
                 <Row icon={User} label="প্রোফাইল" to={profile} />
               </>
             )}
+            <Row icon={WANTED.icon} label={WANTED.name} to={WANTED.link} current={under(pathname, WANTED.link)} />
             <Row icon={TUITIONS.icon} label={TUITIONS.name} to={TUITIONS.link} current={under(pathname, TUITIONS.link)} />
             <Row icon={theme === "dark" ? Sun : Moon} label={theme === "dark" ? "লাইট মোড" : "ডার্ক মোড"} onClick={toggleTheme} />
             {signedIn && <Row icon={LogOut} label="লগ আউট" onClick={onLogout} />}

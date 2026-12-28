@@ -1,6 +1,7 @@
 import {
   BellRing,
   BookOpen,
+  BookPlus,
   BriefcaseBusiness,
   FileQuestion,
   GraduationCap,
@@ -21,6 +22,7 @@ export interface MenuLink {
 
 // Shared by the desktop navbar and the phone tab bar.
 export const BOOKS: MenuLink = { name: "বই", link: "/books", icon: BookOpen };
+export const WANTED: MenuLink = { name: "বই চাই", link: "/book-requests", icon: BookPlus };
 export const TUITIONS: MenuLink = { name: "টিউশনি", link: "/tuitions", icon: Presentation };
 export const JOBS: MenuLink = { name: "চাকরির সার্কুলার", link: "/jobs", icon: BriefcaseBusiness };
 

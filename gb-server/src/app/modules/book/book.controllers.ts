@@ -38,7 +38,7 @@ const createProduct = catchAsync(async (req: Request, res: Response) => {
     seller: user?.id
   } as unknown as IProduct;
 
-  const result = await bookServices.createProductIntoDB(productData);
+  const result = await bookServices.createProductIntoDB(productData, typeof req.body.requestId === "string" ? req.body.requestId : undefined);
 
   sendResponse(res, {
     statusCode: httpStatus.CREATED,

@@ -495,7 +495,20 @@ const Shop = () => {
                     </button>
                   )}
                 </div>
-                {search && !activeFilters.length && <NotifyMe query={search} />}
+                {search && !activeFilters.length && (
+                  <>
+                    <div className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6">
+                      <p className="font-display text-xl font-bold text-stone-900">বইটা সবার কাছে চাও</p>
+                      <p className="mt-1 text-base leading-relaxed text-stone-600">
+                        কত টাকা দেবে লিখে পোস্ট দাও। যার কাছে বইটা আছে, সে দেখে বেচতে দেবে।
+                      </p>
+                      <Link to={`/book-requests/new?title=${encodeURIComponent(search)}`} className={`${primary} mt-4 px-5`}>
+                        বই চাই
+                      </Link>
+                    </div>
+                    <NotifyMe query={search} />
+                  </>
+                )}
               </div>
             ) : (
               <>
