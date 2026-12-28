@@ -18,6 +18,7 @@ import { notifyOrderStatus } from '../../utils/whatsapp';
 import { isAdminRole } from '../../middlewares/auth';
 import { emailLayout, escapeHtml, sendMail } from '../../utils/mailer';
 import config from '../../config';
+import { orderSellerService } from './order.seller';
 
 // Saved as the address of orders that only contain digital books.
 const DIGITAL_DELIVERY_ADDRESS = "ডিজিটাল ডেলিভারি (গ্রন্থবিলাস লাইব্রেরি)";
@@ -455,7 +456,11 @@ const getAccessibleOrder = async (orderId: string, requester: TRequester) => {
 
 // Service to get an order by ID
 const getOrderById = async (orderId: string, requester: TRequester) => {
-  const { order } = await getAccessibleOrder(orderId, requester);
+  const { order, isBuyer } = await getAccessibleOrder(orderId, requester);
+  // Sellers use my-sales, which holds only what they need to send the book.
+  if (!isBuyer && !isAdminRole(requester.role)) {
+    throw new AppError(httpStatus.FORBIDDEN, "You cannot access this order");
+  }
   await order.populate("buyer", SAFE_USER_FIELDS);
   await order.populate("books.book", "title slug images price productType");
   return order;
@@ -595,6 +600,8 @@ const updateOrderById = async (
   // Tell the buyer on WhatsApp when the status actually changed.
   if (updatedOrder && validatedData.orderStatus && validatedData.orderStatus !== order.orderStatus) {
     await notifyOrderStatus(updatedOrder);
+    if (updatedOrder.orderStatus === "confirmed") await orderSellerService.emailSellers(updatedOrder, "send");
+    if (isCancelling && order.orderStatus === "confirmed") await orderSellerService.emailSellers(updatedOrder, "stop");
   }
 
   return updatedOrder;
@@ -634,6 +641,7 @@ const deleteOrderById = async (orderId: string, requester: TRequester) => {
   if (wasActive) {
     await restockOrderItems(order);
   }
+  if (order.orderStatus === "confirmed") await orderSellerService.emailSellers(order, "stop");
 
   return deletedOrder;
 };
@@ -658,39 +666,11 @@ const getOrdersByUserId = async (userId: string, requester: TRequester) => {
   return orders;
 };
 
-// Orders that contain the seller's listings. Only that seller's own line
-// items are returned, and no buyer contact details: delivery is handled by
-// the platform, so a seller does not need them.
-const getSalesBySeller = async (sellerId: string) => {
-  const orders = await OrderModel.find({
-    "books.seller": sellerId,
-    isDeleted: false,
-  })
-    .sort({ createdAt: -1 })
-    .lean<(TOrder & { _id: Types.ObjectId; createdAt: Date })[]>();
-
-  return orders.map((order) => {
-    const items = order.books.filter(
-      (item) => String(item.seller) === String(sellerId)
-    );
-    return {
-      _id: order._id,
-      orderId: order.orderId,
-      createdAt: order.createdAt,
-      orderStatus: order.orderStatus,
-      paymentStatus: order.paymentStatus,
-      items,
-      itemsTotal: items.reduce((sum, item) => sum + item.price * item.quantity, 0),
-    };
-  });
-};
-
 const getQuote = (payload: z.infer<typeof orderValidations.quoteSchema>, buyerId?: string) =>
   quoteCart(payload.books, payload, buyerId);
 
 export const orderServices = {
   getQuote,
-  getSalesBySeller,
   createOrder,
   getOrderById,
   updateOrderById,

@@ -4,6 +4,7 @@ import config from "../../config";
 import catchAsync from "../../utils/catchAsync";
 import sendResponse from "../../utils/sendResponse";
 import { orderServices } from "./order.services";
+import { orderSellerService } from "./order.seller";
 import { orderValidations } from "./order.validation";
 
 
@@ -105,7 +106,8 @@ const getOrdersByUserId = catchAsync(async (req: Request, res: Response) => {
 });
 
 const getMySales = catchAsync(async (req: Request, res: Response) => {
-  const result = await orderServices.getSalesBySeller(req.user.id);
+  const result = await orderSellerService.getSales(req.user.id);
+  res.set("Cache-Control", "private, no-store");
   sendResponse(res, {
     statusCode: 200,
     message: "বিক্রির তথ্য পাওয়া গেছে",
@@ -114,7 +116,13 @@ const getMySales = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const markSent = catchAsync(async (req: Request, res: Response) => {
+  const result = await orderSellerService.markSent(req.user.id, req.params.orderId);
+  sendResponse(res, { statusCode: 200, message: "পাঠানো হয়েছে লিখে রাখলাম", success: true, data: result });
+});
+
 export const orderController = {
+  markSent,
   getQuote,
   getMySales,
   createOrder,

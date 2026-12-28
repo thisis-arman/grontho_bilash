@@ -319,7 +319,8 @@ const OrderManagement = () => {
                                     </Field>
                                 </div>
                                 <p className="mt-3 text-xs text-stone-500">
-                                    Setting the order to cancelled returns its books to stock. Marking the payment
+                                    Setting the order to confirmed emails the seller and shows them the buyer&apos;s name,
+                                    phone and address, so check the payment first. Setting it to cancelled returns its books to stock. Marking the payment
                                     as paid (after checking the bKash transaction ID) unlocks any digital books in
                                     the buyer&apos;s library and emails them; a digital-only order is then marked delivered.
                                 </p>

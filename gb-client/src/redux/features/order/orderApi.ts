@@ -16,6 +16,11 @@ export const orderApi = baseApi.injectEndpoints({
       query: () => ({ url: `/orders/my-sales`, method: "GET" }),
       providesTags: ["Orders"],
     }),
+    // The seller has handed the parcel to a courier.
+    markSent: builder.mutation({
+      query: (id: string) => ({ url: `/orders/${id}/sent`, method: "POST" }),
+      invalidatesTags: ["Orders"],
+    }),
     getOrderByUserId: builder.query({
       query: (userId) => (
         //console.log(userId, "get books by email"),
@@ -67,6 +72,7 @@ export const orderApi = baseApi.injectEndpoints({
 export const {
   useGetOrdersQuery,
   useGetMySalesQuery,
+  useMarkSentMutation,
   useCreateOrderMutation,
   useGetCartQuoteQuery,
   useGetOrderByUserIdQuery,

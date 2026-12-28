@@ -19,6 +19,7 @@ router.post("/quote", orderController.getQuote);
 router.post("/create-order", anyUser, orderController.createOrder);
 
 router.get("/my-sales", anyUser, orderController.getMySales);
+router.post("/:orderId/sent", anyUser, orderController.markSent);
 
 // Ownership is enforced in the service for everything below.
 router.get("/orderbyuserid/:userid", anyUser, orderController.getOrdersByUserId);
