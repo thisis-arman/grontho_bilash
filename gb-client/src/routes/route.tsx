@@ -51,6 +51,7 @@ const JobDetail = lazy(() => import("../pages/jobs/JobDetail"));
 const RequestList = lazy(() => import("../pages/bookRequests/RequestList"));
 const RequestDetail = lazy(() => import("../pages/bookRequests/RequestDetail"));
 const RequestForm = lazy(() => import("../pages/bookRequests/RequestForm"));
+const Bookshelf = lazy(() => import("../pages/bookshelf/Bookshelf"));
 const TuitionList = lazy(() => import("../pages/tuitions/TuitionList"));
 const TuitionDetail = lazy(() => import("../pages/tuitions/TuitionDetail"));
 const TuitionForm = lazy(() => import("../pages/tuitions/TuitionForm"));
@@ -145,6 +146,10 @@ const router = createBrowserRouter([
             {
                 path: '/book-requests/:id/edit',
                 element: <PrivateRoute><RequestForm /></PrivateRoute>
+            },
+            {
+                path: '/bookshelf',
+                element: <Bookshelf />
             },
             {
                 path: '/tuitions',

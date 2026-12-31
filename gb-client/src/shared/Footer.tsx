@@ -12,6 +12,7 @@ const footerNavs = [
       { to: "/books?type=Digital", name: "নোট ও PDF" },
       { to: "/books?category=Academic", name: "একাডেমিক বই" },
       { to: "/book-requests", name: "বই চাই" },
+      { to: "/bookshelf", name: "আমার বুকশেলফ" },
       { to: "/user/add-product", name: "বই বিক্রি করো" },
     ],
   },

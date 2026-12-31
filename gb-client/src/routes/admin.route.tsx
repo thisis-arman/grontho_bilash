@@ -3,6 +3,7 @@ import {
   Users,
   BookOpen,
   BookPlus,
+  LibraryBig,
   ShoppingBag,
   UserCircle,
   Newspaper,
@@ -30,6 +31,7 @@ const BookListAdmin = lazy(() => import("../pages/dashboard/adminDashboard/conte
 const SearchInsights = lazy(() => import("../pages/dashboard/adminDashboard/SearchInsights"));
 const AdmissionAdmin = lazy(() => import("../pages/dashboard/adminDashboard/content/AdmissionAdmin"));
 const NoticeAdmin = lazy(() => import("../pages/dashboard/adminDashboard/content/NoticeAdmin"));
+const ShelfBookAdmin = lazy(() => import("../pages/dashboard/adminDashboard/content/ShelfBookAdmin"));
 const BookRequestAdmin = lazy(() => import("../pages/dashboard/adminDashboard/content/BookRequestAdmin"));
 const TuitionAdmin = lazy(() => import("../pages/dashboard/adminDashboard/content/TuitionAdmin"));
 const CurriculumAdmin = lazy(() => import("../pages/dashboard/adminDashboard/content/CurriculumAdmin"));
@@ -56,6 +58,7 @@ export const adminPaths: DashboardPath[] = [
   { group: "Students", name: "Notices", path: "notices", icon: <BellRing size={18} />, element: <NoticeAdmin />, inTabBar: true },
   { group: "Students", name: "Tuitions", path: "tuitions", icon: <Presentation size={18} />, element: <TuitionAdmin /> },
   { group: "Students", name: "Book requests", path: "book-requests", icon: <BookPlus size={18} />, element: <BookRequestAdmin /> },
+  { group: "Students", name: "Bookshelf books", path: "shelf-books", icon: <LibraryBig size={18} />, element: <ShelfBookAdmin /> },
   { group: "Students", name: "Admission rules", path: "admission", icon: <School size={18} />, element: <AdmissionAdmin /> },
   { group: "Content", name: "Blog", path: "blogs", icon: <Newspaper size={18} />, element: <BlogAdmin /> },
   { group: "Content", name: "Suggestions", path: "suggestions", icon: <NotebookPen size={18} />, element: <SuggestionAdmin /> },

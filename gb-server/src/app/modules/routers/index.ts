@@ -1,5 +1,6 @@
 import { boardRoutes } from "../board/board.route";
 import { bookRequestRoutes } from "../bookRequest/bookRequest.route";
+import { shelfBookRoutes } from "../shelfBook/shelfBook.route";
 import { tuitionRoutes } from "../tuition/tuition.route";
 import express, { Router } from "express";
 import { userRoutes } from "../user/user.route";
@@ -103,6 +104,10 @@ const moduleRouter = [
   {
     path: "/book-requests",
     route: bookRequestRoutes,
+  },
+  {
+    path: "/shelf-books",
+    route: shelfBookRoutes,
   },
   {
     path: "/board",

@@ -7,6 +7,7 @@ import {
   GraduationCap,
   Grid3x3,
   Languages,
+  LibraryBig,
   Lightbulb,
   ListChecks,
   Newspaper,
@@ -33,6 +34,7 @@ export const STUDY: MenuLink[] = [
   { name: "প্রশ্ন ব্যাংক", link: "/questions", icon: FileQuestion },
   { name: "পরীক্ষার সাজেশন", link: "/suggestions", icon: Lightbulb },
   { name: "HSC ICT: কোন চ্যাপ্টার আগে", link: "/chapters/hsc-ict", icon: Grid3x3 },
+  { name: "আমার বুকশেলফ", link: "/bookshelf", icon: LibraryBig },
   { name: "IELTS প্রিপারেশন", link: "/blogs?category=IELTS", icon: Languages },
   { name: "ব্লগ ও বই রিভিউ", link: "/blogs", icon: Newspaper },
 ];
