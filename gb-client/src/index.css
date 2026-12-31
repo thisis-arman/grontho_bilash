@@ -224,6 +224,54 @@
   }
 }
 
+/* Frosted glass for the header, its panels and the phone bars. Never put one
+   inside another: the inner one would blur the outer one, not the page. */
+.gb-glass {
+  background-color: rgb(var(--c-white) / 0.72);
+  border: 1px solid rgb(var(--c-stone-900) / 0.1);
+  box-shadow: 0 12px 32px -16px rgb(12 10 9 / 0.22);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+}
+/* More solid where there is text to read over the page. */
+.gb-glass.gb-panel {
+  background-color: rgb(var(--c-white) / 0.84);
+}
+.gb-glass-top {
+  border-width: 0 0 1px;
+  box-shadow: none;
+}
+.gb-glass-bottom {
+  border-width: 1px 0 0;
+  box-shadow: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .gb-glass,
+  .gb-glass.gb-panel {
+    background-color: rgb(var(--c-white));
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .gb-glass,
+  .gb-glass.gb-panel {
+    background-color: rgb(var(--c-white));
+  }
+}
+
+/* The header's menu panels. */
+@media (prefers-reduced-motion: no-preference) {
+  .gb-panel {
+    animation: gb-panel-in 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@keyframes gb-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
 @keyframes gb-reveal {
   from {
     opacity: 0;

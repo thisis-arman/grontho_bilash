@@ -13,15 +13,15 @@
   </script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0c0a09" />
-  <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="color-scheme" content="light dark" />
 
-  <!-- Apply the saved theme before anything paints (night is the default),
-       so the page never flashes light first. Keep in sync with
+  <!-- Apply the saved theme before anything paints (day is the default),
+       so the page never flashes the wrong colours. Keep in sync with
        src/theme/ThemeProvider.tsx. -->
   <script>
     (function () {
-      var theme = "dark";
+      var theme = "light";
       try {
         var saved = localStorage.getItem("gb-theme");
         if (saved === "light" || saved === "dark") theme = saved;
@@ -30,7 +30,7 @@
       if (theme === "dark") root.classList.add("dark");
       root.style.colorScheme = theme;
       var meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute("content", theme === "dark" ? "#0c0a09" : "#fafaf9");
+      if (meta) meta.setAttribute("content", theme === "dark" ? "#0c0a09" : "#ffffff");
     })();
   </script>
 
