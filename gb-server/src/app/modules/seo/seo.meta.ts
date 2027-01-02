@@ -87,6 +87,15 @@ export const bookListMeta = (l: BookList): PageMeta => ({
   type: "website",
 });
 
+type Exam = { slug: string; title: string; date: Date; minutes: number; ready: number; total: number };
+export const examMeta = (p: Exam): PageMeta => ({
+  title: `${p.title} প্রশ্ন ও উত্তর: প্র্যাকটিস আর টেস্ট`,
+  description: `${p.title} পরীক্ষার ${p.ready === p.total ? "সব" : `${p.ready.toLocaleString("bn-BD")}টা`} প্রশ্ন, সঠিক উত্তর আর সহজ ব্যাখ্যা। একটা একটা করে প্র্যাকটিস করো, নাহলে টাইমার অন করে টেস্ট দাও। ফ্রি।`,
+  path: `/exams/${p.slug}`,
+  image: card("exams"),
+  type: "website",
+});
+
 type BookRequest = { _id: unknown; title: string; author: string; maxPrice: number; people: number; area: { district: string } };
 export const bookRequestMeta = (r: BookRequest): PageMeta => ({
   title: `বই চাই: ${r.title}`,

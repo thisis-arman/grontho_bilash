@@ -1,3 +1,4 @@
+import { examRoutes } from "../exam/exam.route";
 import { boardRoutes } from "../board/board.route";
 import { bookRequestRoutes } from "../bookRequest/bookRequest.route";
 import { shelfBookRoutes } from "../shelfBook/shelfBook.route";
@@ -112,6 +113,10 @@ const moduleRouter = [
   {
     path: "/board",
     route: boardRoutes,
+  },
+  {
+    path: "/exams",
+    route: examRoutes,
   },
 
 ];

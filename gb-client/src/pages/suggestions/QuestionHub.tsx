@@ -12,6 +12,7 @@ import { SuggestionCard } from "./SuggestionList";
 // filter is active.
 
 const PRACTICE = [
+  { to: "/exams", name: "চাকরির প্রশ্ন ব্যাংক", text: "বিসিএস আর শিক্ষক নিবন্ধনের আগের প্রশ্ন, টেস্টও দিতে পারবে" },
   { to: `/suggestions?level=${encodeURIComponent("Job Exam")}`, name: "বিসিএস প্রিলি প্র্যাকটিস", text: "আমাদের বানানো প্রশ্ন, উত্তর আর ব্যাখ্যাসহ" },
   { to: "/chapters/hsc-ict", name: "HSC ICT: কোন চ্যাপ্টার আগে পড়বে?", text: "বোর্ডে কোথা থেকে বেশি আসে দেখো" },
 ];

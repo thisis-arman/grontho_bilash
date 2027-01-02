@@ -58,6 +58,10 @@ const TuitionForm = lazy(() => import("../pages/tuitions/TuitionForm"));
 const Applicants = lazy(() => import("../pages/tuitions/Applicants"));
 const TutorProfileForm = lazy(() => import("../pages/tuitions/TutorProfileForm"));
 const HscIct = lazy(() => import("../pages/chapters/HscIct"));
+const ExamHub = lazy(() => import("../pages/exams/ExamHub"));
+const ExamPractice = lazy(() => import("../pages/exams/ExamPractice"));
+const ExamTest = lazy(() => import("../pages/exams/ExamTest"));
+const ExamMistakes = lazy(() => import("../pages/exams/ExamMistakes"));
 const CourseCatalog = lazy(() => import("../pages/courses/CourseCatalog"));
 const DepartmentCourses = lazy(() => import("../pages/courses/DepartmentCourses"));
 const CourseDetail = lazy(() => import("../pages/courses/CourseDetail"));
@@ -166,6 +170,22 @@ const router = createBrowserRouter([
             {
                 path: '/tuitions/:id/edit',
                 element: <PrivateRoute><TuitionForm /></PrivateRoute>
+            },
+            {
+                path: '/exams',
+                element: <ExamHub />
+            },
+            {
+                path: '/exams/mistakes',
+                element: <PrivateRoute><ExamMistakes /></PrivateRoute>
+            },
+            {
+                path: '/exams/:slug',
+                element: <ExamPractice />
+            },
+            {
+                path: '/exams/:slug/test',
+                element: <ExamTest />
             },
             {
                 path: '/chapters/hsc-ict',

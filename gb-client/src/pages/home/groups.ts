@@ -1,4 +1,4 @@
-import { BookOpen, BriefcaseBusiness, Calculator, CalendarCheck, CalendarClock, GraduationCap, Grid3x3, Languages, Lightbulb, Presentation, School, Target, type LucideIcon } from "lucide-react";
+import { BookOpen, BriefcaseBusiness, Calculator, CalendarCheck, CalendarClock, ClipboardCheck, GraduationCap, Grid3x3, Languages, Lightbulb, Presentation, School, Target, type LucideIcon } from "lucide-react";
 
 export interface GroupLink {
   to: string;
@@ -58,7 +58,7 @@ export const GROUPS: Group[] = [
     title: "চাকরির প্রস্তুতিতে যা যা লাগবে",
     notices: {},
     links: [
-      { to: "/suggestions", name: "বিসিএস প্রিলি প্র্যাকটিস", text: "সাবজেক্ট ধরে, উত্তরসহ", icon: Lightbulb },
+      { to: "/exams", name: "চাকরির প্রশ্ন ব্যাংক", text: "আগের প্রশ্নে প্র্যাকটিস করো, টেস্ট দাও", icon: ClipboardCheck },
       { to: "/tools/age-calculator", name: "চাকরির বয়স ক্যালকুলেটর", text: "আবেদনের বয়স আছে কি না দেখে নাও", icon: CalendarClock },
       { to: "/jobs?view=exams", name: "পরীক্ষার ডেট ও রেজাল্ট", text: "নিয়োগ পরীক্ষার নোটিশ", icon: GraduationCap },
       ielts,

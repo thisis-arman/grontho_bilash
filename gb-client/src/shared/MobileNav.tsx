@@ -29,8 +29,9 @@ export const MobileNav = ({ signedIn, accountLinks, bagCount, onLogout }: Props)
 
   const isBooks = isUnder(pathname, "/books");
   const inMenu = !isBooks && [BOOKS, TOOLS_MENU, TUITIONS].some((m) => isIn(pathname, m));
-  // The book page has its own bottom bar with the price and the buy button.
-  const hasOwnBar = pathname.startsWith("/products/");
+  // The book page has its own bottom bar with the price and the buy button,
+  // and an exam has one to go from question to question.
+  const hasOwnBar = /^\/(products|exams)\/./.test(pathname);
 
   return (
     <>

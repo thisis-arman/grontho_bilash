@@ -85,6 +85,6 @@ export const baseApi = createApi({
     baseQuery: baseQueryWithSessionCheck,
     // Load again by itself when the connection comes back.
     refetchOnReconnect: true,
-    tagTypes: ["Books", "Users", "Orders", "Blogs", "Suggestions", "BookLists", "Alerts", "SearchInsights", "Curriculum", "Library", "Notices", "Admission", "Tuitions", "Board", "BookRequests", "ShelfBooks"],
+    tagTypes: ["Books", "Users", "Orders", "Blogs", "Suggestions", "BookLists", "Alerts", "SearchInsights", "Curriculum", "Library", "Notices", "Admission", "Tuitions", "Board", "BookRequests", "ShelfBooks", "Exams"],
     endpoints: () => ({})
 });

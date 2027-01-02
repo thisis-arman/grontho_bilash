@@ -64,6 +64,10 @@
       "destination": "https://grontho-bilash-server.vercel.app/api/v1/seo/page/:section/:slug"
     },
     {
+      "source": "/exams/:slug((?!mistakes$)[^/]+)",
+      "destination": "https://grontho-bilash-server.vercel.app/api/v1/seo/page/exams/:slug"
+    },
+    {
       "source": "/book-requests/:slug([0-9a-f]{24})",
       "destination": "https://grontho-bilash-server.vercel.app/api/v1/seo/page/book-requests/:slug"
     },

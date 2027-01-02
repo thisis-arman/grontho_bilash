@@ -3,6 +3,7 @@ import {
   BookOpen,
   BookPlus,
   BriefcaseBusiness,
+  ClipboardCheck,
   FileQuestion,
   FileText,
   GraduationCap,
@@ -70,7 +71,8 @@ export const STUDY: MenuSection = {
     {
       title: "পরীক্ষার প্রস্তুতি",
       links: [
-        { name: "পরীক্ষার সাজেশন", link: "/suggestions", icon: Lightbulb, text: "বিসিএস প্রিলির প্র্যাকটিসও আছে" },
+        { name: "চাকরির প্রশ্ন ব্যাংক", link: "/exams", icon: ClipboardCheck, text: "আগের প্রশ্নে প্র্যাকটিস আর টেস্ট" },
+        { name: "পরীক্ষার সাজেশন", link: "/suggestions", icon: Lightbulb, text: "কী কী আগে পড়বে" },
         { name: "HSC ICT: কোন চ্যাপ্টার আগে", link: "/chapters/hsc-ict", icon: Grid3x3, text: "বোর্ডে কোথা থেকে বেশি আসে" },
         { name: "প্রশ্ন ব্যাংক", link: "/questions", icon: FileQuestion, text: "আগের বছরের প্রশ্ন" },
         { name: "IELTS প্রিপারেশন", link: "/blogs?category=IELTS", icon: Languages, text: "কোথা থেকে শুরু করবে" },

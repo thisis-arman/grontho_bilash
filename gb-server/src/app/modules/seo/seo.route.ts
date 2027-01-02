@@ -11,7 +11,9 @@ import { blogService } from "../blogs/blog.service";
 import { blogPageHtml, getShell, renderMarkdown } from "../blogs/blog.page";
 import { escapeHtml } from "../../utils/mailer";
 import { bookRequestService } from "../bookRequest/bookRequest.service";
-import { bookListMeta, bookRequestMeta, courseMeta, departmentMeta, jobMeta, PageMeta, productMeta, SITE_URL, suggestionMeta, withMeta } from "./seo.meta";
+import { ExamPaperModel, ExamQuestionModel } from "../exam/exam.model";
+import { examService } from "../exam/exam.service";
+import { bookListMeta, bookRequestMeta, courseMeta, departmentMeta, examMeta, jobMeta, PageMeta, productMeta, SITE_URL, suggestionMeta, withMeta } from "./seo.meta";
 
 const router = Router();
 
@@ -27,6 +29,7 @@ const STATIC_PAGES: [string, string][] = [
   ["/suggestions", "0.8"],
   ["/chapters/hsc-ict", "0.8"],
   ["/questions", "0.8"],
+  ["/exams", "0.9"],
   ["/booklists", "0.8"],
   ["/courses", "0.8"],
   ["/blogs", "0.7"],
@@ -61,7 +64,7 @@ const entry = (path: string, lastmod?: Date, priority?: string) =>
 router.get(
   "/sitemap.xml",
   catchAsync(async (_req, res) => {
-    const [products, posts, suggestions, bookLists, departments, jobs] = await Promise.all([
+    const [products, posts, suggestions, bookLists, departments, jobs, exams] = await Promise.all([
       ProductModel.find({ isDeleted: false, isPublished: true }, { slug: 1, updatedAt: 1 }).lean(),
       BlogModel.find({ isDeleted: false, status: "published" }, { slug: 1, updatedAt: 1 }).lean(),
       SuggestionModel.find({ isDeleted: false, status: "published" }, { slug: 1, updatedAt: 1, kind: 1 }).lean(),
@@ -69,6 +72,8 @@ router.get(
       CurriculumModel.find({ isDeleted: false, status: "published" }, { slug: 1, updatedAt: 1, "years.courses.code": 1 }).lean(),
       // Only circulars with a list of posts: the others hold little to read.
       NoticeModel.find({ ...openJobs(), "details.positions.0": { $exists: true } }, { updatedAt: 1 }).lean(),
+      // Papers with nothing to practise yet are left out.
+      ExamQuestionModel.distinct("paper", { status: "published" }).then((ids) => ExamPaperModel.find({ _id: { $in: ids }, status: "published" }, { slug: 1, updatedAt: 1 }).lean()),
     ]);
 
     type Row = { slug: string; updatedAt?: Date; kind?: string };
@@ -85,6 +90,7 @@ router.get(
         (d.years ?? []).flatMap((y) => y.courses ?? []).filter((c) => c.code).map((c) => entry(`/courses/${d.slug}/${c.code}`, d.updatedAt, "0.6"))
       ),
       ...(jobs as { _id: unknown; updatedAt?: Date }[]).map((j) => entry(`/jobs/${j._id}`, j.updatedAt, "0.7")),
+      ...(exams as Row[]).map((e) => entry(`/exams/${e.slug}`, e.updatedAt, "0.8")),
     ];
 
     res
@@ -154,6 +160,13 @@ const findMeta = async (section: string, slug: string, code: string, year: numbe
     });
     return job && jobMeta(job);
   }
+  if (section === "exams") {
+    const exam = await examService.getOne(slug).catch((error) => {
+      if (error?.statusCode === 404) return null;
+      throw error;
+    });
+    return exam && examMeta(exam.paper);
+  }
   if (section === "book-requests") {
     const request = await bookRequestService.getOne(slug).catch((error) => {
       if (error?.statusCode === 404) return null;
@@ -181,7 +194,7 @@ const findMeta = async (section: string, slug: string, code: string, year: numbe
 };
 
 router.get(
-  "/page/:section(products|suggestions|questions|booklists|courses|jobs|book-requests)/:slug/:code?",
+  "/page/:section(products|suggestions|questions|booklists|courses|jobs|book-requests|exams)/:slug/:code?",
   catchAsync(async (req, res) => {
     const slug = String(req.params.slug).toLowerCase().slice(0, 200);
     const shell = await getShell();
