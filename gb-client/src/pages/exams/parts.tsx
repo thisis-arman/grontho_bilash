@@ -8,9 +8,9 @@ import { ExamQuestion, subjectBn, useReportQuestionMutation } from "../../redux/
 import { primary, secondary } from "../tuitions/parts";
 import { LETTERS } from "./exam";
 
-// Powers like x^(3/2) and recurring digits (0.4̇) have no plain-text form that
+// Powers like x^(3/2), low digits (N₂O) and recurring digits (0.4̇) have no plain-text form that
 // every phone can draw, so they are built here.
-const MATH = /\^(?:\(((?:[^()]|\([^()]*\))*)\)|(\w))|(\d)\u0307/g;
+const MATH = /\^(?:\(((?:[^()]|\([^()]*\))*)\)|(\w))|(\d)\u0307|([₀-₉]+)/g;
 export const RichText = ({ text }: { text: string }) => {
   const out: ReactNode[] = [];
   let from = 0;
@@ -22,6 +22,8 @@ export const RichText = ({ text }: { text: string }) => {
           {m[3]}
           <span aria-hidden="true" className="absolute left-1/2 top-0 h-[0.16em] w-[0.16em] -translate-x-1/2 rounded-full bg-current" />
         </span>
+      ) : m[4] ? (
+        <sub key={m.index}>{[...m[4]].map((d) => "₀₁₂₃₄₅₆₇₈₉".indexOf(d)).join("")}</sub>
       ) : (
         <sup key={m.index}>{m[1] ?? m[2]}</sup>
       )
