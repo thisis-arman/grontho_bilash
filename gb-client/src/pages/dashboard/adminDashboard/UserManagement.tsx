@@ -12,7 +12,8 @@ interface Member {
     _id: string;
     name: string;
     email: string;
-    contactNo: string;
+    // Missing for Google sign-ups who have not added one.
+    contactNo?: string;
     role: "user" | "admin";
     status: "active" | "blocked";
     createdAt?: string;
@@ -72,7 +73,7 @@ const UserManagement = () => {
                 id: editing._id,
                 userInfo: {
                     name: String(form.get("name")).trim(),
-                    contactNo: String(form.get("contactNo")).trim(),
+                    contactNo: String(form.get("contactNo")).trim() || undefined,
                     // Your own role and status are locked so you cannot lock yourself out.
                     ...(isSelf ? {} : { role: String(form.get("role")), status: String(form.get("status")) }),
                 },
@@ -124,7 +125,7 @@ const UserManagement = () => {
 
     const columns: TableColumn<Member>[] = [
         { header: "User", sort: "name", cell: (m) => <div className="max-w-sm"><MemberCell member={m} isSelf={m.email === me.email} /></div> },
-        { header: "Phone", from: "xl", cell: (m) => <span className="whitespace-nowrap tabular-nums">{m.contactNo}</span> },
+        { header: "Phone", from: "xl", cell: (m) => <span className="whitespace-nowrap tabular-nums">{m.contactNo || "Not given"}</span> },
         { header: "Joined", sort: "createdAt", kind: "date", cell: (m) => <span className="whitespace-nowrap">{formatDate(m.createdAt)}</span> },
         { header: "Role", sort: "role", from: "xl", cell: role },
         { header: "Status", cell: status },
@@ -163,7 +164,7 @@ const UserManagement = () => {
                     card={(m) => (
                         <div className="space-y-3">
                             <MemberCell member={m} isSelf={m.email === me.email} />
-                            <p className="text-sm text-stone-600">{m.contactNo}, joined {formatDate(m.createdAt)}</p>
+                            <p className="text-sm text-stone-600">{m.contactNo || "No phone"}, joined {formatDate(m.createdAt)}</p>
                             <div className="flex items-center justify-between gap-2">
                                 <div className="flex flex-wrap gap-1.5">{role(m)}{status(m)}</div>
                                 {actions(m)}
@@ -183,7 +184,7 @@ const UserManagement = () => {
                             <input
                                 name="contactNo"
                                 type="tel"
-                                required
+                                required={!!editing.contactNo}
                                 pattern="\+\d{11,19}"
                                 title="Start with + and the country code, digits only"
                                 defaultValue={editing.contactNo}

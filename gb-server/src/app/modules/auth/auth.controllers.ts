@@ -37,6 +37,18 @@ const loginUser = catchAsync(async (req, res) => {
   });
 });
 
+const loginWithGoogle = catchAsync(async (req, res) => {
+  const { refreshToken, accessToken, isNew } = await authServices.loginWithGoogle(req.body.credential);
+
+  setRefreshCookie(res, refreshToken);
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: "লগইন সফল হয়েছে",
+    data: { accessToken, isNew },
+  });
+});
+
 const refreshToken = catchAsync(async (req, res) => {
   const { refreshToken } = req.cookies;
   if (!refreshToken) {
@@ -104,6 +116,7 @@ const logoutUser = catchAsync(async (req, res) => {
 export const authControllers = {
   logoutUser,
   loginUser,
+  loginWithGoogle,
   refreshToken,
   changePassword,
   forgotPassword,

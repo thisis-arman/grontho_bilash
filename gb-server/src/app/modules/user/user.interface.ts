@@ -4,8 +4,12 @@ export interface TUser {
   _id?: string;
   name: string;
   email: string;
-  contactNo: string;
+  // Missing for people who came through Google and have not added one yet.
+  contactNo?: string;
   password: string;
+  // False while the only way in is Google.
+  hasPassword?: boolean;
+  googleId?: string;
   needsUpdateProfile: boolean;
   passwordChangedAt?: Date;
   role: "user" | "admin";

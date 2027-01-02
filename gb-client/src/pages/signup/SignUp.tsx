@@ -9,6 +9,7 @@ import { setUser, TUser } from "../../redux/features/auth/authSlice";
 import { useAppDispatch } from "../../redux/hooks";
 import { verifyToken } from "../../utils/verifyToken";
 import AuthLayout, { authButton, authInput, authLabel, authLink, FormError } from "../login/AuthLayout";
+import GoogleSignIn from "../login/GoogleSignIn";
 import { OtpInput, PasswordField, PasswordStrength, RedirectIfSignedIn, useReturnPath } from "../login/authHelpers";
 import { bnNumber } from "../../i18n/labels";
 
@@ -179,6 +180,7 @@ const SignUp = () => {
           </>
         }
       >
+        {step === 0 && <GoogleSignIn />}
         <Stepper step={step} />
 
         {step === 0 && (

@@ -5,10 +5,26 @@ import { otpServices } from "../otp/otp.services";
 import { User } from "../user/user.model";
 import { TLoginUser } from "./auth.interface";
 import { createToken, verifyToken } from "./auth.utils";
+import { userFromGoogle } from "./auth.google";
+import { TUser } from "../user/user.interface";
 
 // bcrypt hash of a random string; only used to spend the same time as a
 // real password check when the email is unknown.
 const DUMMY_HASH = "$2b$12$ml.7sLgGADrNBiRz4ANAEuJ7ofFizOrriMOHm1uB82L3e3rDuTEky";
+
+const startSession = (user: TUser) => {
+  const jwtPayload = {
+    email: user.email,
+    role: user.role,
+    id: user._id,
+    name: user.name
+  };
+  return {
+    accessToken: createToken(jwtPayload, config.jwt_access_secret as string, config.jwt_access_expires_in as string),
+    refreshToken: createToken(jwtPayload, config.jwt_refresh_secret as string, config.jwt_refresh_expires_in as string),
+    needsUpdateProfile: user.needsUpdateProfile,
+  };
+};
 
 const loginUser = async (payload: TLoginUser) => {
   // checking if the user is exist
@@ -44,29 +60,14 @@ const loginUser = async (payload: TLoginUser) => {
 
   //create token and sent to the  client
 
-  const jwtPayload = {
-    email: user.email,
-    role: user.role,
-    id: user._id,
-    name: user.name
-  };
+  return startSession(user);
+};
 
-  const accessToken = createToken(
-    jwtPayload,
-    config.jwt_access_secret as string,
-    config.jwt_access_expires_in as string
-  );
-  const refreshToken = createToken(
-    jwtPayload,
-    config.jwt_refresh_secret as string,
-    config.jwt_refresh_expires_in as string
-  );
-
-  return {
-    accessToken,
-    refreshToken,
-    needsUpdateProfile: user?.needsUpdateProfile,
-  };
+const loginWithGoogle = async (credential: string) => {
+  const { user, isNew } = await userFromGoogle(credential);
+  if (user.isDeleted) throw new AppError(httpStatus.FORBIDDEN, "এই অ্যাকাউন্টটি মুছে ফেলা হয়েছে!");
+  if (user.status === "blocked") throw new AppError(httpStatus.FORBIDDEN, "এই অ্যাকাউন্টটি ব্লক করা হয়েছে!");
+  return { ...startSession(user), isNew };
 };
 
 const refreshToken =async (token: string) => {
@@ -164,12 +165,14 @@ const resetPassword = async (
   await otpServices.consumeVerifiedEmail(email);
 
   (user as any).password = newPassword;
+  (user as any).hasPassword = true;
   (user as any).passwordChangedAt = new Date();
   await (user as any).save();
 };
 
 export const authServices = {
   loginUser,
+  loginWithGoogle,
   refreshToken,
   changePassword,
   forgotPassword,

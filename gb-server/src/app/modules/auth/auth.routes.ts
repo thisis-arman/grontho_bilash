@@ -12,6 +12,11 @@ router.post(
   validateRequest(authValidationsSchema.loginValidationSchema),
   authControllers.loginUser
 );
+router.post(
+  "/google",
+  validateRequest(authValidationsSchema.googleValidationSchema),
+  authControllers.loginWithGoogle
+);
 router.post("/logout", authControllers.logoutUser);
 
 // The refresh token travels in an httpOnly cookie, not the body.

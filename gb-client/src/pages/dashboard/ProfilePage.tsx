@@ -155,7 +155,7 @@ const ProfilePage = () => {
                     <dl className="mt-6 space-y-3 border-t border-stone-100 pt-5 text-base">
                         <div className="flex justify-between gap-3">
                             <dt className="text-stone-500">ফোন</dt>
-                            <dd className="font-medium text-stone-900">{profile.contactNo}</dd>
+                            <dd className="font-medium text-stone-900">{profile.contactNo || "দেওয়া নেই"}</dd>
                         </div>
                         <div className="flex justify-between gap-3">
                             <dt className="text-stone-500">অ্যাকাউন্ট খুলেছ</dt>
@@ -196,6 +196,11 @@ const ProfilePage = () => {
                     </Panel>
 
                     <Panel title="পাসওয়ার্ড বদলাও">
+                        {profile.hasPassword === false ? (
+                            <p className="text-base leading-relaxed text-stone-600">
+                                তুমি Google দিয়ে লগইন করো, তাই আলাদা পাসওয়ার্ড লাগে না। পাসওয়ার্ড দিয়েও ঢুকতে চাইলে লগ আউট করে লগইন পেজে “ভুলে গেছ?” চাপো।
+                            </p>
+                        ) : (
                         <form onSubmit={handlePassword} className="space-y-4">
                             <Field label="এখনকার পাসওয়ার্ড">
                                 <PasswordInput name="oldPassword" autoComplete="current-password" />
@@ -214,6 +219,7 @@ const ProfilePage = () => {
                                 </button>
                             </div>
                         </form>
+                        )}
                     </Panel>
 
                     <Panel title="অ্যাকাউন্ট বন্ধ করো" className="border-red-200">

@@ -6,6 +6,7 @@ import { setUser, TUser } from "../../redux/features/auth/authSlice";
 import { useAppDispatch } from "../../redux/hooks";
 import { verifyToken } from "../../utils/verifyToken";
 import AuthLayout, { authButton, authInput, authLabel, authLink, FormError } from "./AuthLayout";
+import GoogleSignIn from "./GoogleSignIn";
 import { PasswordField, RedirectIfSignedIn, useReturnPath } from "./authHelpers";
 
 const Login = () => {
@@ -53,6 +54,7 @@ const Login = () => {
           </>
         }
       >
+        <GoogleSignIn />
         <form onSubmit={handleLogin} className="space-y-5">
           <FormError message={error} />
 

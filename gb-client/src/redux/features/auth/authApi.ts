@@ -12,6 +12,9 @@ export const authApi = baseApi.injectEndpoints({
         };
       },
     }),
+    googleLogin: builder.mutation<{ data: { accessToken: string; isNew: boolean } }, { credential: string }>({
+      query: (body) => ({ url: "/auth/google", method: "POST", body }),
+    }),
     forgotPassword: builder.mutation({
       query: (data: { email: string }) => ({
         url: "/auth/forgot-password",
@@ -40,6 +43,7 @@ export const authApi = baseApi.injectEndpoints({
 
 export const {
   useLoginMutation,
+  useGoogleLoginMutation,
   useChangePasswordMutation,
   useForgotPasswordMutation,
   useResetPasswordMutation,

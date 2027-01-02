@@ -17,7 +17,6 @@ export const userSchema = new Schema<TUser, UserModel>(
     },
     contactNo: {
       type: String,
-      required: true,
       match: [
         /^\+\d{1,4}\d{10,15}$/,
         "কান্ট্রি কোডসহ একটি সঠিক মোবাইল নম্বর দাও",
@@ -26,6 +25,15 @@ export const userSchema = new Schema<TUser, UserModel>(
     password: {
       type: String,
       required: true,
+    },
+    hasPassword: {
+      type: Boolean,
+      default: true,
+    },
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
     },
     needsUpdateProfile: {
       type: Boolean,
@@ -56,6 +64,7 @@ export const userSchema = new Schema<TUser, UserModel>(
       // Never serialise the password hash into an API response.
       transform: (_doc, ret: Record<string, unknown>) => {
         delete ret.password;
+        delete ret.googleId;
         return ret;
       },
     },
